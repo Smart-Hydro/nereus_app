@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 
@@ -357,6 +358,7 @@ class LeadItem {
     this.requirementOutcome,
     this.requirementText,
     this.noRequirementReason,
+    this.links = const LeadLinks(),
   });
 
   final String id;
@@ -376,6 +378,9 @@ class LeadItem {
   final String? requirementOutcome;
   final String? requirementText;
   final String? noRequirementReason;
+  final LeadLinks links;
+
+  String? get originLabel => leadOriginLabels[links.originType] ?? sourceName;
 
   String get name {
     final full = '$firstName ${lastName ?? ''}'.trim();
@@ -419,6 +424,7 @@ class LeadItem {
       requirementOutcome: asStringOrNull(json['requirement_outcome']),
       requirementText: asStringOrNull(json['requirement_text']),
       noRequirementReason: asStringOrNull(json['no_requirement_reason']),
+      links: LeadLinks.fromJson(json),
     );
   }
 }

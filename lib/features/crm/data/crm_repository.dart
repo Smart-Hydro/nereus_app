@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
 
 /// Fecha civil de hoy en America/Santiago (YYYY-MM-DD).
 ///
@@ -111,6 +112,17 @@ class CrmRepository {
     }
   }
 
+  Future<LeadItem> lead(String id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/$id/',
+      );
+      return LeadItem.fromJson(response.data ?? {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<LeadItem> createLead({
     required String firstName,
     String? lastName,
@@ -120,6 +132,7 @@ class CrmRepository {
     String? notes,
     String? sourceId,
     int score = 0,
+    LeadLinks? links,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -134,6 +147,7 @@ class CrmRepository {
           'status': 'NEW',
           'score': score,
           if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
+          ...?links?.toBody(),
         },
       );
       return LeadItem.fromJson(response.data ?? {});
@@ -153,6 +167,7 @@ class CrmRepository {
     String? sourceId,
     String? status,
     int? score,
+    LeadLinks? links,
   }) async {
     try {
       final response = await _dio.patch<Map<String, dynamic>>(
@@ -167,6 +182,7 @@ class CrmRepository {
           if (sourceId != null) 'source': sourceId.isEmpty ? null : sourceId,
           if (status != null) 'status': status,
           if (score != null) 'score': score,
+          ...?links?.toBody(),
         },
       );
       return LeadItem.fromJson(response.data ?? {});
