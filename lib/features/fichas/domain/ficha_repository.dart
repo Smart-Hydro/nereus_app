@@ -67,6 +67,7 @@ abstract class LevantamientoRepository {
   Future<Levantamiento> publish({
     required String title,
     required List<LevantamientoQuestion> questions,
+    String? businessLineId,
   });
 
   Future<Levantamiento> save({

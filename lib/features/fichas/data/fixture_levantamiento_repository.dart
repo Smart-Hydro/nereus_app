@@ -1,3 +1,4 @@
+import 'package:nereus_app/features/crm/providers/business_line_providers.dart';
 import 'package:nereus_app/features/fichas/data/fixture_store.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
@@ -77,6 +78,7 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
   Future<Levantamiento> publish({
     required String title,
     required List<LevantamientoQuestion> questions,
+    String? businessLineId,
   }) async {
     final id = _store.nextId('sv');
     final slug = slugify(title);
@@ -86,6 +88,10 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
       'slug': slug.isEmpty ? id : slug,
       'status': 'ACTIVE',
       'survey_type': 'CUSTOM',
+      'business_line_name': demoBusinessLines
+          .where((line) => line.id == businessLineId)
+          .firstOrNull
+          ?.name,
       'questions': [for (final question in questions) question.toJson()],
     };
     _store.surveys[id] = row;

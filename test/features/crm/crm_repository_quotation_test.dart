@@ -57,6 +57,7 @@ void main() {
         productId: '9',
         validUntil: '2026-12-01',
         opportunityId: '11111111-1111-1111-1111-111111111111',
+        businessLineId: '22222222-2222-2222-2222-222222222222',
       ),
     );
     expect(capture.last?.method, 'POST');
@@ -67,6 +68,7 @@ void main() {
     expect(data['order_type'], 'SALE');
     expect(data['valid_until'], '2026-12-01');
     expect(data['opportunity_id'], '11111111-1111-1111-1111-111111111111');
+    expect(data['business_line'], '22222222-2222-2222-2222-222222222222');
     expect(data['items'], [
       {
         'product': 9,
