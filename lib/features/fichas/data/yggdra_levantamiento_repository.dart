@@ -119,6 +119,7 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
   Future<Levantamiento> publish({
     required String title,
     required List<LevantamientoQuestion> questions,
+    String? businessLineId,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -128,6 +129,7 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
           'survey_type': 'CUSTOM',
           'status': 'ACTIVE',
           'slug': _slug(title),
+          if (businessLineId != null) 'business_line': businessLineId,
           'questions': [for (final question in questions) question.toJson()],
         },
       );

@@ -8,6 +8,8 @@ import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
+import 'package:nereus_app/features/crm/presentation/business_line_field.dart';
+import 'package:nereus_app/features/crm/providers/business_line_providers.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/presentation/ficha_ui.dart';
 import 'package:nereus_app/features/fichas/presentation/levantamiento_share_card.dart';
@@ -20,6 +22,8 @@ class LevantamientosScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final templates = ref.watch(levantamientoTemplatesProvider);
     final published = ref.watch(levantamientosProvider);
+    // Mantiene el catálogo cargado para el diálogo de "Usar en terreno".
+    ref.watch(businessLinesProvider);
     final text = Theme.of(context).textTheme;
     final demo = ref.watch(dataModeProvider) == NereusDataMode.fixture;
     final plantillas = templates.value ?? const <LevantamientoTemplate>[];
@@ -249,11 +253,20 @@ class LevantamientosScreen extends ConsumerWidget {
     LevantamientoTemplate template,
   ) async {
     try {
+      final lines = await ref.read(businessLinesProvider.future);
+      String? businessLineId;
+      if (lines.isNotEmpty) {
+        if (!context.mounted) return;
+        final choice = await showBusinessLineDialog(context);
+        if (choice == null) return;
+        businessLineId = choice.id;
+      }
       final published = await ref
           .read(levantamientoRepositoryProvider)
           .publish(
             title: template.name,
             questions: template.questions,
+            businessLineId: businessLineId,
           );
       ref.invalidate(levantamientosProvider);
       if (context.mounted) {

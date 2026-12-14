@@ -755,8 +755,7 @@ class KildeMember {
   final int weekActivities;
   final List<String> todayAgenda;
 
-  String get label =>
-      (name != null && name!.isNotEmpty) ? name! : 'Ejecutivo';
+  String get label => (name != null && name!.isNotEmpty) ? name! : 'Ejecutivo';
 
   factory KildeMember.fromJson(Map<String, dynamic> json) {
     final agenda = json['today_agenda'];
@@ -982,6 +981,7 @@ class QuoteDraft {
     this.validUntil,
     this.discount = 0,
     this.opportunityId,
+    this.businessLineId,
   });
 
   final String clientId;
@@ -993,6 +993,7 @@ class QuoteDraft {
   final String? validUntil;
   final double discount;
   final String? opportunityId;
+  final String? businessLineId;
 
   double get total => quantity * unitPrice * (1 - discount / 100);
 }
@@ -1103,7 +1104,9 @@ double _visibleQuoteTotal(double parsed, List<QuoteLine> lines) {
     0,
     (sum, line) => sum + line.quantity * line.unitPrice,
   );
-  final discounted = lines.any((line) => line.discount > 0 || line.finalPrice != null);
+  final discounted = lines.any(
+    (line) => line.discount > 0 || line.finalPrice != null,
+  );
   if (discounted && net > 0 && (parsed - gross).abs() < 0.02) return net;
   return parsed;
 }
@@ -1363,7 +1366,9 @@ List<QuoteFieldChange> _lineFieldChanges(
       ? Map<String, dynamic>.from(after)
       : const <String, dynamic>{};
   final productName = asString(
-    afterMap['product_name'] ?? beforeMap['product_name'] ?? row['product_name'],
+    afterMap['product_name'] ??
+        beforeMap['product_name'] ??
+        row['product_name'],
     fallback: 'Ítem',
   );
   final productId = asString(
@@ -1402,7 +1407,8 @@ const quoteDiffFieldLabels = <String, String>{
   'valid_until': 'Vigencia',
 };
 
-String quoteDiffFieldLabel(String field) => quoteDiffFieldLabels[field] ?? field;
+String quoteDiffFieldLabel(String field) =>
+    quoteDiffFieldLabels[field] ?? field;
 
 bool technicalPersonHandle(String value) =>
     RegExp(r'^\d+$').hasMatch(value) || value.startsWith('invited_');

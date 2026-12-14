@@ -251,11 +251,13 @@ class Levantamiento {
     this.slug,
     this.status = 'DRAFT',
     this.questions = const [],
+    this.businessLineName,
   });
 
   final String id;
   final String title;
   final String? slug;
+  final String? businessLineName;
   final String status;
   final List<LevantamientoQuestion> questions;
 
@@ -266,6 +268,7 @@ class Levantamiento {
       id: asString(json['id']),
       title: asString(json['title']),
       slug: asStringOrNull(json['slug']),
+      businessLineName: asStringOrNull(json['business_line_name']),
       status: asString(json['status'], fallback: 'DRAFT'),
       questions: [
         for (final item in asMapList(json['questions']))

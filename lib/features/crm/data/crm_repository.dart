@@ -895,8 +895,9 @@ class CrmRepository {
       final response = await _dio.get<dynamic>(
         '/api/sales/quotations/$id/versions/',
       );
-      final versions = asResults(response.data).map(QuoteVersion.fromJson).toList()
-        ..sort((a, b) => a.version.compareTo(b.version));
+      final versions =
+          asResults(response.data).map(QuoteVersion.fromJson).toList()
+            ..sort((a, b) => a.version.compareTo(b.version));
       return versions;
     } on Object catch (error, stack) {
       _rethrow(error, stack);
@@ -944,6 +945,8 @@ class CrmRepository {
             'valid_until': draft.validUntil,
           if ((draft.opportunityId ?? '').isNotEmpty)
             'opportunity_id': draft.opportunityId,
+          if ((draft.businessLineId ?? '').isNotEmpty)
+            'business_line': draft.businessLineId,
           'order_type': 'SALE',
           'status': 'DRAFT',
           if (productId != null)

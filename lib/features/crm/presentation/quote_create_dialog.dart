@@ -7,6 +7,7 @@ import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/features/catalog/domain/journey_models.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/presentation/business_line_field.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
@@ -58,6 +59,7 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
   String? _clientId;
   String? _productId;
   String? _opportunityId;
+  String? _businessLineId;
   DateTime? _until;
   var _busy = false;
   String? _error;
@@ -120,6 +122,7 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
               productId: _productId,
               discount: discount,
               opportunityId: _opportunityId,
+              businessLineId: _businessLineId,
               validUntil: until == null
                   ? null
                   : '${until.year.toString().padLeft(4, '0')}-'
@@ -174,6 +177,10 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
           value: _opportunityId,
           onChanged: (value) => setState(() => _opportunityId = value),
         ),
+        BusinessLineField(
+          value: _businessLineId,
+          onChanged: (value) => _businessLineId = value,
+        ),
         TextField(
           controller: _glosa,
           decoration: const InputDecoration(
@@ -224,8 +231,7 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
             final now = DateTime.now();
             final picked = await showDatePicker(
               context: context,
-              initialDate:
-                  until ?? now.add(const Duration(days: 30)),
+              initialDate: until ?? now.add(const Duration(days: 30)),
               firstDate: DateTime(now.year - 1, now.month, now.day),
               lastDate: now.add(const Duration(days: 365)),
             );
@@ -272,8 +278,7 @@ class _OpportunityField extends ConsumerWidget {
       value: selected,
       decoration: const InputDecoration(
         labelText: 'Oportunidad',
-        helperText:
-            'Lígala para que la OC, el descuento y Derivar a Strøm usen esta cotización.',
+        helperText: 'Lígala para que la OC, el descuento y Derivar a Strøm usen esta cotización.',
       ),
       items: [
         const DropdownMenuItem(child: Text('Sin oportunidad')),
