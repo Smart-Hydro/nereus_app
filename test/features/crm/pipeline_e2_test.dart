@@ -174,6 +174,12 @@ void main() {
     expect(find.textContaining('COT-'), findsWidgets);
   });
 
+  testWidgets('la ficha no ofrece mover a una etapa oculta', (tester) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
+    expect(find.text('Levantamiento'), findsOneWidget);
+    expect(find.text('Captación'), findsNothing);
+  });
+
   testWidgets('completar una tarea la pasa a realizadas en la misma vista', (
     tester,
   ) async {

@@ -1,14 +1,24 @@
 import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/network/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/fichas/data/fixture_store.dart';
 
 /// Empresas y plantas que se eligen desde un prospecto.
 class LeadCompanyRepository {
-  LeadCompanyRepository({required Dio dio}) : _dio = dio;
+  LeadCompanyRepository({required Dio dio, SessionController? session})
+    : _dio = dio,
+      _session = session;
 
   final Dio _dio;
+  final SessionController? _session;
+
+  /// El API exige `branch` al crear, aunque luego usa la de la sesión.
+  Map<String, dynamic> get _branch {
+    final id = _session?.branchId;
+    return {if (id != null) 'branch': int.tryParse(id) ?? id};
+  }
 
   /// `onlyClients` deja fuera a las empresas que aún son prospecto.
   Future<List<CompanyOption>> search(
@@ -28,6 +38,7 @@ class LeadCompanyRepository {
     String dni = '',
   }) async {
     final row = await _post('/api/customers/clients/', {
+      ..._branch,
       'name': name,
       if (dni.isNotEmpty) 'dni': dni,
       'commercial_status': 'PROSPECT',

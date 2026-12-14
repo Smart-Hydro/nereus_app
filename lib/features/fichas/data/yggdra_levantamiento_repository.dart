@@ -69,7 +69,7 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
         '/api/surveys/templates/',
         data: {
           'name': name,
-          'description': description,
+          if (description != null) 'description': description,
           'survey_type': 'CUSTOM',
           'questions': [for (final question in questions) question.toJson()],
         },

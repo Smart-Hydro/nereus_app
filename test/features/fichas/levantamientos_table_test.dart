@@ -4,10 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/core/config/app_config.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/network/session_controller.dart';
 import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
+import 'package:nereus_app/features/crm/data/lead_company_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/customers/data/customers_repository.dart';
 import 'package:nereus_app/features/fichas/data/yggdra_levantamiento_repository.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
@@ -127,6 +130,19 @@ void main() {
       expect(body['client'], 7);
       expect(body['plant'], 'p1');
       expect(body['business_line'], 'bl');
+    });
+
+    test('crear empresa envía la sucursal de la sesión', () async {
+      final session = SessionController()..update(branchId: '3');
+      await LeadCompanyRepository(
+        dio: dio,
+        session: session,
+      ).createProspect(name: 'Uno');
+      await CustomersRepository(
+        dio: dio,
+        session: session,
+      ).create({'name': 'Dos'});
+      expect(sent.map((item) => (item.data as Map)['branch']), [3, 3]);
     });
 
     test('el listado recorre todas las páginas', () async {

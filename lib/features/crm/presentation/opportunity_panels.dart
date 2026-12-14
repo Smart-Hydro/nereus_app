@@ -52,7 +52,7 @@ class _StagePicker extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final stage in stages)
+                for (final stage in shown)
                   FilterPill(
                     label: stage.name,
                     selected: stage.id == currentId,
