@@ -53,17 +53,10 @@ const shellDestinations = [
     section: 'Activos',
   ),
   ShellDest(
-    path: '/clients',
-    label: 'Clientes',
-    icon: Icons.apartment_outlined,
-    selectedIcon: Icons.apartment_rounded,
-    section: 'Kilde',
-  ),
-  ShellDest(
-    path: '/fichas',
-    label: 'Fichas',
-    icon: Icons.assignment_outlined,
-    selectedIcon: Icons.assignment,
+    path: '/prospectos',
+    label: 'Prospectos',
+    icon: Icons.person_add_alt_1_outlined,
+    selectedIcon: Icons.person_add_alt_1,
     section: 'Kilde',
   ),
   ShellDest(
@@ -74,10 +67,17 @@ const shellDestinations = [
     section: 'Kilde',
   ),
   ShellDest(
-    path: '/prospectos',
-    label: 'Prospectos',
-    icon: Icons.person_add_alt_1_outlined,
-    selectedIcon: Icons.person_add_alt_1,
+    path: '/kilde/cotizaciones',
+    label: 'Cotizaciones',
+    icon: Icons.request_quote_outlined,
+    selectedIcon: Icons.request_quote,
+    section: 'Kilde',
+  ),
+  ShellDest(
+    path: '/clients',
+    label: 'Cliente',
+    icon: Icons.apartment_outlined,
+    selectedIcon: Icons.apartment_rounded,
     section: 'Kilde',
   ),
   ShellDest(
@@ -103,17 +103,17 @@ const shellDestinations = [
     leadOnly: true,
   ),
   ShellDest(
-    path: '/kilde/cotizaciones',
-    label: 'Cotizaciones',
-    icon: Icons.request_quote_outlined,
-    selectedIcon: Icons.request_quote,
+    path: '/kilde/consultas',
+    label: 'Consulta',
+    icon: Icons.forum_outlined,
+    selectedIcon: Icons.forum,
     section: 'Kilde',
   ),
   ShellDest(
-    path: '/kilde/consultas',
-    label: 'Consultas',
-    icon: Icons.forum_outlined,
-    selectedIcon: Icons.forum,
+    path: '/fichas',
+    label: 'Fichas',
+    icon: Icons.assignment_outlined,
+    selectedIcon: Icons.assignment,
     section: 'Kilde',
   ),
   ShellDest(
@@ -274,23 +274,23 @@ const shellDestinations = [
 ];
 
 /// Destinations shown in the mobile bottom navigation.
-const mobileDestinations = [0, 16, 7, 3, 33];
+const mobileDestinations = [0, 16, 7, 6, 33];
 
 /// Destinations shown in the tablet rail when it is collapsed.
-const railDestinations = [0, 16, 3, 6, 7, 4, 17];
+const railDestinations = [0, 16, 3, 6, 7, 11, 17];
 
 int destinationIndexFor(String path) {
   if (path.startsWith('/catalog')) return 1;
   if (path.startsWith('/inventory')) return 2;
-  if (path.startsWith('/clients')) return 3;
-  if (path.startsWith('/fichas')) return 4;
-  if (path.startsWith('/levantamientos')) return 5;
-  if (path.startsWith('/prospectos')) return 6;
+  if (path.startsWith('/clients')) return 6;
+  if (path.startsWith('/fichas')) return 11;
+  if (path.startsWith('/levantamientos')) return 4;
+  if (path.startsWith('/prospectos')) return 3;
   if (path.startsWith('/pipeline')) return 7;
   if (path.startsWith('/kilde/indicadores')) return 8;
   if (path.startsWith('/kilde/equipo')) return 9;
-  if (path.startsWith('/kilde/cotizaciones')) return 10;
-  if (path.startsWith('/kilde/consultas')) return 11;
+  if (path.startsWith('/kilde/cotizaciones')) return 5;
+  if (path.startsWith('/kilde/consultas')) return 10;
   if (path.startsWith('/kilde/renovaciones')) return 12;
   if (path.startsWith('/kilde/motivos')) return 13;
   if (path.startsWith('/points')) return 14;
@@ -326,7 +326,7 @@ List<String> breadcrumbsFor(String path) {
     return ['Strøm — Operaciones', shellDestinations[destinationIndexFor(path)].label];
   }
   if (path.startsWith('/clients/') && path != '/clients') {
-    return ['Clientes', 'Ficha 360'];
+    return ['Cliente', 'Ficha 360'];
   }
   if (path.startsWith('/fichas/admin')) return ['Fichas', 'Administrar'];
   if (path.startsWith('/levantamientos/fill')) {

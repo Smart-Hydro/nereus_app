@@ -8,12 +8,13 @@ import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
-import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/presentation/lead_form.dart';
+import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/devices/providers/devices_provider.dart';
 
@@ -44,7 +45,18 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
     ref.invalidate(customerClientsProvider);
   }
 
-  Future<void> _openForm([LeadItem? initial]) async {
+  Future<void> _openForm([LeadItem? row]) async {
+    // El listado no trae notas, empresa ni planta: editar exige el detalle.
+    LeadItem? initial;
+    if (row != null) {
+      try {
+        initial = await ref.read(crmRepositoryProvider).lead(row.id);
+      } on Object catch (error) {
+        if (mounted) showFriendlyError(context, error);
+        return;
+      }
+      if (!mounted) return;
+    }
     final saved = await showEntitySheet<bool>(
       context: context,
       title: initial == null ? 'Nuevo prospecto' : 'Editar prospecto',
@@ -55,9 +67,10 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
 
   bool _matchesFilter(LeadItem lead) {
     return switch (_filter) {
-      'ACTIVE' => lead.status != 'CONVERTED' &&
-          lead.status != 'ARCHIVED' &&
-          lead.status != 'LOST',
+      'ACTIVE' =>
+        lead.status != 'CONVERTED' &&
+            lead.status != 'ARCHIVED' &&
+            lead.status != 'LOST',
       'ALL' => true,
       'NOT_CONTACTED' => lead.notContacted,
       'WITH_REQUIREMENT' => lead.requirementOutcome == 'with_requirement',
@@ -90,8 +103,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
           PageHeader(
             kicker: 'Comercial',
             title: 'Prospectos',
-            subtitle:
-                'Contactos comerciales e hidráulicos antes de convertir en cliente',
+            subtitle: 'Contactos comerciales e hidráulicos antes de convertir en cliente',
             actions: [
               if (canWrite)
                 FilledButton.icon(
@@ -159,35 +171,35 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                     child: const SizedBox.shrink(),
                   )
                 : leads.hasError && allLeads.isEmpty
-                    ? AsyncBody(
-                        isLoading: false,
-                        hasError: true,
-                        isEmpty: true,
-                        errorMessage:
-                            userFacingErrorMessage(leads.error ?? 'Error'),
-                        isNetworkError:
-                            isNetworkFailure(leads.error ?? 'Error'),
-                        onRetry: _reload,
-                        child: const SizedBox.shrink(),
-                      )
-                    : items.isEmpty
-                        ? _EmptyProspectos(
-                            onCreate: canWrite ? _openForm : null,
-                          )
-                        : ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-                            children: [
-                              for (final lead in items) ...[
-                                _LeadCard(
-                                  lead: lead,
-                                  canWrite: canWrite,
-                                  onChanged: _reload,
-                                  onEdit: () => _openForm(lead),
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                            ],
-                          ),
+                ? AsyncBody(
+                    isLoading: false,
+                    hasError: true,
+                    isEmpty: true,
+                    errorMessage: userFacingErrorMessage(
+                      leads.error ?? 'Error',
+                    ),
+                    isNetworkError: isNetworkFailure(leads.error ?? 'Error'),
+                    onRetry: _reload,
+                    child: const SizedBox.shrink(),
+                  )
+                : items.isEmpty
+                ? _EmptyProspectos(
+                    onCreate: canWrite ? _openForm : null,
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                    children: [
+                      for (final lead in items) ...[
+                        _LeadCard(
+                          lead: lead,
+                          canWrite: canWrite,
+                          onChanged: _reload,
+                          onEdit: () => _openForm(lead),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ],
+                  ),
           ),
         ],
       ),

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/presentation/opportunity_extra_fields.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 
@@ -14,19 +16,38 @@ class OpportunityForm extends ConsumerStatefulWidget {
     required this.clients,
     this.initialClientId,
     this.initial,
+    this.initialClientName,
+    this.initialLeadId,
+    this.initialTitle,
   });
 
   final List<OpportunityStageItem> stages;
   final List<ClientItem> clients;
   final String? initialClientId;
   final OpportunityItem? initial;
+  final String? initialClientName;
+  final String? initialLeadId;
+  final String? initialTitle;
 
   @override
   ConsumerState<OpportunityForm> createState() => _OpportunityFormState();
 }
 
 class _OpportunityFormState extends ConsumerState<OpportunityForm> {
-  late final _title = TextEditingController(text: widget.initial?.title ?? '');
+  late final _title = TextEditingController(
+    text: widget.initial?.title ?? widget.initialTitle ?? '',
+  );
+  late final _points = TextEditingController(
+    text: (widget.initial?.pointsCount ?? 0) > 0
+        ? '${widget.initial!.pointsCount}'
+        : '',
+  );
+  late var _region = widget.initial?.region ?? '';
+  late String? _sectorId = widget.initial?.sectorId;
+  late final _stages = [
+    for (final stage in widget.stages)
+      if (stage.isVisible || stage.id == widget.initial?.stageId) stage,
+  ];
   late final _value = TextEditingController(
     text: widget.initial != null && widget.initial!.estimatedValue > 0
         ? widget.initial!.estimatedValue.round().toString()
@@ -34,8 +55,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
   );
   late final _notes = TextEditingController(text: widget.initial?.notes ?? '');
   late String? _stageId =
-      widget.initial?.stageId ??
-      (widget.stages.isEmpty ? null : widget.stages.first.id);
+      widget.initial?.stageId ?? (_stages.isEmpty ? null : _stages.first.id);
   late String? _clientId = widget.initial?.clientId ?? widget.initialClientId;
   late DateTime? _closeDate = widget.initial?.expectedCloseDate != null
       ? DateTime.tryParse(widget.initial!.expectedCloseDate!)
@@ -48,6 +68,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
     _title.dispose();
     _value.dispose();
     _notes.dispose();
+    _points.dispose();
     super.dispose();
   }
 
@@ -83,17 +104,23 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           : '${close.year.toString().padLeft(4, '0')}-'
                 '${close.month.toString().padLeft(2, '0')}-'
                 '${close.day.toString().padLeft(2, '0')}';
-      final estValue =
-          double.tryParse(_value.text.replaceAll('.', '')) ?? 0;
+      final estValue = double.tryParse(_value.text.replaceAll('.', '')) ?? 0;
       final repo = ref.read(crmRepositoryProvider);
+      final extras = OpportunityExtras(
+        points: int.tryParse(_points.text) ?? 0,
+        region: _region,
+        sectorId: _sectorId,
+      );
       if (widget.initial == null) {
         await repo.createOpportunity(
           title: title,
           stageId: stageId,
           clientId: _clientId,
+          leadId: widget.initialLeadId,
           estimatedValue: estValue,
           expectedCloseDate: closeStr,
           notes: _notes.text.trim(),
+          extras: extras,
         );
       } else {
         await repo.updateOpportunity(
@@ -104,6 +131,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           estimatedValue: estValue,
           expectedCloseDate: closeStr,
           notes: _notes.text.trim(),
+          extras: extras,
         );
       }
       if (mounted) Navigator.pop(context, true);
@@ -119,12 +147,17 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
   @override
   Widget build(BuildContext context) {
     final close = _closeDate;
-    final stageIds = {for (final s in widget.stages) s.id};
+    final stageIds = {for (final s in _stages) s.id};
     final validStageId = stageIds.contains(_stageId)
         ? _stageId
-        : (widget.stages.isEmpty ? null : widget.stages.first.id);
-    final clientIds = {for (final c in widget.clients) c.id};
-    final validClientId = clientIds.contains(_clientId) ? _clientId : null;
+        : (_stages.isEmpty ? null : _stages.first.id);
+    final clientNames = {for (final c in widget.clients) c.id: c.name};
+    // La empresa del prospecto puede no estar en la lista de clientes.
+    final preset = widget.initialClientName;
+    if (preset != null && widget.initialClientId != null) {
+      clientNames.putIfAbsent(widget.initialClientId!, () => preset);
+    }
+    final validClientId = clientNames.containsKey(_clientId) ? _clientId : null;
 
     return FormPad(
       busy: _busy,
@@ -144,7 +177,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           value: validStageId,
           decoration: const InputDecoration(labelText: 'Etapa'),
           items: [
-            for (final stage in widget.stages)
+            for (final stage in _stages)
               DropdownMenuItem(value: stage.id, child: Text(stage.name)),
           ],
           onChanged: (value) => setState(() => _stageId = value),
@@ -157,8 +190,8 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           decoration: const InputDecoration(labelText: 'Cliente'),
           items: [
             const DropdownMenuItem(value: null, child: Text('Sin cliente')),
-            for (final client in widget.clients)
-              DropdownMenuItem(value: client.id, child: Text(client.name)),
+            for (final entry in clientNames.entries)
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
           ],
           onChanged: widget.initialClientId == null
               ? (value) => setState(() => _clientId = value)
@@ -169,6 +202,13 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           decoration: const InputDecoration(labelText: 'Valor estimado (CLP)'),
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
+        OpportunityExtraFields(
+          points: _points,
+          region: _region,
+          sectorId: _sectorId,
+          onRegion: (value) => _region = value,
+          onSector: (value) => _sectorId = value,
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -183,7 +223,9 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
         ),
         TextField(
           controller: _notes,
-          decoration: const InputDecoration(labelText: 'Notas técnicas o comerciales'),
+          decoration: const InputDecoration(
+            labelText: 'Notas técnicas o comerciales',
+          ),
           maxLines: 2,
         ),
       ],

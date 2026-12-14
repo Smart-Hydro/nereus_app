@@ -6,7 +6,10 @@ import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
+import 'package:nereus_app/features/fichas/data/fixture_store.dart';
 
 const _demoContacts = <String, List<String>>{
   'cli-1': ['Rosa Muñoz · presidenta@valle.cl', 'Luis Aravena · operador'],
@@ -19,7 +22,11 @@ const _demoWells = <String, List<String>>{
 };
 
 class FixtureCrmRepository extends CrmRepository {
-  FixtureCrmRepository() : super(dio: Dio());
+  FixtureCrmRepository({FixtureStore? store})
+    : _store = store,
+      super(dio: Dio());
+
+  final FixtureStore? _store;
 
   final List<LeadSourceItem> _sources = [
     const LeadSourceItem(
@@ -74,6 +81,7 @@ class FixtureCrmRepository extends CrmRepository {
       OpportunityStageItem(
         id: 'st-${i + 1}',
         name: defaultWaterStages[i].name,
+        isVisible: !hiddenStageNames.contains(defaultWaterStages[i].name),
         order: i,
         probability: defaultWaterStages[i].probability.toDouble(),
         color: defaultWaterStages[i].color,
@@ -433,6 +441,10 @@ class FixtureCrmRepository extends CrmRepository {
   }
 
   @override
+  Future<LeadItem> lead(String id) async =>
+      _leads.firstWhere((l) => l.id == id);
+
+  @override
   Future<LeadItem> createLead({
     required String firstName,
     String? lastName,
@@ -442,6 +454,7 @@ class FixtureCrmRepository extends CrmRepository {
     String? notes,
     String? sourceId,
     int score = 0,
+    LeadLinks? links,
   }) async {
     final src = _sources.where((s) => s.id == sourceId).firstOrNull;
     final item = LeadItem(
@@ -455,6 +468,7 @@ class FixtureCrmRepository extends CrmRepository {
       sourceId: sourceId,
       sourceName: src?.name,
       score: score,
+      links: links ?? const LeadLinks(),
     );
     _leads.insert(0, item);
     return item;
@@ -472,6 +486,7 @@ class FixtureCrmRepository extends CrmRepository {
     String? sourceId,
     String? status,
     int? score,
+    LeadLinks? links,
   }) async {
     final idx = _leads.indexWhere((l) => l.id == id);
     if (idx < 0) return _leads.first;
@@ -491,6 +506,10 @@ class FixtureCrmRepository extends CrmRepository {
       sourceId: nextSrcId,
       sourceName: src?.name ?? prev.sourceName,
       convertedClientId: prev.convertedClientId,
+      requirementOutcome: prev.requirementOutcome,
+      requirementText: prev.requirementText,
+      noRequirementReason: prev.noRequirementReason,
+      links: links ?? prev.links,
     );
     _leads[idx] = updated;
     return updated;
@@ -530,6 +549,7 @@ class FixtureCrmRepository extends CrmRepository {
       sourceId: prev.sourceId,
       sourceName: prev.sourceName,
       convertedClientId: 'cli-1',
+      links: prev.links,
     );
     _leads[idx] = converted;
     return converted;
@@ -580,6 +600,7 @@ class FixtureCrmRepository extends CrmRepository {
     double estimatedValue = 0,
     double actualValue = 0,
     String? expectedCloseDate,
+    OpportunityExtras? extras,
   }) async {
     final stage = _stages.where((s) => s.id == stageId).firstOrNull;
     final item = OpportunityItem(
@@ -594,6 +615,10 @@ class FixtureCrmRepository extends CrmRepository {
       actualValue: actualValue,
       weightedValue: estimatedValue * ((stage?.probability ?? 20) / 100.0),
       expectedCloseDate: expectedCloseDate,
+      leadId: leadId,
+      pointsCount: extras?.points ?? 0,
+      region: extras?.region ?? '',
+      sectorId: extras?.sectorId,
     );
     _opportunities.insert(0, item);
     return item;
@@ -610,6 +635,7 @@ class FixtureCrmRepository extends CrmRepository {
     double? estimatedValue,
     double? actualValue,
     String? expectedCloseDate,
+    OpportunityExtras? extras,
   }) async {
     final idx = _opportunities.indexWhere((o) => o.id == id);
     if (idx < 0) return _opportunities.first;
@@ -629,6 +655,7 @@ class FixtureCrmRepository extends CrmRepository {
       weightedValue: nextVal * ((stage?.probability ?? prev.probability) / 100),
       probability: stage?.probability ?? prev.probability,
       expectedCloseDate: expectedCloseDate ?? prev.expectedCloseDate,
+      extras: extras,
     );
     _opportunities[idx] = updated;
     return updated;
@@ -707,6 +734,7 @@ class FixtureCrmRepository extends CrmRepository {
     required String description,
     String? categoryId,
     DateTime? scheduledAt,
+    DateTime? endAt,
     String? intakeOn,
     bool? siteVisitNeeded,
     String? installRequirements,
@@ -723,6 +751,7 @@ class FixtureCrmRepository extends CrmRepository {
             categoryId: categoryId,
             categoryName: cat?.name,
             scheduledAt: scheduledAt,
+            endAt: endAt,
             createdByName: 'Demostración',
             opportunityId: opportunityId,
           ),
@@ -749,9 +778,12 @@ class FixtureCrmRepository extends CrmRepository {
           categoryId: prev.categoryId,
           categoryName: prev.categoryName,
           scheduledAt: prev.scheduledAt,
+          endAt: prev.endAt,
           completedAt: DateTime.now(),
           isCompleted: true,
           createdByName: prev.createdByName,
+          assignedToName: prev.assignedToName,
+          opportunityId: prev.opportunityId,
         );
       }
     }
@@ -909,7 +941,11 @@ class FixtureCrmRepository extends CrmRepository {
       clientName: 'Consorcio Riego Ñuble',
       observation: 'Aforo y estación. La vigencia ya venció.',
       lines: [
-        QuoteLine(name: 'Estación meteorológica', quantity: 1, unitPrice: 11800000),
+        QuoteLine(
+          name: 'Estación meteorológica',
+          quantity: 1,
+          unitPrice: 11800000,
+        ),
       ],
     ),
     const KildeQuote(
@@ -1458,6 +1494,7 @@ class FixtureCrmRepository extends CrmRepository {
       ],
     );
     _quotes.insert(0, quote);
+    _store?.surveys[draft.surveyId]?['quotation_id'] = quote.id;
     return quote;
   }
 
@@ -1508,8 +1545,12 @@ class FixtureCrmRepository extends CrmRepository {
   }
 
   @override
-  Future<List<int>> clientPoFile(String quotationId) async =>
-      const [0x25, 0x50, 0x44, 0x46];
+  Future<List<int>> clientPoFile(String quotationId) async => const [
+    0x25,
+    0x50,
+    0x44,
+    0x46,
+  ];
 
   @override
   Future<List<int>> quotationPdf(String id) async {
@@ -1520,8 +1561,7 @@ class FixtureCrmRepository extends CrmRepository {
   Future<List<QuoteVersion>> quotationVersions(String id) async {
     for (final chain in _versionChains.values) {
       if (chain.any((row) => row.id == id)) {
-        final copy = [...chain]
-          ..sort((a, b) => a.version.compareTo(b.version));
+        final copy = [...chain]..sort((a, b) => a.version.compareTo(b.version));
         return copy;
       }
     }
@@ -1549,7 +1589,9 @@ class FixtureCrmRepository extends CrmRepository {
         statusCode: 400,
       );
     }
-    if (number.trim().isEmpty || netAmount.trim().isEmpty || !isIsoDate(receivedOn)) {
+    if (number.trim().isEmpty ||
+        netAmount.trim().isEmpty ||
+        !isIsoDate(receivedOn)) {
       throw const ApiError(
         message: 'Indica número, fecha AAAA-MM-DD y monto neto.',
         statusCode: 400,
@@ -1571,7 +1613,9 @@ class FixtureCrmRepository extends CrmRepository {
 
   @override
   Future<KildeHandoff> derivationPreview(String opportunityId) async {
-    final deal = _opportunities.where((item) => item.id == opportunityId).firstOrNull;
+    final deal = _opportunities
+        .where((item) => item.id == opportunityId)
+        .firstOrNull;
     if (deal == null) {
       throw const ApiError(message: 'No encontramos esta oportunidad.');
     }
@@ -1622,19 +1666,21 @@ class FixtureCrmRepository extends CrmRepository {
       probability: won.probability,
       actualValue: poNet ?? current.actualValue,
     );
-    _activities.putIfAbsent(opportunityId, () => []).insert(
-      0,
-      FollowUpItem(
-        id: 'act-po-${++_seq}',
-        description: 'OC registrada. La oportunidad quedó ganada.',
-        activityType: 'STAGE_CHANGE',
-        scheduledAt: DateTime.now(),
-        isCompleted: true,
-        createdByName: 'Josefa Lagos',
-        assignedToName: 'Josefa Lagos',
-        opportunityId: opportunityId,
-      ),
-    );
+    _activities
+        .putIfAbsent(opportunityId, () => [])
+        .insert(
+          0,
+          FollowUpItem(
+            id: 'act-po-${++_seq}',
+            description: 'OC registrada. La oportunidad quedó ganada.',
+            activityType: 'STAGE_CHANGE',
+            scheduledAt: DateTime.now(),
+            isCompleted: true,
+            createdByName: 'Josefa Lagos',
+            assignedToName: 'Josefa Lagos',
+            opportunityId: opportunityId,
+          ),
+        );
   }
 
   @override
@@ -1762,8 +1808,12 @@ class FixtureCrmRepository extends CrmRepository {
     String? lostReasonId,
     String? lostReasonName,
     String? lostReasonText,
+    OpportunityExtras? extras,
   }) {
     return OpportunityItem(
+      pointsCount: extras?.points ?? prev.pointsCount,
+      region: extras?.region ?? prev.region,
+      sectorId: extras != null ? extras.sectorId : prev.sectorId,
       id: prev.id,
       title: title ?? prev.title,
       description: description ?? prev.description,

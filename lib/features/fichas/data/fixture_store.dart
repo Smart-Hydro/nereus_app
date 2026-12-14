@@ -1,3 +1,4 @@
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
 import 'package:nereus_app/features/fichas/domain/water_templates.dart';
 
@@ -59,12 +60,14 @@ class FixtureStore {
       'answers': {'tipo_punto': 'Pozo'},
       'created': '2026-11-20T15:00:00',
     };
+    _seedCompanySurveys(store);
     return store;
   }
 
   static const demoClientId = '1';
 
   final Map<String, Map<String, dynamic>> clients = {};
+  final Map<String, List<PlantOption>> plants = {};
   final Map<String, Map<String, dynamic>> groups = {};
   final Map<String, Map<String, dynamic>> fieldDefs = {};
   final Map<String, Map<String, dynamic>> values = {};
@@ -76,6 +79,46 @@ class FixtureStore {
   int _seq = 0;
 
   String nextId([String prefix = 'fx']) => '$prefix-${++_seq}';
+}
+
+/// Uno por cada estado de la tabla: cotizable, incompleto y ya cotizado.
+void _seedCompanySurveys(FixtureStore store) {
+  store.plants[FixtureStore.demoClientId] = const [
+    PlantOption(id: 'plt-chillan', name: 'Planta Chillán'),
+    PlantOption(id: 'plt-itata', name: 'Planta Itata'),
+  ];
+  store.plants['2'] = const [PlantOption(id: 'plt-huape', name: 'Principal')];
+  const rows = [
+    ('sv-chillan', '1', 'plt-chillan', 'Planta Chillán', 'Marta Soto', null),
+    ('sv-itata', '1', 'plt-itata', 'Planta Itata', null, null),
+    ('sv-huape', '2', 'plt-huape', 'Principal', 'Luis Pino', 'q-1080'),
+  ];
+  for (final (id, client, plant, plantName, contact, quote) in rows) {
+    _seedSurvey(
+      store,
+      id: id,
+      title: 'Levantamiento $plantName',
+      fields: captacionSection.fields,
+    );
+    store.surveys[id]!.addAll({
+      'slug': id,
+      'client': client,
+      'plant': plant,
+      'plant_name': plantName,
+      'quotation_id': quote,
+      'created': '2026-11-18T10:00:00',
+    });
+    if (contact != null) {
+      store.responses['rsp-$id'] = {
+        'id': 'rsp-$id',
+        'survey': id,
+        'client': client,
+        'respondent_name': contact,
+        'answers': {'tipo_punto': 'Pozo', 'profundidad_m': 80},
+        'created': '2026-11-21T12:00:00',
+      };
+    }
+  }
 }
 
 void _seedSurvey(

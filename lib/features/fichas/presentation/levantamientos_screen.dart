@@ -6,11 +6,13 @@ import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
-import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:nereus_app/features/fichas/domain/levantamiento_filters.dart';
 import 'package:nereus_app/features/fichas/presentation/ficha_ui.dart';
+import 'package:nereus_app/features/fichas/presentation/levantamiento_create_dialog.dart';
 import 'package:nereus_app/features/fichas/presentation/levantamiento_share_card.dart';
+import 'package:nereus_app/features/fichas/presentation/levantamientos_table.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
 class LevantamientosScreen extends ConsumerWidget {
@@ -20,10 +22,14 @@ class LevantamientosScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final templates = ref.watch(levantamientoTemplatesProvider);
     final published = ref.watch(levantamientosProvider);
+    final respuestas =
+        ref.watch(levantamientoRespuestasProvider).value ??
+        const <LevantamientoRespuesta>[];
     final text = Theme.of(context).textTheme;
     final demo = ref.watch(dataModeProvider) == NereusDataMode.fixture;
     final plantillas = templates.value ?? const <LevantamientoTemplate>[];
     final listos = published.value ?? const <Levantamiento>[];
+    String total(LevantamientoTab tab) => '${listos.where(tab.accepts).length}';
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -38,10 +44,11 @@ class LevantamientosScreen extends ConsumerWidget {
             child: AsyncBody(
               isLoading: templates.isLoading || published.isLoading,
               hasError: templates.hasError || published.hasError,
-              isEmpty: false,
+              isEmpty: !templates.hasValue || !published.hasValue,
               onRetry: () {
                 ref.invalidate(levantamientoTemplatesProvider);
                 ref.invalidate(levantamientosProvider);
+                ref.invalidate(levantamientoRespuestasProvider);
               },
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
@@ -60,27 +67,29 @@ class LevantamientosScreen extends ConsumerWidget {
                         icon: Icons.auto_awesome_outlined,
                       ),
                       FichaKpi(
-                        label: 'Listos',
-                        value: '${listos.length}',
+                        label: 'Completados',
+                        value: total(LevantamientoTab.completed),
                         icon: Icons.fact_check_outlined,
-                        tone: NereusTokens.lagoon,
-                      ),
-                      FichaKpi(
-                        label: 'Activos',
-                        value:
-                            '${listos.where((item) => item.isActive).length}',
-                        icon: Icons.play_circle_outline,
                         tone: NereusTokens.emerald,
                       ),
                       FichaKpi(
-                        label: 'Preguntas',
-                        value:
-                            '${plantillas.fold<int>(0, (sum, item) => sum + item.questions.length)}',
+                        label: 'Incompletos',
+                        value: total(LevantamientoTab.incomplete),
+                        icon: Icons.pending_actions_outlined,
+                        tone: NereusTokens.lagoon,
+                      ),
+                      FichaKpi(
+                        label: 'Sin asignar',
+                        value: total(LevantamientoTab.unassigned),
                         icon: Icons.help_outline,
                         tone: NereusTokens.lagoon,
                       ),
                     ],
                   ),
+                  const SizedBox(height: 24),
+                  Text('Por empresa y planta', style: text.titleLarge),
+                  const SizedBox(height: 12),
+                  LevantamientosTable(rows: listos, responses: respuestas),
                   const SizedBox(height: 24),
                   Text('Plantillas', style: text.titleLarge),
                   const SizedBox(height: 4),
@@ -145,10 +154,10 @@ class LevantamientosScreen extends ConsumerWidget {
                                   runSpacing: 8,
                                   children: [
                                     FilledButton(
-                                      onPressed: () => _usarPlantilla(
+                                      onPressed: () => startLevantamiento(
                                         context,
-                                        ref,
-                                        template,
+                                        title: template.name,
+                                        questions: template.questions,
                                       ),
                                       child: const Text('Usar en terreno'),
                                     ),
@@ -197,8 +206,7 @@ class LevantamientosScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   ..._respuestas(
                     context,
-                    ref.watch(levantamientoRespuestasProvider).value ??
-                        const <LevantamientoRespuesta>[],
+                    respuestas,
                     listos,
                   ),
                 ],
@@ -241,27 +249,5 @@ class LevantamientosScreen extends ConsumerWidget {
           ),
         ),
     ];
-  }
-
-  Future<void> _usarPlantilla(
-    BuildContext context,
-    WidgetRef ref,
-    LevantamientoTemplate template,
-  ) async {
-    try {
-      final published = await ref
-          .read(levantamientoRepositoryProvider)
-          .publish(
-            title: template.name,
-            questions: template.questions,
-          );
-      ref.invalidate(levantamientosProvider);
-      if (context.mounted) {
-        showFriendlyOk(context, 'Formulario listo para terreno');
-        context.go('/levantamientos/fill/${published.id}');
-      }
-    } on Object catch (error) {
-      if (context.mounted) showFriendlyError(context, error);
-    }
   }
 }

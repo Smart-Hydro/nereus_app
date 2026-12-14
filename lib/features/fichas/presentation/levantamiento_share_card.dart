@@ -46,6 +46,10 @@ class LevantamientoShareCard extends StatelessWidget {
               ),
             ],
           ),
+          if (item.businessLineName case final line?) ...[
+            const SizedBox(height: 4),
+            Text(line, style: Theme.of(context).textTheme.bodySmall),
+          ],
           const SizedBox(height: 8),
           Text(
             url ?? 'Sin enlace público',

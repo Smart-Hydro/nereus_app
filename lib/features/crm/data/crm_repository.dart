@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
 
 /// Fecha civil de hoy en America/Santiago (YYYY-MM-DD).
 ///
@@ -111,6 +113,17 @@ class CrmRepository {
     }
   }
 
+  Future<LeadItem> lead(String id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/$id/',
+      );
+      return LeadItem.fromJson(response.data ?? {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<LeadItem> createLead({
     required String firstName,
     String? lastName,
@@ -120,6 +133,7 @@ class CrmRepository {
     String? notes,
     String? sourceId,
     int score = 0,
+    LeadLinks? links,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -134,6 +148,7 @@ class CrmRepository {
           'status': 'NEW',
           'score': score,
           if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
+          ...?links?.toBody(),
         },
       );
       return LeadItem.fromJson(response.data ?? {});
@@ -153,6 +168,7 @@ class CrmRepository {
     String? sourceId,
     String? status,
     int? score,
+    LeadLinks? links,
   }) async {
     try {
       final response = await _dio.patch<Map<String, dynamic>>(
@@ -167,6 +183,7 @@ class CrmRepository {
           if (sourceId != null) 'source': sourceId.isEmpty ? null : sourceId,
           if (status != null) 'status': status,
           if (score != null) 'score': score,
+          ...?links?.toBody(),
         },
       );
       return LeadItem.fromJson(response.data ?? {});
@@ -235,6 +252,7 @@ class CrmRepository {
     required String color,
     required bool isClosed,
     required bool isWon,
+    bool isVisible = true,
   }) async {
     try {
       await _dio.post<dynamic>(
@@ -246,6 +264,7 @@ class CrmRepository {
           'color': color,
           'is_closed': isClosed,
           'is_won': isWon,
+          'is_visible': isVisible,
         },
       );
     } on Object catch (error, stack) {
@@ -274,6 +293,7 @@ class CrmRepository {
         color: stage.color,
         isClosed: stage.closed,
         isWon: stage.won,
+        isVisible: !hiddenStageNames.contains(stage.name),
       );
     }
   }
@@ -321,6 +341,7 @@ class CrmRepository {
     double estimatedValue = 0,
     double actualValue = 0,
     String? expectedCloseDate,
+    OpportunityExtras? extras,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -335,6 +356,7 @@ class CrmRepository {
           if (leadId != null && leadId.isNotEmpty) 'lead': leadId,
           if (expectedCloseDate != null && expectedCloseDate.isNotEmpty)
             'expected_close_date': expectedCloseDate,
+          ...?extras?.toBody(),
         },
       );
       return OpportunityItem.fromJson(response.data ?? {});
@@ -353,6 +375,7 @@ class CrmRepository {
     double? estimatedValue,
     double? actualValue,
     String? expectedCloseDate,
+    OpportunityExtras? extras,
   }) async {
     try {
       final desc = description ?? notes;
@@ -369,6 +392,7 @@ class CrmRepository {
             'expected_close_date': expectedCloseDate.isEmpty
                 ? null
                 : expectedCloseDate,
+          ...?extras?.toBody(),
         },
       );
       return OpportunityItem.fromJson(response.data ?? {});
@@ -467,6 +491,7 @@ class CrmRepository {
     required String description,
     String? categoryId,
     DateTime? scheduledAt,
+    DateTime? endAt,
     String? intakeOn,
     bool? siteVisitNeeded,
     String? installRequirements,
@@ -482,6 +507,7 @@ class CrmRepository {
             'category': categoryId,
           if (scheduledAt != null)
             'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+          if (endAt != null) 'end_at': endAt.toUtc().toIso8601String(),
           if (intakeOn != null && intakeOn.isNotEmpty) 'intake_on': intakeOn,
           if (siteVisitNeeded != null) 'site_visit_needed': siteVisitNeeded,
           if (installRequirements != null && installRequirements.isNotEmpty)
@@ -879,8 +905,9 @@ class CrmRepository {
       final response = await _dio.get<dynamic>(
         '/api/sales/quotations/$id/versions/',
       );
-      final versions = asResults(response.data).map(QuoteVersion.fromJson).toList()
-        ..sort((a, b) => a.version.compareTo(b.version));
+      final versions =
+          asResults(response.data).map(QuoteVersion.fromJson).toList()
+            ..sort((a, b) => a.version.compareTo(b.version));
       return versions;
     } on Object catch (error, stack) {
       _rethrow(error, stack);
@@ -928,6 +955,9 @@ class CrmRepository {
             'valid_until': draft.validUntil,
           if ((draft.opportunityId ?? '').isNotEmpty)
             'opportunity_id': draft.opportunityId,
+          if ((draft.businessLineId ?? '').isNotEmpty)
+            'business_line': draft.businessLineId,
+          if ((draft.surveyId ?? '').isNotEmpty) 'survey_id': draft.surveyId,
           'order_type': 'SALE',
           'status': 'DRAFT',
           if (productId != null)

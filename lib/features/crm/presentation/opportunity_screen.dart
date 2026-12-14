@@ -13,6 +13,10 @@ import 'package:nereus_app/features/catalog/domain/journey_models.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.dart';
+import 'package:nereus_app/features/crm/providers/sector_providers.dart';
+import 'package:nereus_app/features/crm/presentation/follow_ups_panel.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_client_card.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_handoff_panel.dart';
@@ -24,12 +28,6 @@ import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 
 part 'opportunity_panels.dart';
-
-String _when(DateTime value) {
-  final hour = value.hour.toString().padLeft(2, '0');
-  final minute = value.minute.toString().padLeft(2, '0');
-  return '${value.day}/${value.month}/${value.year} $hour:$minute';
-}
 
 class OpportunityScreen extends ConsumerWidget {
   const OpportunityScreen({super.key, required this.opportunityId});
@@ -48,7 +46,8 @@ class OpportunityScreen extends ConsumerWidget {
     final quotes = ref.watch(opportunityQuotesProvider(opportunityId));
     final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
     final deal = detail.value;
-    final hasPo = acceptedQuoteWithPo(
+    final hasPo =
+        acceptedQuoteWithPo(
           quotes.value ?? const <KildeQuote>[],
           opportunityId: deal?.id ?? opportunityId,
         ) !=
@@ -134,6 +133,15 @@ class OpportunityScreen extends ConsumerWidget {
             subtitle: [
               if (deal?.clientName != null) deal!.clientName!,
               if (deal != null) clp(deal.estimatedValue),
+              if ((deal?.pointsCount ?? 0) > 0) '${deal!.pointsCount} puntos',
+              if (chileRegions[deal?.region] case final region?) region,
+              if (ref
+                      .watch(sectorsProvider)
+                      .value
+                      ?.where((row) => row.id == deal?.sectorId)
+                      .firstOrNull
+                  case final sector?)
+                sector.name,
               if (deal?.expectedCloseDate != null)
                 'Cierre ${deal!.expectedCloseDate}',
               if (deal != null && deal.probability > 0)
@@ -210,7 +218,10 @@ class OpportunityScreen extends ConsumerWidget {
                           onPressed: () => context.go(
                             '/strom/${deal?.stromProjectId}',
                           ),
-                          icon: const Icon(Icons.account_tree_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.account_tree_outlined,
+                            size: 16,
+                          ),
                           label: Text(
                             'Proyecto Strøm ${deal?.stromProjectId}',
                           ),
@@ -252,7 +263,10 @@ class OpportunityScreen extends ConsumerWidget {
                         : null,
                   ),
                   const SizedBox(height: 16),
-                  _FollowUps(
+                  if (deal != null)
+                    OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
+                  const SizedBox(height: 16),
+                  FollowUpsPanel(
                     items: activities.value ?? const [],
                     loading: activities.isLoading,
                     onAdd: canWrite
@@ -282,12 +296,14 @@ class OpportunityScreen extends ConsumerWidget {
     final draft = await askRfi(context);
     if (draft == null || !context.mounted) return;
     try {
-      await ref.read(crmRepositoryProvider).createRfi(
-        question: draft.question,
-        blocking: draft.blocking,
-        clientId: deal.clientId,
-        opportunityId: deal.id,
-      );
+      await ref
+          .read(crmRepositoryProvider)
+          .createRfi(
+            question: draft.question,
+            blocking: draft.blocking,
+            clientId: deal.clientId,
+            opportunityId: deal.id,
+          );
       ref.invalidate(kildeRfisProvider);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

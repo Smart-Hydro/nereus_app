@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/widgets/form_fields.dart';
+import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/presentation/lead_company_field.dart';
+import 'package:nereus_app/features/crm/presentation/lead_plant_field.dart';
+import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+
+/// Alta y edición de prospecto. `initial` debe venir del detalle, no del listado.
+class LeadForm extends ConsumerStatefulWidget {
+  const LeadForm({super.key, this.initial});
+
+  final LeadItem? initial;
+
+  @override
+  ConsumerState<LeadForm> createState() => _LeadFormState();
+}
+
+class _LeadFormState extends ConsumerState<LeadForm> {
+  late final _links = widget.initial?.links ?? const LeadLinks();
+  late final _first = TextEditingController(text: widget.initial?.firstName);
+  late final _last = TextEditingController(text: widget.initial?.lastName);
+  late final _phone = TextEditingController(text: widget.initial?.phone);
+  late final _email = TextEditingController(text: widget.initial?.email);
+  late final _notes = TextEditingController(text: widget.initial?.notes);
+  late final _referredName = TextEditingController(
+    text: _links.referredByName,
+  );
+
+  late var _company = widget.initial?.company ?? '';
+  late String? _clientId = _links.clientId;
+  late String? _clientName = _links.clientName;
+  late String? _plantId = _links.plantId;
+  late var _origin = _links.originType;
+  late String? _referredId = _links.referredById;
+  late String? _referredClientName = _links.referredByClientName;
+
+  var _busy = false;
+  String? _error;
+  Map<String, List<String>> _fieldErrors = const {};
+
+  static const _shownFields = {
+    'first_name',
+    'email',
+    'phone',
+    'client',
+    'plant',
+    'referred_by_client',
+    'referred_by_name',
+  };
+
+  String? _fieldError(String field) => _fieldErrors[field]?.join(' ');
+
+  @override
+  void dispose() {
+    _first.dispose();
+    _last.dispose();
+    _phone.dispose();
+    _email.dispose();
+    _notes.dispose();
+    _referredName.dispose();
+    super.dispose();
+  }
+
+  void _setCompany(CompanyOption? company) {
+    setState(() {
+      if (company?.id != _clientId) _plantId = null;
+      _clientId = company?.id;
+      _clientName = company?.name;
+      _company = company?.name ?? '';
+    });
+  }
+
+  Future<void> _save() async {
+    final first = _first.text.trim();
+    if (first.isEmpty) {
+      setState(() => _error = 'El nombre es obligatorio.');
+      return;
+    }
+    final referredName = _referredName.text.trim();
+    if (_origin == referralOrigin &&
+        _referredId == null &&
+        referredName.isEmpty) {
+      setState(() => _error = 'Indica quién refirió el contacto.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _fieldErrors = const {};
+    });
+    final links = LeadLinks(
+      clientId: _clientId,
+      clientName: _clientName,
+      plantId: _plantId,
+      originType: _origin,
+      referredById: _referredId,
+      referredByClientName: _referredClientName,
+      referredByName: referredName,
+    );
+    try {
+      final repo = ref.read(crmRepositoryProvider);
+      if (widget.initial == null) {
+        await repo.createLead(
+          firstName: first,
+          lastName: _last.text.trim(),
+          company: _company,
+          phone: _phone.text.trim(),
+          email: _email.text.trim(),
+          notes: _notes.text.trim(),
+          links: links,
+        );
+      } else {
+        await repo.updateLead(
+          id: widget.initial!.id,
+          firstName: first,
+          lastName: _last.text.trim(),
+          company: _company,
+          phone: _phone.text.trim(),
+          email: _email.text.trim(),
+          notes: _notes.text.trim(),
+          links: links,
+        );
+      }
+      if (mounted) Navigator.pop(context, true);
+    } on Object catch (error) {
+      if (!mounted) return;
+      final fields = error is ApiError
+          ? error.fields
+          : const <String, List<String>>{};
+      setState(() {
+        _busy = false;
+        _fieldErrors = fields;
+        _error = fields.keys.any(_shownFields.contains)
+            ? null
+            : userFacingErrorMessage(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final legacyCompany = _clientId == null && _company.isNotEmpty;
+    return FormPad(
+      busy: _busy,
+      error: _error,
+      onSubmit: _save,
+      submitLabel: widget.initial == null ? 'Crear' : 'Guardar',
+      children: [
+        TextField(
+          controller: _first,
+          decoration: InputDecoration(
+            labelText: 'Nombre',
+            errorText: _fieldError('first_name'),
+          ),
+        ),
+        TextField(
+          controller: _last,
+          decoration: const InputDecoration(labelText: 'Apellido'),
+        ),
+        CompanyField(
+          label: 'Empresa',
+          name: _clientName,
+          onChanged: _setCompany,
+          helperText: legacyCompany
+              ? 'Anotada como «$_company». Elígela para vincularla.'
+              : null,
+          errorText: _fieldError('client'),
+        ),
+        if (_clientId != null)
+          PlantField(
+            key: ValueKey(_clientId),
+            clientId: _clientId!,
+            value: _plantId,
+            onChanged: (value) => setState(() => _plantId = value),
+            errorText: _fieldError('plant'),
+          ),
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          // This Flutter SDK still reads `value` on DropdownButtonFormField.
+          // ignore: deprecated_member_use
+          value: leadOriginLabels.containsKey(_origin) ? _origin : '',
+          decoration: const InputDecoration(labelText: 'Origen'),
+          items: [
+            const DropdownMenuItem(value: '', child: Text('Sin origen')),
+            for (final entry in leadOriginLabels.entries)
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+          ],
+          onChanged: (value) => setState(() => _origin = value ?? ''),
+        ),
+        if (_origin == referralOrigin) ...[
+          CompanyField(
+            label: 'Cliente que refirió',
+            name: _referredClientName,
+            onlyClients: true,
+            onChanged: (company) => setState(() {
+              _referredId = company?.id;
+              _referredClientName = company?.name;
+            }),
+            errorText: _fieldError('referred_by_client'),
+          ),
+          TextField(
+            controller: _referredName,
+            decoration: InputDecoration(
+              labelText: 'O nombre de quien refirió',
+              errorText: _fieldError('referred_by_name'),
+            ),
+          ),
+        ],
+        TextField(
+          controller: _phone,
+          decoration: InputDecoration(
+            labelText: 'Teléfono',
+            errorText: _fieldError('phone'),
+          ),
+          keyboardType: TextInputType.phone,
+        ),
+        TextField(
+          controller: _email,
+          decoration: InputDecoration(
+            labelText: 'Correo',
+            errorText: _fieldError('email'),
+          ),
+          keyboardType: TextInputType.emailAddress,
+        ),
+        TextField(
+          controller: _notes,
+          decoration: const InputDecoration(labelText: 'Notas'),
+          maxLines: 2,
+        ),
+      ],
+    );
+  }
+}

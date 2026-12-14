@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 
@@ -79,6 +80,9 @@ const defaultWaterStages =
       ),
     ];
 
+/// Etapas que se crean ocultas, igual que en el API.
+const hiddenStageNames = {'Captación'};
+
 const leadStatusLabels = <String, String>{
   'NEW': 'Nuevo',
   'CONTACTED': 'Contactado',
@@ -94,6 +98,7 @@ const activityTypeLabels = <String, String>{
   'CALL': 'Llamada',
   'EMAIL': 'Correo',
   'MEETING': 'Reunión',
+  'VISIT': 'Visita',
   'NOTE': 'Nota',
   'TASK': 'Tarea',
   'QUOTE': 'Cotización',
@@ -191,11 +196,13 @@ class OpportunityStageItem {
     this.color,
     this.isClosed = false,
     this.isWon = false,
+    this.isVisible = true,
   });
 
   final String id;
   final String name;
   final String? description;
+  final bool isVisible;
   final int order;
   final double probability;
   final String? color;
@@ -214,6 +221,7 @@ class OpportunityStageItem {
         color: asStringOrNull(json['color']),
         isClosed: json['is_closed'] == true,
         isWon: json['is_won'] == true,
+        isVisible: json['is_visible'] != false,
       );
 }
 
@@ -244,11 +252,17 @@ class OpportunityItem {
     this.lostReasonName,
     this.lostReasonText,
     this.probability = 0,
+    this.pointsCount = 0,
+    this.region = '',
+    this.sectorId,
   });
 
   final String id;
   final String title;
   final String? description;
+  final int pointsCount;
+  final String region;
+  final String? sectorId;
   final String? stageId;
   final String? stageName;
   final String? clientId;
@@ -330,6 +344,9 @@ class OpportunityItem {
           : asStringOrNull(lost),
       lostReasonName: lost is Map ? asStringOrNull(lost['name']) : null,
       lostReasonText: asStringOrNull(json['lost_reason_text']),
+      pointsCount: asInt(json['points_count']),
+      region: asString(json['location']),
+      sectorId: asStringOrNull(json['sector']),
       probability: stage is Map
           ? (asDoubleOrNull(stage['probability']) ?? 0)
           : (asDoubleOrNull(json['probability']) ?? 0),
@@ -357,6 +374,7 @@ class LeadItem {
     this.requirementOutcome,
     this.requirementText,
     this.noRequirementReason,
+    this.links = const LeadLinks(),
   });
 
   final String id;
@@ -376,6 +394,9 @@ class LeadItem {
   final String? requirementOutcome;
   final String? requirementText;
   final String? noRequirementReason;
+  final LeadLinks links;
+
+  String? get originLabel => leadOriginLabels[links.originType] ?? sourceName;
 
   String get name {
     final full = '$firstName ${lastName ?? ''}'.trim();
@@ -419,6 +440,7 @@ class LeadItem {
       requirementOutcome: asStringOrNull(json['requirement_outcome']),
       requirementText: asStringOrNull(json['requirement_text']),
       noRequirementReason: asStringOrNull(json['no_requirement_reason']),
+      links: LeadLinks.fromJson(json),
     );
   }
 }
@@ -438,8 +460,12 @@ class FollowUpItem {
     this.createdByName,
     this.assignedToName,
     this.opportunityId,
+    this.endAt,
+    this.createdAt,
   });
 
+  final DateTime? endAt;
+  final DateTime? createdAt;
   final String id;
   final String description;
   final String activityType;
@@ -463,7 +489,9 @@ class FollowUpItem {
       categoryId: cat is Map ? asStringOrNull(cat['id']) : asStringOrNull(cat),
       categoryName: asStringOrNull(json['category_name']),
       categoryColor: asStringOrNull(json['category_color']),
-      scheduledAt: asDateTime(json['scheduled_at']),
+      scheduledAt: asDateTime(json['start_at'] ?? json['scheduled_at']),
+      endAt: asDateTime(json['end_at']),
+      createdAt: asDateTime(json['created']),
       completedAt: asDateTime(json['completed_at']),
       isCompleted: json['is_completed'] == true,
       createdByName: visiblePersonName(
@@ -749,8 +777,7 @@ class KildeMember {
   final int weekActivities;
   final List<String> todayAgenda;
 
-  String get label =>
-      (name != null && name!.isNotEmpty) ? name! : 'Ejecutivo';
+  String get label => (name != null && name!.isNotEmpty) ? name! : 'Ejecutivo';
 
   factory KildeMember.fromJson(Map<String, dynamic> json) {
     final agenda = json['today_agenda'];
@@ -976,6 +1003,8 @@ class QuoteDraft {
     this.validUntil,
     this.discount = 0,
     this.opportunityId,
+    this.businessLineId,
+    this.surveyId,
   });
 
   final String clientId;
@@ -987,6 +1016,10 @@ class QuoteDraft {
   final String? validUntil;
   final double discount;
   final String? opportunityId;
+  final String? businessLineId;
+
+  /// Levantamiento completo desde el que se cotiza.
+  final String? surveyId;
 
   double get total => quantity * unitPrice * (1 - discount / 100);
 }
@@ -1097,7 +1130,9 @@ double _visibleQuoteTotal(double parsed, List<QuoteLine> lines) {
     0,
     (sum, line) => sum + line.quantity * line.unitPrice,
   );
-  final discounted = lines.any((line) => line.discount > 0 || line.finalPrice != null);
+  final discounted = lines.any(
+    (line) => line.discount > 0 || line.finalPrice != null,
+  );
   if (discounted && net > 0 && (parsed - gross).abs() < 0.02) return net;
   return parsed;
 }
@@ -1357,7 +1392,9 @@ List<QuoteFieldChange> _lineFieldChanges(
       ? Map<String, dynamic>.from(after)
       : const <String, dynamic>{};
   final productName = asString(
-    afterMap['product_name'] ?? beforeMap['product_name'] ?? row['product_name'],
+    afterMap['product_name'] ??
+        beforeMap['product_name'] ??
+        row['product_name'],
     fallback: 'Ítem',
   );
   final productId = asString(
@@ -1396,7 +1433,8 @@ const quoteDiffFieldLabels = <String, String>{
   'valid_until': 'Vigencia',
 };
 
-String quoteDiffFieldLabel(String field) => quoteDiffFieldLabels[field] ?? field;
+String quoteDiffFieldLabel(String field) =>
+    quoteDiffFieldLabels[field] ?? field;
 
 bool technicalPersonHandle(String value) =>
     RegExp(r'^\d+$').hasMatch(value) || value.startsWith('invited_');

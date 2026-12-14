@@ -45,16 +45,19 @@ class _Draft {
       type = _typeLabels.containsKey(question.type)
           ? question.type
           : LevantamientoQuestionType.text,
-      required = question.required;
+      required = question.required,
+      group = question.group;
 
   _Draft.empty()
     : id = 'q-${DateTime.now().microsecondsSinceEpoch}',
       label = TextEditingController(),
       options = TextEditingController(),
       type = LevantamientoQuestionType.text,
-      required = false;
+      required = false,
+      group = null;
 
   final String id;
+  final String? group;
   final TextEditingController label;
   final TextEditingController options;
   LevantamientoQuestionType type;
@@ -225,6 +228,7 @@ class _LevantamientoEditScreenState
           label: label,
           type: draft.type,
           required: draft.required,
+          group: draft.group,
           options: draft.type == LevantamientoQuestionType.select
               ? options
               : const [],

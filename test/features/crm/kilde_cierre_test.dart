@@ -334,10 +334,12 @@ void main() {
       find.textContaining('Archivo de OC: /media/client_po/oc-4412.pdf'),
       findsOneWidget,
     );
-    final expired = tester.widget<OutlinedButton>(
+    // La demo tiene fechas fijas: con el tiempo vencen más cotizaciones.
+    final expired = tester.widgetList<OutlinedButton>(
       find.widgetWithText(OutlinedButton, expiredQuoteAcceptLabel),
     );
-    expect(expired.onPressed, isNull);
+    expect(expired, isNotEmpty);
+    expect(expired.map((button) => button.onPressed), everyElement(isNull));
     expect(find.textContaining('· Vencida'), findsWidgets);
   });
 

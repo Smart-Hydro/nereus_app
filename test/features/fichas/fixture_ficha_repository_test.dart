@@ -111,6 +111,9 @@ class _BrokenLevantamientos implements LevantamientoRepository {
   Future<Levantamiento> publish({
     required String title,
     required List<LevantamientoQuestion> questions,
+    String? businessLineId,
+    String? clientId,
+    String? plantId,
   }) async => _fail();
 
   @override
@@ -118,6 +121,7 @@ class _BrokenLevantamientos implements LevantamientoRepository {
     required String surveyId,
     required Map<String, Object?> answers,
     String? clientId,
+    String? contact,
   }) async => _fail();
 
   @override

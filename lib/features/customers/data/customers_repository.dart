@@ -2,14 +2,20 @@ import 'package:dio/dio.dart';
 import 'package:nereus_app/core/cache/read_cache.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/network/session_controller.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/features/fichas/data/fixture_store.dart';
 
 class CustomersRepository {
-  CustomersRepository({Dio? dio, ReadCache? cache, FixtureStore? store})
-    : _dio = dio,
-      _cache = cache,
-      _store = store;
+  CustomersRepository({
+    Dio? dio,
+    ReadCache? cache,
+    FixtureStore? store,
+    SessionController? session,
+  }) : _dio = dio,
+       _cache = cache,
+       _store = store,
+       _session = session;
 
   factory CustomersRepository.fixture(FixtureStore store) {
     return CustomersRepository(store: store);
@@ -18,6 +24,13 @@ class CustomersRepository {
   final Dio? _dio;
   final ReadCache? _cache;
   final FixtureStore? _store;
+  final SessionController? _session;
+
+  /// El API exige `branch` al crear, aunque luego usa la de la sesión.
+  Map<String, dynamic> get _branch {
+    final id = _session?.branchId;
+    return {if (id != null) 'branch': int.tryParse(id) ?? id};
+  }
 
   Never _rethrow(Object error, StackTrace stack) {
     throw ApiError.fromAny(error, stack);
@@ -26,7 +39,11 @@ class CustomersRepository {
   Future<List<ClientItem>> list({String? search}) async {
     final store = _store;
     if (store != null) {
-      final rows = store.clients.values.map(ClientItem.fromJson).toList();
+      // El API deja fuera las empresas que aún son prospecto.
+      final rows = store.clients.values
+          .where((row) => row['commercial_status'] != 'PROSPECT')
+          .map(ClientItem.fromJson)
+          .toList();
       if (search == null || search.isEmpty) return rows;
       final query = search.toLowerCase();
       return rows
@@ -73,7 +90,7 @@ class CustomersRepository {
     try {
       final response = await _dio!.post<Map<String, dynamic>>(
         '/api/customers/clients/',
-        data: body,
+        data: {..._branch, ...body},
       );
       return ClientItem.fromJson(response.data ?? {});
     } on Object catch (error, stack) {
