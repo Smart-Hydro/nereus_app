@@ -5,6 +5,7 @@ import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
 
@@ -433,6 +434,10 @@ class FixtureCrmRepository extends CrmRepository {
   }
 
   @override
+  Future<LeadItem> lead(String id) async =>
+      _leads.firstWhere((l) => l.id == id);
+
+  @override
   Future<LeadItem> createLead({
     required String firstName,
     String? lastName,
@@ -442,6 +447,7 @@ class FixtureCrmRepository extends CrmRepository {
     String? notes,
     String? sourceId,
     int score = 0,
+    LeadLinks? links,
   }) async {
     final src = _sources.where((s) => s.id == sourceId).firstOrNull;
     final item = LeadItem(
@@ -455,6 +461,7 @@ class FixtureCrmRepository extends CrmRepository {
       sourceId: sourceId,
       sourceName: src?.name,
       score: score,
+      links: links ?? const LeadLinks(),
     );
     _leads.insert(0, item);
     return item;
@@ -472,6 +479,7 @@ class FixtureCrmRepository extends CrmRepository {
     String? sourceId,
     String? status,
     int? score,
+    LeadLinks? links,
   }) async {
     final idx = _leads.indexWhere((l) => l.id == id);
     if (idx < 0) return _leads.first;
@@ -491,6 +499,10 @@ class FixtureCrmRepository extends CrmRepository {
       sourceId: nextSrcId,
       sourceName: src?.name ?? prev.sourceName,
       convertedClientId: prev.convertedClientId,
+      requirementOutcome: prev.requirementOutcome,
+      requirementText: prev.requirementText,
+      noRequirementReason: prev.noRequirementReason,
+      links: links ?? prev.links,
     );
     _leads[idx] = updated;
     return updated;
@@ -530,6 +542,7 @@ class FixtureCrmRepository extends CrmRepository {
       sourceId: prev.sourceId,
       sourceName: prev.sourceName,
       convertedClientId: 'cli-1',
+      links: prev.links,
     );
     _leads[idx] = converted;
     return converted;

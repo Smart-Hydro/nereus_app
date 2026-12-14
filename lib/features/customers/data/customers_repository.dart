@@ -26,7 +26,11 @@ class CustomersRepository {
   Future<List<ClientItem>> list({String? search}) async {
     final store = _store;
     if (store != null) {
-      final rows = store.clients.values.map(ClientItem.fromJson).toList();
+      // El API deja fuera las empresas que aún son prospecto.
+      final rows = store.clients.values
+          .where((row) => row['commercial_status'] != 'PROSPECT')
+          .map(ClientItem.fromJson)
+          .toList();
       if (search == null || search.isEmpty) return rows;
       final query = search.toLowerCase();
       return rows

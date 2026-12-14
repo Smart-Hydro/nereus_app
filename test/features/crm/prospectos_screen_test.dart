@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
 import 'package:nereus_app/features/auth/domain/session_models.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
+import 'package:nereus_app/features/crm/data/crm_repository.dart';
+import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
@@ -25,11 +28,47 @@ void main() {
     expect(find.text('Nuevo prospecto'), findsWidgets);
   });
 
+  testWidgets('editar carga el detalle y conserva las notas', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          // El listado del API no trae `notes`.
+          leadsProvider.overrideWith(
+            (ref) async => const [LeadItem(id: 'l1', firstName: 'Ana')],
+          ),
+          crmRepositoryProvider.overrideWithValue(_DetailRepo()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ProspectosScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Editar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Llamar después de cosecha'), findsOneWidget);
+  });
+
   testWidgets('a client does not see create', (tester) async {
     await _pump(tester, _ClientSession.new);
     expect(find.text('Nuevo prospecto'), findsNothing);
     expect(find.text('Sin prospectos'), findsOneWidget);
   });
+}
+
+class _DetailRepo extends CrmRepository {
+  _DetailRepo() : super(dio: Dio());
+
+  @override
+  Future<LeadItem> lead(String id) async => const LeadItem(
+        id: 'l1',
+        firstName: 'Ana',
+        notes: 'Llamar después de cosecha',
+      );
 }
 
 Future<void> _pump(WidgetTester tester, Session Function() create) async {

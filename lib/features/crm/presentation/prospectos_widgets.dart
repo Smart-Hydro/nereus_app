@@ -172,6 +172,25 @@ class _LeadCard extends ConsumerWidget {
     );
   }
 
+  /// El API convierte creando otra empresa, sin mirar la ya vinculada.
+  Future<void> _convert(BuildContext context, CrmRepository repo) async {
+    await _run(context, () async {
+      final links = (await repo.lead(lead.id)).links;
+      if (links.clientId == null) {
+        await repo.convertLead(lead.id);
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Ya está vinculado a ${links.clientName ?? 'una empresa'}. '
+              'Pasa a cliente al aceptar la cotización.',
+            ),
+          ),
+        );
+      }
+    });
+  }
+
   Color _statusColor(String status) {
     return switch (status) {
       'NEW' => NereusTokens.hydroBlue,
@@ -208,11 +227,11 @@ class _LeadCard extends ConsumerWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              if (lead.sourceName != null)
+              if (lead.originLabel != null)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: Text(
-                    lead.sourceName!,
+                    lead.originLabel!,
                     style: TextStyle(fontSize: 13, color: ink),
                   ),
                 ),
@@ -311,21 +330,6 @@ class _LeadCard extends ConsumerWidget {
                       style: TextStyle(fontSize: 12),
                     ),
                   ),
-                if (lead.canConvert)
-                  FilledButton(
-                    onPressed: () =>
-                        _run(context, () => repo.convertLead(lead.id)),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: NereusTokens.hydroLime,
-                      foregroundColor: NereusTokens.navy,
-                      minimumSize: const Size(0, 30),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    child: const Text(
-                      'Convertir en cliente',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
                 TextButton(
                   onPressed: onEdit,
                   child: const Text('Editar'),
@@ -334,6 +338,11 @@ class _LeadCard extends ConsumerWidget {
                   TextButton(
                     onPressed: () => _markLost(context, repo),
                     child: const Text('Perdido'),
+                  ),
+                if (lead.canConvert)
+                  TextButton(
+                    onPressed: () => _convert(context, repo),
+                    child: const Text('Convertir en cliente'),
                   ),
                 if (lead.convertedClientId != null)
                   TextButton(
@@ -346,144 +355,6 @@ class _LeadCard extends ConsumerWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-class LeadForm extends ConsumerStatefulWidget {
-  const LeadForm({super.key, this.initial});
-
-  final LeadItem? initial;
-
-  @override
-  ConsumerState<LeadForm> createState() => _LeadFormState();
-}
-
-class _LeadFormState extends ConsumerState<LeadForm> {
-  late final _first = TextEditingController(
-    text: widget.initial?.firstName ?? '',
-  );
-  late final _last = TextEditingController(
-    text: widget.initial?.lastName ?? '',
-  );
-  late final _company = TextEditingController(
-    text: widget.initial?.company ?? '',
-  );
-  late final _phone = TextEditingController(text: widget.initial?.phone ?? '');
-  late final _email = TextEditingController(text: widget.initial?.email ?? '');
-  late final _notes = TextEditingController(text: widget.initial?.notes ?? '');
-  late String? _sourceId = widget.initial?.sourceId;
-  var _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _first.dispose();
-    _last.dispose();
-    _company.dispose();
-    _phone.dispose();
-    _email.dispose();
-    _notes.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final first = _first.text.trim();
-    if (first.isEmpty) {
-      setState(() => _error = 'El nombre es obligatorio.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final repo = ref.read(crmRepositoryProvider);
-      if (widget.initial == null) {
-        await repo.createLead(
-          firstName: first,
-          lastName: _last.text.trim(),
-          company: _company.text.trim(),
-          phone: _phone.text.trim(),
-          email: _email.text.trim(),
-          notes: _notes.text.trim(),
-          sourceId: _sourceId,
-        );
-      } else {
-        await repo.updateLead(
-          id: widget.initial!.id,
-          firstName: first,
-          lastName: _last.text.trim(),
-          company: _company.text.trim(),
-          phone: _phone.text.trim(),
-          email: _email.text.trim(),
-          notes: _notes.text.trim(),
-          sourceId: _sourceId,
-        );
-      }
-      if (mounted) Navigator.pop(context, true);
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = userFacingErrorMessage(error);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final sources = ref.watch(leadSourcesProvider).value ?? const [];
-    return FormPad(
-      busy: _busy,
-      error: _error,
-      onSubmit: _save,
-      submitLabel: widget.initial == null ? 'Crear' : 'Guardar',
-      children: [
-        TextField(
-          controller: _first,
-          decoration: const InputDecoration(labelText: 'Nombre'),
-        ),
-        TextField(
-          controller: _last,
-          decoration: const InputDecoration(labelText: 'Apellido'),
-        ),
-        TextField(
-          controller: _company,
-          decoration: const InputDecoration(
-            labelText: 'Empresa u organización',
-          ),
-        ),
-        if (sources.isNotEmpty)
-          DropdownButtonFormField<String?>(
-            isExpanded: true,
-            // This Flutter SDK still reads `value` on DropdownButtonFormField.
-            // ignore: deprecated_member_use
-            value: _sourceId,
-            decoration: const InputDecoration(labelText: 'Origen'),
-            items: [
-              const DropdownMenuItem(value: null, child: Text('Sin origen')),
-              for (final src in sources)
-                DropdownMenuItem(value: src.id, child: Text(src.name)),
-            ],
-            onChanged: (value) => setState(() => _sourceId = value),
-          ),
-        TextField(
-          controller: _phone,
-          decoration: const InputDecoration(labelText: 'Teléfono'),
-          keyboardType: TextInputType.phone,
-        ),
-        TextField(
-          controller: _email,
-          decoration: const InputDecoration(labelText: 'Correo'),
-          keyboardType: TextInputType.emailAddress,
-        ),
-        TextField(
-          controller: _notes,
-          decoration: const InputDecoration(labelText: 'Notas'),
-          maxLines: 2,
-        ),
-      ],
     );
   }
 }
