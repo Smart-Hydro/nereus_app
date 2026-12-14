@@ -12,7 +12,13 @@ import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 
-Future<void> showQuoteCreateDialog(BuildContext context, WidgetRef ref) async {
+/// Con [deal], la cotización queda ligada a esa oportunidad y su empresa;
+/// puede no tener empresa todavía.
+Future<void> showQuoteCreateDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  OpportunityItem? deal,
+}) async {
   final fixture = ref.read(dataModeProvider) == NereusDataMode.fixture;
   final created = await showDialog<bool>(
     context: context,
@@ -21,31 +27,35 @@ Future<void> showQuoteCreateDialog(BuildContext context, WidgetRef ref) async {
         width: 480,
         height: 760,
         child: fixture
-            ? const QuoteCreateForm(products: [])
-            : const _LiveQuoteCreate(),
+            ? QuoteCreateForm(products: const [], deal: deal)
+            : _LiveQuoteCreate(deal: deal),
       ),
     ),
   );
   if (created ?? false) {
     ref.invalidate(kildeQuotesProvider);
+    if (deal != null) ref.invalidate(opportunityQuotesProvider(deal.id));
   }
 }
 
 class _LiveQuoteCreate extends ConsumerWidget {
-  const _LiveQuoteCreate();
+  const _LiveQuoteCreate({this.deal});
+
+  final OpportunityItem? deal;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products =
         ref.watch(productsProvider()).value ?? const <ProductItem>[];
-    return QuoteCreateForm(products: products);
+    return QuoteCreateForm(products: products, deal: deal);
   }
 }
 
 class QuoteCreateForm extends ConsumerStatefulWidget {
-  const QuoteCreateForm({required this.products, super.key});
+  const QuoteCreateForm({required this.products, this.deal, super.key});
 
   final List<ProductItem> products;
+  final OpportunityItem? deal;
 
   @override
   ConsumerState<QuoteCreateForm> createState() => _QuoteCreateFormState();
@@ -58,7 +68,7 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
   final _discount = TextEditingController(text: '0');
   String? _clientId;
   String? _productId;
-  String? _opportunityId;
+  late String? _opportunityId = widget.deal?.id;
   String? _businessLineId;
   DateTime? _until;
   var _busy = false;
@@ -75,14 +85,16 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
 
   Future<void> _save(List<ClientItem> clients) async {
     final fixture = ref.read(dataModeProvider) == NereusDataMode.fixture;
-    final clientId =
-        _clientId ?? (clients.length == 1 ? clients.single.id : null);
+    final deal = widget.deal;
+    final clientId = deal != null
+        ? deal.clientId
+        : _clientId ?? (clients.length == 1 ? clients.single.id : null);
     final client = clients.where((item) => item.id == clientId).firstOrNull;
     final glosa = _glosa.text.trim();
     final quantity = double.tryParse(_qty.text.replaceAll(',', '.')) ?? 0;
     final price = _money(_price.text);
     final discount = double.tryParse(_discount.text.replaceAll(',', '.')) ?? 0;
-    if (client == null) {
+    if (deal == null && client == null) {
       setState(() => _error = 'Elige el cliente.');
       return;
     }
@@ -114,8 +126,8 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
           .read(crmRepositoryProvider)
           .createQuotation(
             QuoteDraft(
-              clientId: client.id,
-              clientName: client.name,
+              clientId: clientId ?? '',
+              clientName: deal?.clientName ?? client?.name ?? '',
               glosa: glosa,
               quantity: quantity,
               unitPrice: price,
@@ -154,29 +166,40 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
       submitLabel: 'Crear cotización',
       children: [
         Text('Nueva cotización', style: Theme.of(context).textTheme.titleLarge),
-        if (clients.isEmpty)
-          const Text('No hay clientes cargados.')
-        else
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            // This Flutter SDK still reads `value` on DropdownButtonFormField.
-            // ignore: deprecated_member_use
-            value: selected,
+        if (widget.deal case final deal?) ...[
+          InputDecorator(
             decoration: const InputDecoration(labelText: 'Cliente'),
-            items: [
-              for (final client in clients)
-                DropdownMenuItem(value: client.id, child: Text(client.name)),
-            ],
-            onChanged: (value) => setState(() {
-              _clientId = value;
-              _opportunityId = null;
-            }),
+            child: Text(deal.clientName ?? 'Sin empresa todavía'),
           ),
-        _OpportunityField(
-          clientId: selected,
-          value: _opportunityId,
-          onChanged: (value) => setState(() => _opportunityId = value),
-        ),
+          InputDecorator(
+            decoration: const InputDecoration(labelText: 'Oportunidad'),
+            child: Text(deal.title),
+          ),
+        ] else ...[
+          if (clients.isEmpty)
+            const Text('No hay clientes cargados.')
+          else
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              // This Flutter SDK still reads `value` on DropdownButtonFormField.
+              // ignore: deprecated_member_use
+              value: selected,
+              decoration: const InputDecoration(labelText: 'Cliente'),
+              items: [
+                for (final client in clients)
+                  DropdownMenuItem(value: client.id, child: Text(client.name)),
+              ],
+              onChanged: (value) => setState(() {
+                _clientId = value;
+                _opportunityId = null;
+              }),
+            ),
+          _OpportunityField(
+            clientId: selected,
+            value: _opportunityId,
+            onChanged: (value) => setState(() => _opportunityId = value),
+          ),
+        ],
         BusinessLineField(
           value: _businessLineId,
           onChanged: (value) => _businessLineId = value,

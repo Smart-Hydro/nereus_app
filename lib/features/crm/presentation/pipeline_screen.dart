@@ -10,14 +10,13 @@ import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
-import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
-import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
-import 'package:nereus_app/features/customers/domain/client_models.dart';
 
 part 'pipeline_board.dart';
 
@@ -35,6 +34,8 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
   var _query = '';
   var _hideClosed = false;
   var _seeding = false;
+  var _showHidden = false;
+  var _filter = const PipelineFilter();
 
   @override
   void dispose() {
@@ -58,7 +59,9 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       if (lostReasonId == null || lostReasonId.isEmpty) return;
     }
     try {
-      await ref.read(crmRepositoryProvider).move(
+      await ref
+          .read(crmRepositoryProvider)
+          .move(
             id: id,
             stageId: stageId,
             lostReasonId: lostReasonId,
@@ -82,22 +85,6 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
     }
   }
 
-  Future<void> _create(
-    List<OpportunityStageItem> stageList,
-    List<ClientItem> clientList,
-  ) async {
-    final created = await showEntitySheet<bool>(
-      context: context,
-      title: 'Nueva oportunidad',
-      child: OpportunityForm(
-        stages: stageList,
-        clients: clientList,
-        initialClientId: widget.clientId,
-      ),
-    );
-    if (created ?? false) await _reload();
-  }
-
   @override
   Widget build(BuildContext context) {
     final access = Access(ref.watch(sessionProvider).value);
@@ -107,7 +94,6 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
     final stages = ref.watch(opportunityStagesProvider);
     final deals = ref.watch(opportunitiesProvider(clientId: widget.clientId));
     final summary = ref.watch(crmSummaryProvider).value;
-    final clients = ref.watch(customerClientsProvider);
     final wide = context.screenWidth >= 960;
     final stageList = stages.value ?? const <OpportunityStageItem>[];
     final allItems = deals.value ?? const <OpportunityItem>[];
@@ -122,6 +108,24 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
               item.title.toLowerCase().contains(needle) ||
               (item.clientName?.toLowerCase().contains(needle) ?? false))
             item,
+    ];
+
+    final hidden = {
+      for (final stage in stageList)
+        if (!stage.isVisible) stage.id,
+    };
+    final shownStages = [
+      for (final stage in stageList)
+        if (_showHidden || stage.isVisible) stage,
+    ];
+    final matching = _filter.apply(filteredItems);
+    final hiddenDeals = matching
+        .where((i) => hidden.contains(i.stageId))
+        .length;
+    // Las de una etapa oculta no deben caer en "Sin etapa asignada".
+    final shownItems = [
+      for (final item in matching)
+        if (_showHidden || !hidden.contains(item.stageId)) item,
     ];
 
     return Scaffold(
@@ -141,13 +145,6 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
                   icon: const Icon(Icons.filter_alt_off_outlined, size: 16),
                   label: const Text('Ver todas'),
                 ),
-              if (canWrite && stageList.isNotEmpty)
-                FilledButton.icon(
-                  onPressed: () =>
-                      _create(stageList, clients.value ?? const <ClientItem>[]),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Oportunidad'),
-                ),
             ],
           ),
           if (stageList.isNotEmpty)
@@ -160,6 +157,15 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
               onSearchChanged: (v) => setState(() => _query = v),
               onToggleHideClosed: (v) => setState(() => _hideClosed = v),
             ),
+          if (stageList.isNotEmpty)
+            PipelineFilters(
+              filter: _filter,
+              onChanged: (value) => setState(() => _filter = value),
+              hiddenStages: hidden.length,
+              hiddenDeals: hiddenDeals,
+              showHidden: _showHidden,
+              onShowHidden: (value) => setState(() => _showHidden = value),
+            ),
           Expanded(
             child: _PipelineBody(
               wide: wide,
@@ -168,8 +174,8 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
               seeding: _seeding,
               stageError: stages.error,
               dealError: deals.error,
-              stageList: stageList,
-              items: filteredItems,
+              stageList: shownStages,
+              items: shownItems,
               canWrite: canWrite,
               canSeed: canSeed,
               onRetry: _reload,

@@ -1,0 +1,209 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nereus_app/core/config/app_config.dart';
+import 'package:nereus_app/core/providers.dart';
+import 'package:nereus_app/features/auth/domain/session_models.dart';
+import 'package:nereus_app/features/auth/providers/session_controller.dart';
+import 'package:nereus_app/features/crm/data/crm_repository.dart';
+import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
+import 'package:nereus_app/features/crm/presentation/opportunity_screen.dart';
+import 'package:nereus_app/features/crm/presentation/pipeline_screen.dart';
+import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
+import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+
+void main() {
+  Future<ProviderContainer> pump(WidgetTester tester, Widget screen) async {
+    tester.view.physicalSize = const Size(1600, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+        sessionProvider.overrideWith(_AdminSession.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    final router = GoRouter(
+      routes: [GoRoute(path: '/', builder: (_, _) => screen)],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  test('los filtros combinan puntos, región y sector y ordenan', () {
+    const items = [
+      OpportunityItem(id: 'a', title: 'a', pointsCount: 2, region: 'NUBLE'),
+      OpportunityItem(
+        id: 'b',
+        title: 'b',
+        pointsCount: 9,
+        region: 'NUBLE',
+        sectorId: 's1',
+        estimatedValue: 10,
+      ),
+      OpportunityItem(id: 'c', title: 'c', pointsCount: 5, region: 'MAULE'),
+    ];
+    List<String> ids(PipelineFilter filter) => [
+      for (final item in filter.apply(items)) item.id,
+    ];
+    expect(ids(const PipelineFilter(minPoints: 3)), ['b', 'c']);
+    expect(ids(const PipelineFilter(region: 'NUBLE')), ['a', 'b']);
+    expect(ids(const PipelineFilter(sectorId: 's1')), ['b']);
+    expect(ids(const PipelineFilter(sort: PipelineSort.points)), [
+      'b',
+      'c',
+      'a',
+    ]);
+    expect(ids(const PipelineFilter(sort: PipelineSort.value)).first, 'b');
+  });
+
+  test('puntos, región y sector viajan al crear la oportunidad', () async {
+    final capture = _Capture();
+    final repo = CrmRepository(dio: Dio()..httpClientAdapter = capture);
+    await repo.createOpportunity(
+      title: 'Pozo',
+      stageId: 'st',
+      leadId: 'lead-1',
+      extras: const OpportunityExtras(points: 4, region: 'NUBLE'),
+    );
+    final data = Map<String, dynamic>.from(capture.last!.data as Map);
+    expect(data['points_count'], 4);
+    expect(data['location'], 'NUBLE');
+    expect(data.containsKey('sector'), isTrue);
+    expect(data['lead'], 'lead-1');
+  });
+
+  testWidgets('Captación y sus oportunidades solo se ven al mostrar ocultas', (
+    tester,
+  ) async {
+    final container = await pump(tester, const PipelineScreen());
+    final repo = container.read(crmRepositoryProvider);
+    final stages = await repo.stages();
+    final hidden = stages.firstWhere((stage) => stage.name == 'Captación');
+    await repo.createOpportunity(title: 'Deal oculto', stageId: hidden.id);
+    container.invalidate(opportunitiesProvider());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Captación'), findsNothing);
+    expect(find.text('Deal oculto'), findsNothing);
+    expect(find.text('Sin etapa asignada'), findsNothing);
+    expect(find.text('Oportunidad'), findsNothing);
+
+    await tester.tap(find.textContaining('Mostrar ocultas'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Deal oculto'),
+      300,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+          )
+          .last,
+    );
+    expect(find.text('Deal oculto'), findsOneWidget);
+  });
+
+  testWidgets('desde un prospecto se puede crear una oportunidad', (
+    tester,
+  ) async {
+    final container = await pump(tester, const ProspectosScreen());
+    final repo = container.read(crmRepositoryProvider);
+    final before = (await repo.opportunities()).length;
+
+    await tester.tap(find.text('Crear oportunidad').first);
+    await tester.pumpAndSettle();
+    // El botón queda bajo el pliegue de la hoja.
+    await tester.scrollUntilVisible(
+      find.text('Crear'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(OpportunityForm),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('Crear'));
+    await tester.pumpAndSettle();
+
+    final rows = await repo.opportunities();
+    expect(rows.length, before + 1);
+    expect(rows.first.leadId, isNotNull);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('cotizar desde el detalle deja la cotización enlazada', (
+    tester,
+  ) async {
+    final container = await pump(
+      tester,
+      const OpportunityScreen(opportunityId: 'opp-4'),
+    );
+    final repo = container.read(crmRepositoryProvider);
+
+    await tester.tap(find.text('Crear cotización').first);
+    await tester.pumpAndSettle();
+    final dialog = find.byType(Dialog);
+    Finder field(String label) => find.descendant(
+      of: dialog,
+      matching: find.widgetWithText(TextField, label),
+    );
+    await tester.enterText(field('Qué se cotiza'), 'Sensor');
+    await tester.enterText(field('Precio unitario'), '1000');
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text('Crear cotización')).last,
+    );
+    await tester.pumpAndSettle();
+
+    final rows = await repo.quotations(opportunityId: 'opp-4');
+    expect(rows.map((row) => row.observation), contains('Sensor'));
+    expect(find.textContaining('COT-'), findsWidgets);
+  });
+}
+
+class _AdminSession extends Session {
+  @override
+  FutureOr<AuthSession> build() => const AuthSession(
+    token: 't',
+    branchId: '1',
+    enabledApps: ['customers', 'sales'],
+    branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
+  );
+}
+
+class _Capture implements HttpClientAdapter {
+  RequestOptions? last;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    last = options;
+    return ResponseBody.fromString(
+      jsonEncode({'id': 'o-1', 'title': 'Pozo'}),
+      201,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
