@@ -1,14 +1,24 @@
 import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/network/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/fichas/data/fixture_store.dart';
 
 /// Empresas y plantas que se eligen desde un prospecto.
 class LeadCompanyRepository {
-  LeadCompanyRepository({required Dio dio}) : _dio = dio;
+  LeadCompanyRepository({required Dio dio, SessionController? session})
+    : _dio = dio,
+      _session = session;
 
   final Dio _dio;
+  final SessionController? _session;
+
+  /// El API exige `branch` al crear, aunque luego usa la de la sesión.
+  Map<String, dynamic> get _branch {
+    final id = _session?.branchId;
+    return {if (id != null) 'branch': int.tryParse(id) ?? id};
+  }
 
   /// `onlyClients` deja fuera a las empresas que aún son prospecto.
   Future<List<CompanyOption>> search(
@@ -28,6 +38,7 @@ class LeadCompanyRepository {
     String dni = '',
   }) async {
     final row = await _post('/api/customers/clients/', {
+      ..._branch,
       'name': name,
       if (dni.isNotEmpty) 'dni': dni,
       'commercial_status': 'PROSPECT',
@@ -80,12 +91,11 @@ class LeadCompanyRepository {
   }
 }
 
-/// Demo sin red: empresas del `FixtureStore`, plantas en memoria.
+/// Demo sin red: empresas del `FixtureStore`, también sus plantas.
 class FixtureLeadCompanyRepository extends LeadCompanyRepository {
   FixtureLeadCompanyRepository(this._store) : super(dio: Dio());
 
   final FixtureStore _store;
-  final Map<String, List<PlantOption>> _plants = {};
 
   @override
   Future<List<CompanyOption>> search(
@@ -122,7 +132,7 @@ class FixtureLeadCompanyRepository extends LeadCompanyRepository {
 
   @override
   Future<List<PlantOption>> plants(String clientId) async =>
-      List.of(_plants[clientId] ?? const []);
+      List.of(_store.plants[clientId] ?? const []);
 
   @override
   Future<PlantOption> createPlant({
@@ -130,7 +140,7 @@ class FixtureLeadCompanyRepository extends LeadCompanyRepository {
     required String name,
   }) async {
     final plant = PlantOption(id: _store.nextId('plt'), name: name);
-    (_plants[clientId] ??= []).add(plant);
+    _store.plants[clientId] = [...?_store.plants[clientId], plant];
     return plant;
   }
 }

@@ -273,7 +273,7 @@ const _operationalBeats = <_OperationalBeat>[
     n: '04',
     title: 'Terreno',
     body: 'Levantamientos con fotos y notas que alimentan la ficha.',
-    route: '/surveys',
+    route: '/levantamientos',
   ),
 ];
 

@@ -1,5 +1,24 @@
 part of 'levantamiento_fill_screen.dart';
 
+class _SurveyCompany extends StatelessWidget {
+  const _SurveyCompany({required this.survey});
+
+  final Levantamiento survey;
+
+  @override
+  Widget build(BuildContext context) {
+    return InputDecorator(
+      decoration: const InputDecoration(labelText: 'Empresa y planta'),
+      child: Text(
+        [
+          survey.clientName ?? 'Empresa',
+          if (survey.plantName case final plant?) plant,
+        ].join(' · '),
+      ),
+    );
+  }
+}
+
 class _ReadOnlyBanner extends StatelessWidget {
   const _ReadOnlyBanner({required this.status});
 
@@ -157,9 +176,11 @@ class _QuestionFieldState extends State<_QuestionField> {
           selected: _selected,
           enabled: enabled,
           onChanged: (value) {
-            setState(() => _selected
-              ..clear()
-              ..addAll(value));
+            setState(
+              () => _selected
+                ..clear()
+                ..addAll(value),
+            );
             widget.onChanged(value.toList());
           },
         );

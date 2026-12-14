@@ -11,6 +11,7 @@ import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/water_templates.dart';
 import 'package:nereus_app/features/fichas/presentation/ficha_ui.dart';
+import 'package:nereus_app/features/fichas/presentation/levantamiento_create_dialog.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
 class FichasScreen extends ConsumerWidget {
@@ -150,18 +151,10 @@ class FichasScreen extends ConsumerWidget {
         : section.isCaptacion
             ? captacionTemplateName
             : 'Levantamiento ${section.name}';
-    try {
-      final published = await ref.read(levantamientoRepositoryProvider).publish(
-            title: title,
-            questions: questionsFromFields(groupFields),
-          );
-      ref.invalidate(levantamientosProvider);
-      if (context.mounted) {
-        showFriendlyOk(context, 'Formulario listo para terreno');
-        context.go('/levantamientos/fill/${published.id}');
-      }
-    } on Object catch (error) {
-      if (context.mounted) showFriendlyError(context, error);
-    }
+    await startLevantamiento(
+      context,
+      title: title,
+      questions: questionsFromFields(groupFields),
+    );
   }
 }

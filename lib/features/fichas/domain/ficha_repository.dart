@@ -68,6 +68,8 @@ abstract class LevantamientoRepository {
     required String title,
     required List<LevantamientoQuestion> questions,
     String? businessLineId,
+    String? clientId,
+    String? plantId,
   });
 
   Future<Levantamiento> save({
@@ -80,6 +82,7 @@ abstract class LevantamientoRepository {
     required String surveyId,
     required Map<String, Object?> answers,
     String? clientId,
+    String? contact,
   });
 
   Future<void> respondPublic({

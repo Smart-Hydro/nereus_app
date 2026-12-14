@@ -40,6 +40,7 @@ class _LevantamientoFillScreenState
     extends ConsumerState<LevantamientoFillScreen> {
   final _answers = <String, Object?>{};
   final _errors = <String, String?>{};
+  final _contact = TextEditingController();
   String? _clientId;
   bool _busy = false;
 
@@ -47,6 +48,12 @@ class _LevantamientoFillScreenState
   void initState() {
     super.initState();
     _clientId = widget.clientId;
+  }
+
+  @override
+  void dispose() {
+    _contact.dispose();
+    super.dispose();
   }
 
   @override
@@ -97,51 +104,77 @@ class _LevantamientoFillScreenState
                     children: [
                       if (isReadOnly) _ReadOnlyBanner(status: survey.status),
                       GlassCard(
-                        child: SelectField<String>(
-                          label: 'Cliente *',
-                          value: _clientId,
-                          items: [
-                            for (final client
-                                in clients.value ?? const <ClientItem>[])
-                              client.id,
-                          ],
-                          itemLabel: (id) {
-                            final match =
-                                (clients.value ?? const <ClientItem>[])
-                                    .where((c) => c.id == id);
-                            if (match.isEmpty) return 'Cliente';
-                            final client = match.first;
-                            final code = client.clientCode;
-                            return code == null || code.isEmpty
-                                ? client.name
-                                : '${client.name} · $code';
-                          },
-                          onChanged: isReadOnly
-                              ? null
-                              : (value) => setState(() => _clientId = value),
+                        child: survey.clientId != null
+                            ? _SurveyCompany(survey: survey)
+                            : SelectField<String>(
+                                label: 'Cliente *',
+                                value: _clientId,
+                                items: [
+                                  for (final client
+                                      in clients.value ?? const <ClientItem>[])
+                                    client.id,
+                                ],
+                                itemLabel: (id) {
+                                  final match =
+                                      (clients.value ?? const <ClientItem>[])
+                                          .where((c) => c.id == id);
+                                  if (match.isEmpty) return 'Cliente';
+                                  final client = match.first;
+                                  final code = client.clientCode;
+                                  return code == null || code.isEmpty
+                                      ? client.name
+                                      : '${client.name} · $code';
+                                },
+                                onChanged: isReadOnly
+                                    ? null
+                                    : (value) =>
+                                          setState(() => _clientId = value),
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+                      GlassCard(
+                        child: TextField(
+                          controller: _contact,
+                          enabled: !isReadOnly,
+                          maxLength: 200,
+                          decoration: const InputDecoration(
+                            labelText: 'Contacto en terreno (opcional)',
+                            counterText: '',
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       _ProgressBar(progress: progress),
                       const SizedBox(height: 12),
-                      GlassCard(
-                        child: FichaGrid(
-                          maxColumns: context.isCompact ? 1 : 2,
-                          children: [
-                            for (final question in questions)
-                              _QuestionField(
-                                key: ValueKey(question.id),
-                                question: question,
-                                enabled: !isReadOnly,
-                                error: _errors[question.id],
-                                onChanged: (value) => _setAnswer(
+                      for (final (title, items) in _groups(questions)) ...[
+                        if (title != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 8),
+                            child: Text(
+                              title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        GlassCard(
+                          child: FichaGrid(
+                            maxColumns: context.isCompact ? 1 : 2,
+                            children: [
+                              for (final question in items)
+                                _QuestionField(
+                                  key: ValueKey(question.id),
                                   question: question,
-                                  value: value,
+                                  enabled: !isReadOnly,
+                                  error: _errors[question.id],
+                                  onChanged: (value) => _setAnswer(
+                                    question: question,
+                                    value: value,
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 8),
+                      ],
                       if (!wide) ...[
                         const SizedBox(height: 16),
                         FilledButton(
@@ -168,6 +201,20 @@ class _LevantamientoFillScreenState
         ],
       ),
     );
+  }
+
+  /// Preguntas seguidas del mismo grupo, en el orden del formulario.
+  List<(String?, List<LevantamientoQuestion>)> _groups(
+    List<LevantamientoQuestion> questions,
+  ) {
+    final groups = <(String?, List<LevantamientoQuestion>)>[];
+    for (final question in questions) {
+      if (groups.isEmpty || groups.last.$1 != question.group) {
+        groups.add((question.group, []));
+      }
+      groups.last.$2.add(question);
+    }
+    return groups;
   }
 
   double _progressFor(List<LevantamientoQuestion> questions) {
@@ -204,7 +251,8 @@ class _LevantamientoFillScreenState
   }
 
   Future<void> _submit(Levantamiento survey) async {
-    final clientId = _clientId;
+    // La empresa del levantamiento manda: el API rechaza cualquier otra.
+    final clientId = survey.clientId ?? _clientId;
     if (clientId == null) {
       showFriendlyError(
         context,
@@ -221,12 +269,19 @@ class _LevantamientoFillScreenState
     }
     setState(() => _busy = true);
     try {
-      await ref.read(levantamientoRepositoryProvider).submit(
+      await ref
+          .read(levantamientoRepositoryProvider)
+          .submit(
             surveyId: survey.id,
             answers: Map<String, Object?>.from(_answers),
             clientId: clientId,
+            contact: _contact.text.trim(),
           );
-      final result = await ref.read(fichaRepositoryProvider).applyAnswers(
+      ref.invalidate(levantamientosProvider);
+      ref.invalidate(levantamientoRespuestasProvider);
+      final result = await ref
+          .read(fichaRepositoryProvider)
+          .applyAnswers(
             clientId: clientId,
             answers: Map<String, Object?>.from(_answers),
           );
@@ -238,7 +293,10 @@ class _LevantamientoFillScreenState
             ? 'Guardado. Completa al menos un campo para verlo en la ficha.'
             : 'Guardado. ${result.applied} dato${result.applied == 1 ? '' : 's'} en la ficha.',
       );
-      context.go('/clients/$clientId');
+      // Con empresa vuelve a la tabla, donde ya se puede cotizar.
+      context.go(
+        survey.clientId == null ? '/clients/$clientId' : '/levantamientos',
+      );
     } on Object catch (error) {
       if (mounted) showFriendlyError(context, error);
     } finally {

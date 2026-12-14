@@ -139,6 +139,7 @@ CustomersRepository customersRepository(Ref ref) {
   return CustomersRepository(
     dio: ref.watch(dioProvider),
     cache: ref.watch(readCacheProvider),
+    session: ref.watch(sessionControllerProvider),
   );
 }
 

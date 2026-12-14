@@ -172,6 +172,7 @@ class LevantamientoQuestion {
     this.type = LevantamientoQuestionType.text,
     this.required = false,
     this.options = const [],
+    this.group,
   });
 
   final String id;
@@ -180,12 +181,16 @@ class LevantamientoQuestion {
   final bool required;
   final List<String> options;
 
+  /// Título del grupo en el formulario. El API lo guarda tal cual.
+  final String? group;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'type': type.name,
     'label': label,
     'required': required,
     if (options.isNotEmpty) 'options': options,
+    if (group != null) 'group': group,
   };
 
   factory LevantamientoQuestion.fromJson(Map<String, dynamic> json) {
@@ -196,6 +201,7 @@ class LevantamientoQuestion {
       type: _parseQuestionType(rawType),
       required: json['required'] == true,
       options: _questionOptions(json['options']),
+      group: asStringOrNull(json['group']),
     );
   }
 }
@@ -251,24 +257,62 @@ class Levantamiento {
     this.slug,
     this.status = 'DRAFT',
     this.questions = const [],
+    this.businessLineId,
     this.businessLineName,
+    this.clientId,
+    this.clientName,
+    this.plantId,
+    this.plantName,
+    this.isCompleted = false,
+    this.completedAt,
+    this.createdAt,
+    this.canCreateQuotation = false,
+    this.quotationId,
+    this.opportunityId,
   });
 
   final String id;
   final String title;
   final String? slug;
+  final String? businessLineId;
   final String? businessLineName;
+  final String? clientId;
+  final String? clientName;
+  final String? plantId;
+  final String? plantName;
+  final bool isCompleted;
+  final DateTime? completedAt;
+  final DateTime? createdAt;
+  final bool canCreateQuotation;
+  final String? quotationId;
+  final String? opportunityId;
   final String status;
   final List<LevantamientoQuestion> questions;
 
   bool get isActive => status == 'ACTIVE';
+
+  /// Los levantamientos antiguos pueden no tener empresa.
+  bool get isUnassigned => clientId == null;
 
   factory Levantamiento.fromJson(Map<String, dynamic> json) {
     return Levantamiento(
       id: asString(json['id']),
       title: asString(json['title']),
       slug: asStringOrNull(json['slug']),
+      businessLineId: asStringOrNull(
+        json['business_line_id'] ?? json['business_line'],
+      ),
       businessLineName: asStringOrNull(json['business_line_name']),
+      clientId: asStringOrNull(json['client']),
+      clientName: asStringOrNull(json['client_name']),
+      plantId: asStringOrNull(json['plant']),
+      plantName: asStringOrNull(json['plant_name']),
+      isCompleted: json['is_completed'] == true,
+      completedAt: asDateTime(json['completed_at']),
+      createdAt: asDateTime(json['created']),
+      canCreateQuotation: json['can_create_quotation'] == true,
+      quotationId: asStringOrNull(json['quotation_id']),
+      opportunityId: asStringOrNull(json['opportunity_id']),
       status: asString(json['status'], fallback: 'DRAFT'),
       questions: [
         for (final item in asMapList(json['questions']))
@@ -285,6 +329,7 @@ class LevantamientoRespuesta {
     this.clientId,
     this.answers = const {},
     this.createdAt,
+    this.contact,
   });
 
   final String id;
@@ -292,6 +337,9 @@ class LevantamientoRespuesta {
   final String? clientId;
   final Map<String, Object?> answers;
   final DateTime? createdAt;
+
+  /// Nombre de quien respondió; si falta, su correo.
+  final String? contact;
 
   factory LevantamientoRespuesta.fromJson(Map<String, dynamic> json) {
     final raw = json['answers'];
@@ -301,6 +349,9 @@ class LevantamientoRespuesta {
       clientId: asStringOrNull(json['client']),
       answers: raw is Map ? Map<String, Object?>.from(raw) : const {},
       createdAt: asDateTime(json['created'] ?? json['created_at']),
+      contact:
+          asStringOrNull(json['respondent_name']) ??
+          asStringOrNull(json['respondent_email']),
     );
   }
 }
