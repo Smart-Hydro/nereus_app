@@ -98,6 +98,7 @@ const activityTypeLabels = <String, String>{
   'CALL': 'Llamada',
   'EMAIL': 'Correo',
   'MEETING': 'Reunión',
+  'VISIT': 'Visita',
   'NOTE': 'Nota',
   'TASK': 'Tarea',
   'QUOTE': 'Cotización',
@@ -459,8 +460,12 @@ class FollowUpItem {
     this.createdByName,
     this.assignedToName,
     this.opportunityId,
+    this.endAt,
+    this.createdAt,
   });
 
+  final DateTime? endAt;
+  final DateTime? createdAt;
   final String id;
   final String description;
   final String activityType;
@@ -484,7 +489,9 @@ class FollowUpItem {
       categoryId: cat is Map ? asStringOrNull(cat['id']) : asStringOrNull(cat),
       categoryName: asStringOrNull(json['category_name']),
       categoryColor: asStringOrNull(json['category_color']),
-      scheduledAt: asDateTime(json['scheduled_at']),
+      scheduledAt: asDateTime(json['start_at'] ?? json['scheduled_at']),
+      endAt: asDateTime(json['end_at']),
+      createdAt: asDateTime(json['created']),
       completedAt: asDateTime(json['completed_at']),
       isCompleted: json['is_completed'] == true,
       createdByName: visiblePersonName(
