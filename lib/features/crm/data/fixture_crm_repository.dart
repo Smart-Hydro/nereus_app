@@ -5,6 +5,7 @@ import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
@@ -75,6 +76,7 @@ class FixtureCrmRepository extends CrmRepository {
       OpportunityStageItem(
         id: 'st-${i + 1}',
         name: defaultWaterStages[i].name,
+        isVisible: !hiddenStageNames.contains(defaultWaterStages[i].name),
         order: i,
         probability: defaultWaterStages[i].probability.toDouble(),
         color: defaultWaterStages[i].color,
@@ -593,6 +595,7 @@ class FixtureCrmRepository extends CrmRepository {
     double estimatedValue = 0,
     double actualValue = 0,
     String? expectedCloseDate,
+    OpportunityExtras? extras,
   }) async {
     final stage = _stages.where((s) => s.id == stageId).firstOrNull;
     final item = OpportunityItem(
@@ -607,6 +610,10 @@ class FixtureCrmRepository extends CrmRepository {
       actualValue: actualValue,
       weightedValue: estimatedValue * ((stage?.probability ?? 20) / 100.0),
       expectedCloseDate: expectedCloseDate,
+      leadId: leadId,
+      pointsCount: extras?.points ?? 0,
+      region: extras?.region ?? '',
+      sectorId: extras?.sectorId,
     );
     _opportunities.insert(0, item);
     return item;
@@ -623,6 +630,7 @@ class FixtureCrmRepository extends CrmRepository {
     double? estimatedValue,
     double? actualValue,
     String? expectedCloseDate,
+    OpportunityExtras? extras,
   }) async {
     final idx = _opportunities.indexWhere((o) => o.id == id);
     if (idx < 0) return _opportunities.first;
@@ -642,6 +650,7 @@ class FixtureCrmRepository extends CrmRepository {
       weightedValue: nextVal * ((stage?.probability ?? prev.probability) / 100),
       probability: stage?.probability ?? prev.probability,
       expectedCloseDate: expectedCloseDate ?? prev.expectedCloseDate,
+      extras: extras,
     );
     _opportunities[idx] = updated;
     return updated;
@@ -922,7 +931,11 @@ class FixtureCrmRepository extends CrmRepository {
       clientName: 'Consorcio Riego Ñuble',
       observation: 'Aforo y estación. La vigencia ya venció.',
       lines: [
-        QuoteLine(name: 'Estación meteorológica', quantity: 1, unitPrice: 11800000),
+        QuoteLine(
+          name: 'Estación meteorológica',
+          quantity: 1,
+          unitPrice: 11800000,
+        ),
       ],
     ),
     const KildeQuote(
@@ -1521,8 +1534,12 @@ class FixtureCrmRepository extends CrmRepository {
   }
 
   @override
-  Future<List<int>> clientPoFile(String quotationId) async =>
-      const [0x25, 0x50, 0x44, 0x46];
+  Future<List<int>> clientPoFile(String quotationId) async => const [
+    0x25,
+    0x50,
+    0x44,
+    0x46,
+  ];
 
   @override
   Future<List<int>> quotationPdf(String id) async {
@@ -1533,8 +1550,7 @@ class FixtureCrmRepository extends CrmRepository {
   Future<List<QuoteVersion>> quotationVersions(String id) async {
     for (final chain in _versionChains.values) {
       if (chain.any((row) => row.id == id)) {
-        final copy = [...chain]
-          ..sort((a, b) => a.version.compareTo(b.version));
+        final copy = [...chain]..sort((a, b) => a.version.compareTo(b.version));
         return copy;
       }
     }
@@ -1562,7 +1578,9 @@ class FixtureCrmRepository extends CrmRepository {
         statusCode: 400,
       );
     }
-    if (number.trim().isEmpty || netAmount.trim().isEmpty || !isIsoDate(receivedOn)) {
+    if (number.trim().isEmpty ||
+        netAmount.trim().isEmpty ||
+        !isIsoDate(receivedOn)) {
       throw const ApiError(
         message: 'Indica número, fecha AAAA-MM-DD y monto neto.',
         statusCode: 400,
@@ -1584,7 +1602,9 @@ class FixtureCrmRepository extends CrmRepository {
 
   @override
   Future<KildeHandoff> derivationPreview(String opportunityId) async {
-    final deal = _opportunities.where((item) => item.id == opportunityId).firstOrNull;
+    final deal = _opportunities
+        .where((item) => item.id == opportunityId)
+        .firstOrNull;
     if (deal == null) {
       throw const ApiError(message: 'No encontramos esta oportunidad.');
     }
@@ -1635,19 +1655,21 @@ class FixtureCrmRepository extends CrmRepository {
       probability: won.probability,
       actualValue: poNet ?? current.actualValue,
     );
-    _activities.putIfAbsent(opportunityId, () => []).insert(
-      0,
-      FollowUpItem(
-        id: 'act-po-${++_seq}',
-        description: 'OC registrada. La oportunidad quedó ganada.',
-        activityType: 'STAGE_CHANGE',
-        scheduledAt: DateTime.now(),
-        isCompleted: true,
-        createdByName: 'Josefa Lagos',
-        assignedToName: 'Josefa Lagos',
-        opportunityId: opportunityId,
-      ),
-    );
+    _activities
+        .putIfAbsent(opportunityId, () => [])
+        .insert(
+          0,
+          FollowUpItem(
+            id: 'act-po-${++_seq}',
+            description: 'OC registrada. La oportunidad quedó ganada.',
+            activityType: 'STAGE_CHANGE',
+            scheduledAt: DateTime.now(),
+            isCompleted: true,
+            createdByName: 'Josefa Lagos',
+            assignedToName: 'Josefa Lagos',
+            opportunityId: opportunityId,
+          ),
+        );
   }
 
   @override
@@ -1775,8 +1797,12 @@ class FixtureCrmRepository extends CrmRepository {
     String? lostReasonId,
     String? lostReasonName,
     String? lostReasonText,
+    OpportunityExtras? extras,
   }) {
     return OpportunityItem(
+      pointsCount: extras?.points ?? prev.pointsCount,
+      region: extras?.region ?? prev.region,
+      sectorId: extras != null ? extras.sectorId : prev.sectorId,
       id: prev.id,
       title: title ?? prev.title,
       description: description ?? prev.description,

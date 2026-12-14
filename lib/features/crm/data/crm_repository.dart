@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 
 /// Fecha civil de hoy en America/Santiago (YYYY-MM-DD).
@@ -251,6 +252,7 @@ class CrmRepository {
     required String color,
     required bool isClosed,
     required bool isWon,
+    bool isVisible = true,
   }) async {
     try {
       await _dio.post<dynamic>(
@@ -262,6 +264,7 @@ class CrmRepository {
           'color': color,
           'is_closed': isClosed,
           'is_won': isWon,
+          'is_visible': isVisible,
         },
       );
     } on Object catch (error, stack) {
@@ -290,6 +293,7 @@ class CrmRepository {
         color: stage.color,
         isClosed: stage.closed,
         isWon: stage.won,
+        isVisible: !hiddenStageNames.contains(stage.name),
       );
     }
   }
@@ -337,6 +341,7 @@ class CrmRepository {
     double estimatedValue = 0,
     double actualValue = 0,
     String? expectedCloseDate,
+    OpportunityExtras? extras,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -351,6 +356,7 @@ class CrmRepository {
           if (leadId != null && leadId.isNotEmpty) 'lead': leadId,
           if (expectedCloseDate != null && expectedCloseDate.isNotEmpty)
             'expected_close_date': expectedCloseDate,
+          ...?extras?.toBody(),
         },
       );
       return OpportunityItem.fromJson(response.data ?? {});
@@ -369,6 +375,7 @@ class CrmRepository {
     double? estimatedValue,
     double? actualValue,
     String? expectedCloseDate,
+    OpportunityExtras? extras,
   }) async {
     try {
       final desc = description ?? notes;
@@ -385,6 +392,7 @@ class CrmRepository {
             'expected_close_date': expectedCloseDate.isEmpty
                 ? null
                 : expectedCloseDate,
+          ...?extras?.toBody(),
         },
       );
       return OpportunityItem.fromJson(response.data ?? {});

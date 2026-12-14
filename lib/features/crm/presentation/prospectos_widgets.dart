@@ -191,6 +191,42 @@ class _LeadCard extends ConsumerWidget {
     });
   }
 
+  Future<void> _createDeal(BuildContext context, WidgetRef ref) async {
+    await _run(context, () async {
+      final links = (await ref.read(crmRepositoryProvider).lead(lead.id)).links;
+      final stages = await ref.read(opportunityStagesProvider.future);
+      final clients = await ref.read(customerClientsProvider.future);
+      if (!context.mounted) return;
+      if (stages.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('El pipeline todavía no tiene etapas.')),
+        );
+        return;
+      }
+      final company = links.clientName ?? lead.company ?? '';
+      final created = await showEntitySheet<bool>(
+        context: context,
+        title: 'Nueva oportunidad',
+        child: OpportunityForm(
+          stages: stages,
+          clients: clients,
+          initialClientId: links.clientId ?? lead.convertedClientId,
+          initialClientName: company,
+          initialLeadId: lead.id,
+          initialTitle: company.isNotEmpty ? company : lead.firstName,
+        ),
+      );
+      if (created != true) return;
+      ref
+        ..invalidate(opportunitiesProvider())
+        ..invalidate(crmSummaryProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Oportunidad creada en el Pipeline.')),
+      );
+    });
+  }
+
   Color _statusColor(String status) {
     return switch (status) {
       'NEW' => NereusTokens.hydroBlue,
@@ -329,6 +365,11 @@ class _LeadCard extends ConsumerWidget {
                       'Calificar',
                       style: TextStyle(fontSize: 12),
                     ),
+                  ),
+                if (lead.status != 'LOST')
+                  TextButton(
+                    onPressed: () => _createDeal(context, ref),
+                    child: const Text('Crear oportunidad'),
                   ),
                 TextButton(
                   onPressed: onEdit,

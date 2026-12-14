@@ -17,7 +17,11 @@ class _StagePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stageIds = {for (final s in stages) s.id};
+    final shown = [
+      for (final stage in stages)
+        if (stage.isVisible || stage.id == currentId) stage,
+    ];
+    final stageIds = {for (final s in shown) s.id};
     final validCurrent = stageIds.contains(currentId) ? currentId : null;
     return GlassCard(
       child: Column(
@@ -30,7 +34,7 @@ class _StagePicker extends StatelessWidget {
             value: validCurrent,
             decoration: const InputDecoration(labelText: 'Etapa del pipeline'),
             items: [
-              for (final stage in stages)
+              for (final stage in shown)
                 DropdownMenuItem(
                   value: stage.id,
                   child: Text('${stage.name} (${stage.probability}%)'),
@@ -299,7 +303,8 @@ class _FollowUps extends StatelessWidget {
                                     item.categoryName!,
                                   if (item.scheduledAt != null)
                                     'Fecha ${_when(item.scheduledAt!.toLocal())}',
-                                  if ((item.assignedToName ?? item.createdByName) !=
+                                  if ((item.assignedToName ??
+                                          item.createdByName) !=
                                       null)
                                     'Responsable ${item.assignedToName ?? item.createdByName}',
                                 ].join(' · '),

@@ -80,6 +80,9 @@ const defaultWaterStages =
       ),
     ];
 
+/// Etapas que se crean ocultas, igual que en el API.
+const hiddenStageNames = {'Captación'};
+
 const leadStatusLabels = <String, String>{
   'NEW': 'Nuevo',
   'CONTACTED': 'Contactado',
@@ -192,11 +195,13 @@ class OpportunityStageItem {
     this.color,
     this.isClosed = false,
     this.isWon = false,
+    this.isVisible = true,
   });
 
   final String id;
   final String name;
   final String? description;
+  final bool isVisible;
   final int order;
   final double probability;
   final String? color;
@@ -215,6 +220,7 @@ class OpportunityStageItem {
         color: asStringOrNull(json['color']),
         isClosed: json['is_closed'] == true,
         isWon: json['is_won'] == true,
+        isVisible: json['is_visible'] != false,
       );
 }
 
@@ -245,11 +251,17 @@ class OpportunityItem {
     this.lostReasonName,
     this.lostReasonText,
     this.probability = 0,
+    this.pointsCount = 0,
+    this.region = '',
+    this.sectorId,
   });
 
   final String id;
   final String title;
   final String? description;
+  final int pointsCount;
+  final String region;
+  final String? sectorId;
   final String? stageId;
   final String? stageName;
   final String? clientId;
@@ -331,6 +343,9 @@ class OpportunityItem {
           : asStringOrNull(lost),
       lostReasonName: lost is Map ? asStringOrNull(lost['name']) : null,
       lostReasonText: asStringOrNull(json['lost_reason_text']),
+      pointsCount: asInt(json['points_count']),
+      region: asString(json['location']),
+      sectorId: asStringOrNull(json['sector']),
       probability: stage is Map
           ? (asDoubleOrNull(stage['probability']) ?? 0)
           : (asDoubleOrNull(json['probability']) ?? 0),
