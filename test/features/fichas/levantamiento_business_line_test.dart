@@ -7,6 +7,13 @@ import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/features/fichas/presentation/levantamientos_screen.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
+Future<void> chooseCompany(WidgetTester tester, String name) async {
+  await tester.tap(find.text('Empresa *'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   Future<ProviderContainer> pump(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1400, 2400);
@@ -47,16 +54,21 @@ void main() {
     final container = await pump(tester);
     await tester.tap(find.text('Usar en terreno').first);
     await tester.pumpAndSettle();
+    await chooseCompany(tester, 'Comunidad de Aguas El Huape');
     await tester.tap(find.text('Sin línea').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Telemetría').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continuar'));
+    await tester.tap(find.text('Crear levantamiento'));
     await tester.pumpAndSettle();
 
     expect(find.text('formulario'), findsOneWidget);
     final rows = await container.read(levantamientoRepositoryProvider).list();
-    expect(rows.map((row) => row.businessLineName), contains('Telemetría'));
+    final created = rows.firstWhere((row) => row.businessLineName != null);
+    expect(created.businessLineName, 'Telemetría');
+    expect(created.clientId, '2');
+    // Única planta de la empresa: se elige sola.
+    expect(created.plantName, 'Principal');
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -69,6 +81,23 @@ void main() {
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
+    expect((await repo.list()).length, before);
+  });
+
+  testWidgets('no crea sin empresa ni sin planta', (tester) async {
+    final container = await pump(tester);
+    final repo = container.read(levantamientoRepositoryProvider);
+    final before = (await repo.list()).length;
+    await tester.tap(find.text('Usar en terreno').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear levantamiento'));
+    await tester.pumpAndSettle();
+    expect(find.text('Elige la empresa.'), findsOneWidget);
+
+    await chooseCompany(tester, 'Agrícola Santa Rosa SpA');
+    await tester.tap(find.text('Crear levantamiento'));
+    await tester.pumpAndSettle();
+    expect(find.text('Elige la planta.'), findsOneWidget);
     expect((await repo.list()).length, before);
   });
 }

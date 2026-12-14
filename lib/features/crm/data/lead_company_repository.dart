@@ -80,12 +80,11 @@ class LeadCompanyRepository {
   }
 }
 
-/// Demo sin red: empresas del `FixtureStore`, plantas en memoria.
+/// Demo sin red: empresas del `FixtureStore`, también sus plantas.
 class FixtureLeadCompanyRepository extends LeadCompanyRepository {
   FixtureLeadCompanyRepository(this._store) : super(dio: Dio());
 
   final FixtureStore _store;
-  final Map<String, List<PlantOption>> _plants = {};
 
   @override
   Future<List<CompanyOption>> search(
@@ -122,7 +121,7 @@ class FixtureLeadCompanyRepository extends LeadCompanyRepository {
 
   @override
   Future<List<PlantOption>> plants(String clientId) async =>
-      List.of(_plants[clientId] ?? const []);
+      List.of(_store.plants[clientId] ?? const []);
 
   @override
   Future<PlantOption> createPlant({
@@ -130,7 +129,7 @@ class FixtureLeadCompanyRepository extends LeadCompanyRepository {
     required String name,
   }) async {
     final plant = PlantOption(id: _store.nextId('plt'), name: name);
-    (_plants[clientId] ??= []).add(plant);
+    _store.plants[clientId] = [...?_store.plants[clientId], plant];
     return plant;
   }
 }

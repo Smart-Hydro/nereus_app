@@ -5,10 +5,11 @@ import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
-import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
-import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
+import 'package:nereus_app/features/fichas/data/fixture_store.dart';
 
 const _demoContacts = <String, List<String>>{
   'cli-1': ['Rosa Muñoz · presidenta@valle.cl', 'Luis Aravena · operador'],
@@ -21,7 +22,11 @@ const _demoWells = <String, List<String>>{
 };
 
 class FixtureCrmRepository extends CrmRepository {
-  FixtureCrmRepository() : super(dio: Dio());
+  FixtureCrmRepository({FixtureStore? store})
+    : _store = store,
+      super(dio: Dio());
+
+  final FixtureStore? _store;
 
   final List<LeadSourceItem> _sources = [
     const LeadSourceItem(
@@ -1489,6 +1494,7 @@ class FixtureCrmRepository extends CrmRepository {
       ],
     );
     _quotes.insert(0, quote);
+    _store?.surveys[draft.surveyId]?['quotation_id'] = quote.id;
     return quote;
   }
 

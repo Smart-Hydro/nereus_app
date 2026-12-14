@@ -14,12 +14,16 @@ class PlantField extends ConsumerStatefulWidget {
     required this.value,
     required this.onChanged,
     this.errorText,
+    this.required = false,
   });
 
   final String clientId;
   final String? value;
   final ValueChanged<String?> onChanged;
   final String? errorText;
+
+  /// Quita "Sin planta" y elige sola la única planta.
+  final bool required;
 
   @override
   ConsumerState<PlantField> createState() => _PlantFieldState();
@@ -46,6 +50,9 @@ class _PlantFieldState extends ConsumerState<PlantField> {
         _plants = plants;
         _loading = false;
       });
+      if (widget.required && widget.value == null && plants.length == 1) {
+        widget.onChanged(plants.single.id);
+      }
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -109,12 +116,13 @@ class _PlantFieldState extends ConsumerState<PlantField> {
             // ignore: deprecated_member_use
             value: known ? widget.value : null,
             decoration: InputDecoration(
-              labelText: 'Planta',
+              labelText: widget.required ? 'Planta *' : 'Planta',
               helperText: _loading ? 'Cargando plantas…' : null,
               errorText: widget.errorText ?? _error,
             ),
             items: [
-              const DropdownMenuItem(value: null, child: Text('Sin planta')),
+              if (!widget.required)
+                const DropdownMenuItem(value: null, child: Text('Sin planta')),
               for (final plant in _plants)
                 DropdownMenuItem(value: plant.id, child: Text(plant.name)),
             ],

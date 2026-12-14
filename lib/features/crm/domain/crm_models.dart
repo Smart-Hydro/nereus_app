@@ -1004,6 +1004,7 @@ class QuoteDraft {
     this.discount = 0,
     this.opportunityId,
     this.businessLineId,
+    this.surveyId,
   });
 
   final String clientId;
@@ -1016,6 +1017,9 @@ class QuoteDraft {
   final double discount;
   final String? opportunityId;
   final String? businessLineId;
+
+  /// Levantamiento completo desde el que se cotiza.
+  final String? surveyId;
 
   double get total => quantity * unitPrice * (1 - discount / 100);
 }

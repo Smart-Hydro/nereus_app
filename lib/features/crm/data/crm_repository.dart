@@ -957,6 +957,7 @@ class CrmRepository {
             'opportunity_id': draft.opportunityId,
           if ((draft.businessLineId ?? '').isNotEmpty)
             'business_line': draft.businessLineId,
+          if ((draft.surveyId ?? '').isNotEmpty) 'survey_id': draft.surveyId,
           'order_type': 'SALE',
           'status': 'DRAFT',
           if (productId != null)

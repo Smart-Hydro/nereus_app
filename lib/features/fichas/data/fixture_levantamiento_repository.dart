@@ -9,6 +9,24 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
 
   final FixtureStore _store;
 
+  /// Calcula lo mismo que el API: completo si tiene respuesta, cotizable si
+  /// además tiene empresa y aún no hay cotización.
+  Levantamiento _view(Map<String, dynamic> row) {
+    final dates = [
+      for (final response in _store.responses.values)
+        if (response['survey'] == row['id']) '${response['created']}',
+    ]..sort();
+    final client = row['client'];
+    return Levantamiento.fromJson({
+      ...row,
+      'client_name': _store.clients['$client']?['name'],
+      'is_completed': dates.isNotEmpty,
+      'completed_at': dates.firstOrNull,
+      'can_create_quotation':
+          client != null && dates.isNotEmpty && row['quotation_id'] == null,
+    });
+  }
+
   @override
   Future<List<LevantamientoTemplate>> templates() async {
     return [
@@ -53,7 +71,7 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
   @override
   Future<List<Levantamiento>> list() async {
     return [
-      for (final row in _store.surveys.values) Levantamiento.fromJson(row),
+      for (final row in _store.surveys.values) _view(row),
     ];
   }
 
@@ -63,13 +81,13 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
     if (row == null) {
       throw StateError('Levantamiento no encontrado');
     }
-    return Levantamiento.fromJson(row);
+    return _view(row);
   }
 
   @override
   Future<Levantamiento> bySlug(String slug) async {
     for (final row in _store.surveys.values) {
-      if (row['slug'] == slug) return Levantamiento.fromJson(row);
+      if (row['slug'] == slug) return _view(row);
     }
     throw StateError('Enlace no encontrado');
   }
@@ -79,6 +97,8 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
     required String title,
     required List<LevantamientoQuestion> questions,
     String? businessLineId,
+    String? clientId,
+    String? plantId,
   }) async {
     final id = _store.nextId('sv');
     final slug = slugify(title);
@@ -88,6 +108,14 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
       'slug': slug.isEmpty ? id : slug,
       'status': 'ACTIVE',
       'survey_type': 'CUSTOM',
+      'client': clientId,
+      'plant': plantId,
+      'plant_name': _store.plants[clientId]
+          ?.where((plant) => plant.id == plantId)
+          .firstOrNull
+          ?.name,
+      'created': DateTime.now().toIso8601String(),
+      'business_line': businessLineId,
       'business_line_name': demoBusinessLines
           .where((line) => line.id == businessLineId)
           .firstOrNull
@@ -95,7 +123,7 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
       'questions': [for (final question in questions) question.toJson()],
     };
     _store.surveys[id] = row;
-    return Levantamiento.fromJson(row);
+    return _view(row);
   }
 
   @override
@@ -110,7 +138,7 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
     }
     row['title'] = title;
     row['questions'] = [for (final question in questions) question.toJson()];
-    return Levantamiento.fromJson(row);
+    return _view(row);
   }
 
   @override
@@ -118,6 +146,7 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
     required String surveyId,
     required Map<String, Object?> answers,
     String? clientId,
+    String? contact,
   }) async {
     final id = _store.nextId('rsp');
     final row = {
@@ -125,6 +154,7 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
       'survey': surveyId,
       'client': clientId,
       'answers': answers,
+      'respondent_name': contact,
       'created': DateTime.now().toIso8601String(),
     };
     _store.responses[id] = row;

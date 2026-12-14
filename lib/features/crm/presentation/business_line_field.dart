@@ -33,31 +33,3 @@ class BusinessLineField extends ConsumerWidget {
     );
   }
 }
-
-/// Pregunta la línea antes de crear un levantamiento. `null` = canceló.
-Future<({String? id})?> showBusinessLineDialog(BuildContext context) {
-  String? selected;
-  return showDialog<({String? id})>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Nuevo levantamiento'),
-      content: SizedBox(
-        width: 360,
-        child: BusinessLineField(
-          value: selected,
-          onChanged: (value) => selected = value,
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, (id: selected)),
-          child: const Text('Continuar'),
-        ),
-      ],
-    ),
-  );
-}

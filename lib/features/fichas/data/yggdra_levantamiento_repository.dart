@@ -21,6 +21,28 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
     return raw.length <= 80 ? raw : raw.substring(0, 80);
   }
 
+  /// Recorre las páginas: la tabla filtra sobre el listado completo.
+  Future<List<Map<String, dynamic>>> _all(
+    String path,
+    Map<String, dynamic> query,
+  ) async {
+    final rows = <Map<String, dynamic>>[];
+    for (var page = 1; page <= 20; page++) {
+      final response = await _dio.get<dynamic>(
+        path,
+        queryParameters: {
+          ...query,
+          'page_size': 100,
+          if (page > 1) 'page': page,
+        },
+      );
+      rows.addAll(asResults(response.data));
+      final data = response.data;
+      if (data is! Map || data['next'] == null) break;
+    }
+    return rows;
+  }
+
   @override
   Future<List<LevantamientoTemplate>> templates() async {
     try {
@@ -81,11 +103,10 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
   @override
   Future<List<Levantamiento>> list() async {
     try {
-      final response = await _dio.get<dynamic>(
-        '/api/surveys/surveys/',
-        queryParameters: {'page_size': 100, 'survey_type': 'CUSTOM'},
-      );
-      return asResults(response.data).map(Levantamiento.fromJson).toList();
+      final rows = await _all('/api/surveys/surveys/', {
+        'survey_type': 'CUSTOM',
+      });
+      return rows.map(Levantamiento.fromJson).toList();
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
@@ -120,6 +141,8 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
     required String title,
     required List<LevantamientoQuestion> questions,
     String? businessLineId,
+    String? clientId,
+    String? plantId,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -129,6 +152,8 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
           'survey_type': 'CUSTOM',
           'status': 'ACTIVE',
           'slug': _slug(title),
+          if (clientId != null) 'client': int.tryParse(clientId) ?? clientId,
+          if (plantId != null) 'plant': plantId,
           if (businessLineId != null) 'business_line': businessLineId,
           'questions': [for (final question in questions) question.toJson()],
         },
@@ -164,6 +189,7 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
     required String surveyId,
     required Map<String, Object?> answers,
     String? clientId,
+    String? contact,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -172,6 +198,7 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
           'survey': surveyId,
           'answers': answers,
           if (clientId != null) 'client': int.tryParse(clientId) ?? clientId,
+          if ((contact ?? '').isNotEmpty) 'respondent_name': contact,
         },
       );
       return LevantamientoRespuesta.fromJson(response.data ?? {});
@@ -186,17 +213,11 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
     String? clientId,
   }) async {
     try {
-      final response = await _dio.get<dynamic>(
-        '/api/surveys/responses/',
-        queryParameters: {
-          'page_size': 100,
-          if (surveyId != null) 'survey': surveyId,
-          if (clientId != null) 'client': clientId,
-        },
-      );
-      return asResults(response.data)
-          .map(LevantamientoRespuesta.fromJson)
-          .toList();
+      final rows = await _all('/api/surveys/responses/', {
+        if (surveyId != null) 'survey': surveyId,
+        if (clientId != null) 'client': clientId,
+      });
+      return rows.map(LevantamientoRespuesta.fromJson).toList();
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }

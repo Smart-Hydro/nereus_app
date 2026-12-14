@@ -2,6 +2,7 @@ import 'package:nereus_app/core/debug/nereus_log.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_repository.dart';
+import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
 import 'package:nereus_app/features/fichas/domain/water_templates.dart';
 
 /// Creates tenencias/captación sections, fields and survey templates if missing.
@@ -67,6 +68,13 @@ Future<void> ensureWaterTemplates({
 
     await seedTemplate(tenenciasTemplateName, tenenciasSection.key);
     await seedTemplate(captacionTemplateName, captacionSection.key);
+    if (!templateNames.contains(kildeFormName)) {
+      await levantamientos.createTemplate(
+        name: kildeFormName,
+        description: 'Provisional, mientras llega el formulario oficial',
+        questions: kildeFormQuestions,
+      );
+    }
   } on Object catch (error, stack) {
     nereusLog('ensure.surveyTemplates', error, stack);
   }

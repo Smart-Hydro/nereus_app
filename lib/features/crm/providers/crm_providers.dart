@@ -11,7 +11,7 @@ part 'crm_providers.g.dart';
 @Riverpod(keepAlive: true, retry: nereusNoRetry)
 CrmRepository crmRepository(Ref ref) {
   if (ref.watch(dataModeProvider) == NereusDataMode.fixture) {
-    return FixtureCrmRepository();
+    return FixtureCrmRepository(store: ref.watch(fixtureStoreProvider));
   }
   return CrmRepository(dio: ref.watch(dioProvider));
 }

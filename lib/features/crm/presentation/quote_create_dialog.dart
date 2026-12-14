@@ -11,13 +11,17 @@ import 'package:nereus_app/features/crm/presentation/business_line_field.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
+import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
 /// Con [deal], la cotización queda ligada a esa oportunidad y su empresa;
-/// puede no tener empresa todavía.
+/// puede no tener empresa todavía. Con [survey] queda ligada al levantamiento:
+/// la empresa no se cambia, porque el API rechaza cualquier otra.
 Future<void> showQuoteCreateDialog(
   BuildContext context,
   WidgetRef ref, {
   OpportunityItem? deal,
+  Levantamiento? survey,
 }) async {
   final fixture = ref.read(dataModeProvider) == NereusDataMode.fixture;
   final created = await showDialog<bool>(
@@ -27,35 +31,47 @@ Future<void> showQuoteCreateDialog(
         width: 480,
         height: 760,
         child: fixture
-            ? QuoteCreateForm(products: const [], deal: deal)
-            : _LiveQuoteCreate(deal: deal),
+            ? QuoteCreateForm(products: const [], deal: deal, survey: survey)
+            : _LiveQuoteCreate(deal: deal, survey: survey),
       ),
     ),
   );
   if (created ?? false) {
     ref.invalidate(kildeQuotesProvider);
     if (deal != null) ref.invalidate(opportunityQuotesProvider(deal.id));
+    if (survey != null) {
+      ref.invalidate(levantamientosProvider);
+      final dealId = survey.opportunityId;
+      if (dealId != null) ref.invalidate(opportunityQuotesProvider(dealId));
+    }
   }
 }
 
 class _LiveQuoteCreate extends ConsumerWidget {
-  const _LiveQuoteCreate({this.deal});
+  const _LiveQuoteCreate({this.deal, this.survey});
 
   final OpportunityItem? deal;
+  final Levantamiento? survey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products =
         ref.watch(productsProvider()).value ?? const <ProductItem>[];
-    return QuoteCreateForm(products: products, deal: deal);
+    return QuoteCreateForm(products: products, deal: deal, survey: survey);
   }
 }
 
 class QuoteCreateForm extends ConsumerStatefulWidget {
-  const QuoteCreateForm({required this.products, this.deal, super.key});
+  const QuoteCreateForm({
+    required this.products,
+    this.deal,
+    this.survey,
+    super.key,
+  });
 
   final List<ProductItem> products;
   final OpportunityItem? deal;
+  final Levantamiento? survey;
 
   @override
   ConsumerState<QuoteCreateForm> createState() => _QuoteCreateFormState();
@@ -68,8 +84,8 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
   final _discount = TextEditingController(text: '0');
   String? _clientId;
   String? _productId;
-  late String? _opportunityId = widget.deal?.id;
-  String? _businessLineId;
+  late String? _opportunityId = widget.deal?.id ?? widget.survey?.opportunityId;
+  late String? _businessLineId = widget.survey?.businessLineId;
   DateTime? _until;
   var _busy = false;
   String? _error;
@@ -86,15 +102,18 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
   Future<void> _save(List<ClientItem> clients) async {
     final fixture = ref.read(dataModeProvider) == NereusDataMode.fixture;
     final deal = widget.deal;
+    final survey = widget.survey;
     final clientId = deal != null
         ? deal.clientId
-        : _clientId ?? (clients.length == 1 ? clients.single.id : null);
+        : survey?.clientId ??
+              _clientId ??
+              (clients.length == 1 ? clients.single.id : null);
     final client = clients.where((item) => item.id == clientId).firstOrNull;
     final glosa = _glosa.text.trim();
     final quantity = double.tryParse(_qty.text.replaceAll(',', '.')) ?? 0;
     final price = _money(_price.text);
     final discount = double.tryParse(_discount.text.replaceAll(',', '.')) ?? 0;
-    if (deal == null && client == null) {
+    if (deal == null && survey == null && client == null) {
       setState(() => _error = 'Elige el cliente.');
       return;
     }
@@ -127,7 +146,8 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
           .createQuotation(
             QuoteDraft(
               clientId: clientId ?? '',
-              clientName: deal?.clientName ?? client?.name ?? '',
+              clientName:
+                  deal?.clientName ?? survey?.clientName ?? client?.name ?? '',
               glosa: glosa,
               quantity: quantity,
               unitPrice: price,
@@ -135,6 +155,7 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
               discount: discount,
               opportunityId: _opportunityId,
               businessLineId: _businessLineId,
+              surveyId: survey?.id,
               validUntil: until == null
                   ? null
                   : '${until.year.toString().padLeft(4, '0')}-'
@@ -150,6 +171,13 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
         _error = userFacingErrorMessage(error);
       });
     }
+  }
+
+  String _dealTitle(String id) {
+    final deals =
+        ref.watch(opportunitiesProvider()).value ?? const <OpportunityItem>[];
+    return deals.where((deal) => deal.id == id).firstOrNull?.title ??
+        'La del levantamiento';
   }
 
   @override
@@ -175,6 +203,27 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
             decoration: const InputDecoration(labelText: 'Oportunidad'),
             child: Text(deal.title),
           ),
+        ] else if (widget.survey case final survey?) ...[
+          InputDecorator(
+            decoration: const InputDecoration(labelText: 'Empresa'),
+            child: Text(
+              [
+                survey.clientName ?? 'Empresa',
+                if (survey.plantName case final plant?) plant,
+              ].join(' · '),
+            ),
+          ),
+          if (survey.opportunityId case final dealId?)
+            InputDecorator(
+              decoration: const InputDecoration(labelText: 'Oportunidad'),
+              child: Text(_dealTitle(dealId)),
+            )
+          else
+            _OpportunityField(
+              clientId: survey.clientId,
+              value: _opportunityId,
+              onChanged: (value) => setState(() => _opportunityId = value),
+            ),
         ] else ...[
           if (clients.isEmpty)
             const Text('No hay clientes cargados.')
