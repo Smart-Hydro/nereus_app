@@ -491,6 +491,7 @@ class CrmRepository {
     required String description,
     String? categoryId,
     DateTime? scheduledAt,
+    DateTime? endAt,
     String? intakeOn,
     bool? siteVisitNeeded,
     String? installRequirements,
@@ -506,6 +507,7 @@ class CrmRepository {
             'category': categoryId,
           if (scheduledAt != null)
             'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+          if (endAt != null) 'end_at': endAt.toUtc().toIso8601String(),
           if (intakeOn != null && intakeOn.isNotEmpty) 'intake_on': intakeOn,
           if (siteVisitNeeded != null) 'site_visit_needed': siteVisitNeeded,
           if (installRequirements != null && installRequirements.isNotEmpty)

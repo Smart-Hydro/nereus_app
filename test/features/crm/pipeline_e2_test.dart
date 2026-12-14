@@ -173,6 +173,27 @@ void main() {
     expect(rows.map((row) => row.observation), contains('Sensor'));
     expect(find.textContaining('COT-'), findsWidgets);
   });
+
+  testWidgets('completar una tarea la pasa a realizadas en la misma vista', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
+    int count(String title) => int.parse(
+      RegExp(r'\((\d+)\)')
+          .firstMatch(
+            tester.widget<Text>(find.textContaining('$title (')).data!,
+          )!
+          .group(1)!,
+    );
+    final scheduled = count('Tareas programadas');
+    final done = count('Tareas realizadas');
+
+    await tester.tap(find.text('Completar').first);
+    await tester.pumpAndSettle();
+
+    expect(count('Tareas programadas'), scheduled - 1);
+    expect(count('Tareas realizadas'), done + 1);
+  });
 }
 
 class _AdminSession extends Session {

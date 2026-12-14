@@ -16,6 +16,7 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
+import 'package:nereus_app/features/crm/presentation/follow_ups_panel.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_client_card.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_handoff_panel.dart';
@@ -27,12 +28,6 @@ import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 
 part 'opportunity_panels.dart';
-
-String _when(DateTime value) {
-  final hour = value.hour.toString().padLeft(2, '0');
-  final minute = value.minute.toString().padLeft(2, '0');
-  return '${value.day}/${value.month}/${value.year} $hour:$minute';
-}
 
 class OpportunityScreen extends ConsumerWidget {
   const OpportunityScreen({super.key, required this.opportunityId});
@@ -271,7 +266,7 @@ class OpportunityScreen extends ConsumerWidget {
                   if (deal != null)
                     OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
                   const SizedBox(height: 16),
-                  _FollowUps(
+                  FollowUpsPanel(
                     items: activities.value ?? const [],
                     loading: activities.isLoading,
                     onAdd: canWrite

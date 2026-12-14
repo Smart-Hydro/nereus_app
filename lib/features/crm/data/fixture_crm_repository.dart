@@ -729,6 +729,7 @@ class FixtureCrmRepository extends CrmRepository {
     required String description,
     String? categoryId,
     DateTime? scheduledAt,
+    DateTime? endAt,
     String? intakeOn,
     bool? siteVisitNeeded,
     String? installRequirements,
@@ -745,6 +746,7 @@ class FixtureCrmRepository extends CrmRepository {
             categoryId: categoryId,
             categoryName: cat?.name,
             scheduledAt: scheduledAt,
+            endAt: endAt,
             createdByName: 'Demostración',
             opportunityId: opportunityId,
           ),
@@ -771,9 +773,12 @@ class FixtureCrmRepository extends CrmRepository {
           categoryId: prev.categoryId,
           categoryName: prev.categoryName,
           scheduledAt: prev.scheduledAt,
+          endAt: prev.endAt,
           completedAt: DateTime.now(),
           isCompleted: true,
           createdByName: prev.createdByName,
+          assignedToName: prev.assignedToName,
+          opportunityId: prev.opportunityId,
         );
       }
     }
