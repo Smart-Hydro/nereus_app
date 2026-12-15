@@ -67,7 +67,7 @@ class _LevantamientoFillScreenState
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Terreno',
+            kicker: 'Kilde',
             title: detail.value?.title ?? 'Levantamiento',
             subtitle: 'Completa los datos. Se guardan en la ficha del cliente.',
             actions: [

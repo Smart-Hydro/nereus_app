@@ -134,10 +134,10 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Comercial',
+            kicker: 'Kilde',
             title: 'Pipeline',
             subtitle: widget.clientId == null
-                ? 'Embudo comercial Hidráulica · contacto, terreno, propuesta y cierre'
+                ? 'Oportunidades por etapa: contacto, terreno, propuesta y cierre'
                 : 'Oportunidades asociadas a este cliente',
             actions: [
               if (widget.clientId != null)

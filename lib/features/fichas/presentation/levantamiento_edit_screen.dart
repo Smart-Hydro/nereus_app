@@ -133,7 +133,7 @@ class _LevantamientoEditScreenState
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Terreno',
+            kicker: 'Kilde',
             title: 'Editar formulario',
             subtitle: surveyId == null
                 ? 'Cambia las preguntas de la plantilla'

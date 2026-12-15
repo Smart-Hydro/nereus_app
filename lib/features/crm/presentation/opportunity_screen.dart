@@ -129,7 +129,9 @@ class OpportunityScreen extends ConsumerWidget {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Negocio',
+            kicker: 'Kilde',
+            onBack: () => context.go('/pipeline'),
+            backTooltip: 'Volver al pipeline',
             title: deal?.title ?? 'Oportunidad',
             subtitle: [
               if (deal?.clientName != null) deal!.clientName!,
@@ -152,11 +154,6 @@ class OpportunityScreen extends ConsumerWidget {
                 'Pérdida: ${deal!.lostReasonName ?? deal.lostReasonText}',
             ].join(' · '),
             actions: [
-              OutlinedButton.icon(
-                onPressed: () => context.go('/pipeline'),
-                icon: const Icon(Icons.arrow_back, size: 16),
-                label: const Text('Pipeline'),
-              ),
               if (deal?.clientId != null)
                 OutlinedButton.icon(
                   onPressed: () => context.go('/clients/${deal!.clientId}'),
