@@ -390,7 +390,7 @@ class _DealCard extends StatelessWidget {
               ),
               if (item.expectedCloseDate != null)
                 Text(
-                  'Cierre ${item.expectedCloseDate}',
+                  'Cierre ${NereusFormat.date(item.expectedCloseDate)}',
                   style: _dealMeta(dark),
                 ),
             ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 /// Etapas del flujo comercial Kilde. El API las siembra por sucursal;
 /// la app las crea por la misma API solo si el tablero está vacío.
@@ -115,16 +116,7 @@ const activityTypeLabels = <String, String>{
 
 String activityTypeLabel(String code) => activityTypeLabels[code] ?? code;
 
-String clp(num value) {
-  final rounded = value.round();
-  final digits = rounded.abs().toString();
-  final buffer = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
-    buffer.write(digits[i]);
-  }
-  return '${rounded < 0 ? '-' : ''}\$$buffer';
-}
+String clp(num value) => NereusFormat.clp(value);
 
 Color colorFromHex(String? hex, {Color fallback = NereusTokens.teal}) {
   final raw = (hex ?? '').replaceAll('#', '').trim();
@@ -291,7 +283,7 @@ class OpportunityItem {
     final when = nextActionAt;
     final name = activityTypeLabel(type);
     if (when == null || when.length < 10) return name;
-    return '$name · ${when.substring(0, 10)}';
+    return '$name · ${NereusFormat.dateTime(when)}';
   }
 
   String? get notes => description;
@@ -703,7 +695,7 @@ class KildeIndicators {
       openRfis: _openRfiCount(json['open_rfis']),
       openRfiPeople: _openRfiPeople(json['open_rfis']),
       periodLabel: period is Map
-          ? '${asString(period['start'])} – ${asString(period['end'])}'
+          ? '${NereusFormat.date(asString(period['start']))} – ${NereusFormat.date(asString(period['end']))}'
           : null,
     );
   }
@@ -1458,20 +1450,9 @@ String? visiblePersonName(Object? preferred, [Object? raw]) {
   return null;
 }
 
-final _kildeStamp = RegExp(
-  r'^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?',
-);
 
-/// Fecha del texto ISO, sin pasar por la zona del dispositivo.
-String formatKildeStamp(String raw) {
-  final match = _kildeStamp.firstMatch(raw.trim());
-  if (match == null) return raw;
-  final date = '${match[3]}-${match[2]}-${match[1]}';
-  final hour = match[4];
-  final minute = match[5];
-  if (hour == null || minute == null) return date;
-  return '$date $hour:$minute';
-}
+/// Fecha y hora del texto ISO en hora de Santiago (dd-mm-aaaa HH:mm).
+String formatKildeStamp(String raw) => NereusFormat.dateTime(raw, empty: '');
 
 String quoteDiffValue(String field, String raw) {
   if (raw.isEmpty) return '—';

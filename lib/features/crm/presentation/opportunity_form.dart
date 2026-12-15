@@ -1,3 +1,4 @@
+import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -216,7 +217,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           subtitle: Text(
             close == null
                 ? 'Sin fecha'
-                : '${close.day}/${close.month}/${close.year}',
+                : NereusFormat.dateOf(close),
           ),
           trailing: const Icon(Icons.event),
           onTap: _pickDate,

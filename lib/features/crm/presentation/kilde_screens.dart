@@ -17,6 +17,7 @@ import 'package:nereus_app/features/crm/presentation/rfi_actions.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 String _rfiHistoryLine(KildeRfiAnswer item) {
   final who = item.answeredBy;
@@ -304,7 +305,7 @@ class KildeRenewalsScreen extends ConsumerWidget {
                         [
                           if (row.clientName != null) row.clientName!,
                           if (row.contractType != null) row.contractType!,
-                          if (row.endDate != null) 'Vence ${row.endDate}',
+                          if (row.endDate != null) 'Vence ${NereusFormat.date(row.endDate)}',
                           if (row.autoRenewal) 'Automática',
                           if (!row.autoRenewal) 'Sin renovación automática',
                           if (row.contractNumber != null) row.contractNumber!,

@@ -26,6 +26,7 @@ import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 part 'opportunity_panels.dart';
 
@@ -143,7 +144,7 @@ class OpportunityScreen extends ConsumerWidget {
                   case final sector?)
                 sector.name,
               if (deal?.expectedCloseDate != null)
-                'Cierre ${deal!.expectedCloseDate}',
+                'Cierre ${NereusFormat.date(deal!.expectedCloseDate)}',
               if (deal != null && deal.probability > 0)
                 '${deal.probability.round()}%',
               if ((deal?.lostReasonName ?? deal?.lostReasonText ?? '')

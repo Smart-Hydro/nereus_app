@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 Future<void> showQuoteVersionsDialog(
   BuildContext context,
@@ -96,7 +97,7 @@ class QuoteVersionDiffView extends StatelessWidget {
             if (version.status.isNotEmpty) quoteStatusLabel(version.status),
             clp(version.total),
             if ((version.validUntil ?? '').isNotEmpty)
-              'vigente hasta ${version.validUntil}',
+              'vigente hasta ${NereusFormat.date(version.validUntil)}',
           ].join(' · '),
           style: style.copyWith(fontWeight: FontWeight.w700),
         ),
@@ -154,5 +155,5 @@ class QuoteVersionDiffView extends StatelessWidget {
 
   String _money(double? value) => value == null ? '—' : clp(value);
 
-  String _day(String? value) => (value == null || value.isEmpty) ? '—' : value;
+  String _day(String? value) => NereusFormat.date(value);
 }

@@ -46,7 +46,7 @@ void main() {
       'next_action': {'at': '2026-11-22T15:00:00Z', 'type': 'CALL'},
     });
     expect(item.nextActionLabel, contains('Llamada'));
-    expect(item.nextActionLabel, contains('2026-11-22'));
+    expect(item.nextActionLabel, contains('22-11-2026 12:00'));
   });
 
   testWidgets('indicadores muestran contactados y venta neta', (tester) async {
