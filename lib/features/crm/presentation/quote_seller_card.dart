@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/quote_actions.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
+import 'package:nereus_app/features/crm/presentation/quote_action_bar.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 
 class QuoteSellerCard extends StatelessWidget {
@@ -13,7 +13,6 @@ class QuoteSellerCard extends StatelessWidget {
     required this.quote,
     required this.demo,
     required this.roleCode,
-    required this.sendBlocked,
     required this.blocking,
     required this.onAction,
     required this.onText,
@@ -29,7 +28,6 @@ class QuoteSellerCard extends StatelessWidget {
   final KildeQuote quote;
   final bool demo;
   final String? roleCode;
-  final bool sendBlocked;
   final bool blocking;
   final void Function(String action) onAction;
   final void Function(String action, String label, String field) onText;
@@ -129,96 +127,22 @@ class QuoteSellerCard extends StatelessWidget {
               style: TextStyle(color: ink, fontSize: 12.5),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton(
-                  onPressed: () async {
-                    final url = quoteShareUrl(row.id, demo: demo);
-                    await Clipboard.setData(ClipboardData(text: url));
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Enlace copiado')),
-                    );
-                  },
-                  child: const Text('Compartir'),
-                ),
-                OutlinedButton(
-                  onPressed: () =>
-                      context.go(quoteSharePath(row.id, demo: demo)),
-                  child: const Text('Vista pública'),
-                ),
-                OutlinedButton(
-                  onPressed: onDownload,
-                  child: Text(demo ? 'Descargar resumen' : 'Descargar PDF'),
-                ),
-                OutlinedButton(
-                  onPressed: onVersions,
-                  child: const Text('Versiones'),
-                ),
-                if (onNewVersion != null)
-                  OutlinedButton(
-                    onPressed: onNewVersion,
-                    child: const Text('Nueva versión'),
-                  ),
-                if (onRfi != null)
-                  OutlinedButton(
-                    onPressed: onRfi,
-                    child: const Text('Consulta'),
-                  ),
-                OutlinedButton(
-                  onPressed: sendBlocked || row.immutable
-                      ? null
-                      : () => onAction('send'),
-                  child: const Text('Enviar'),
-                ),
-                OutlinedButton(
-                  onPressed: row.immutable
-                      ? null
-                      : () => onAction('confirm_reception'),
-                  child: const Text('Recepción'),
-                ),
-                OutlinedButton(
-                  onPressed: expired || sendBlocked || row.immutable
-                      ? null
-                      : () => onAction('accept'),
-                  child: Text(expired ? expiredQuoteAcceptLabel : 'Aceptar'),
-                ),
-                OutlinedButton(
-                  onPressed: row.immutable
-                      ? null
-                      : () => onText('object', 'Objeción', 'objection'),
-                  child: const Text('Objetar'),
-                ),
-                OutlinedButton(
-                  onPressed: row.immutable
-                      ? null
-                      : () => onText(
-                          'reject',
-                          'Motivo de rechazo',
-                          'rejection_reason',
-                        ),
-                  child: const Text('Rechazar'),
-                ),
-                if (showDiscountDecision(
-                  roleCode: roleCode,
-                  discountStatus: row.discountStatus,
-                )) ...[
-                  OutlinedButton(
-                    onPressed: () => onAction('approve_discount'),
-                    child: const Text('Aprobar descuento'),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => onAction('reject_discount'),
-                    child: const Text('Rechazar descuento'),
-                  ),
-                ],
-                OutlinedButton(
-                  onPressed: canRegisterClientPo(row.status) ? onPo : null,
-                  child: const Text('Registrar OC'),
-                ),
-              ],
+            QuoteActionBar(
+              quote: row,
+              plan: planQuoteActions(
+                row,
+                roleCode: roleCode,
+                blockingRfiOpen: blocking,
+                canEdit: onNewVersion != null,
+              ),
+              demo: demo,
+              onAction: onAction,
+              onText: onText,
+              onPo: onPo,
+              onDownload: onDownload,
+              onVersions: onVersions,
+              onEdit: onNewVersion,
+              onRfi: onRfi,
             ),
           ],
         ),
