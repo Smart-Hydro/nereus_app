@@ -20,6 +20,7 @@ import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 
 part 'pipeline_board.dart';
+part 'pipeline_columns.dart';
 
 class PipelineScreen extends ConsumerStatefulWidget {
   const PipelineScreen({super.key, this.clientId});
