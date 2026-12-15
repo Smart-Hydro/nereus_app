@@ -62,6 +62,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';
 
+/// Pantalla inicial tras entrar. Los roles comerciales de Kilde no leen
+/// telemetría, así que aterrizan en el Pipeline y no en Inicio.
+String landingFor(String? roleCode) =>
+    roleCode != null && roleCode.startsWith('KILDE_') ? '/pipeline' : '/home';
+
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
   final refresh = ValueNotifier<int>(0);
@@ -89,7 +94,7 @@ GoRouter appRouter(Ref ref) {
         return loc == '/branch' ? null : '/branch';
       }
       if (loggingIn || loc == '/branch') {
-        return '/home';
+        return landingFor(session.currentBranch?.roleCode);
       }
       return null;
     },
