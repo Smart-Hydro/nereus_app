@@ -227,6 +227,23 @@ class _LeadCard extends ConsumerWidget {
     });
   }
 
+  Future<void> _qualify(BuildContext context, CrmRepository repo) async {
+    if (lead.requirementOutcome != 'with_requirement') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Registra el requerimiento del prospecto antes de calificarlo.',
+          ),
+        ),
+      );
+      return;
+    }
+    await _run(context, () async {
+      await repo.setLeadStatus(id: lead.id, status: 'QUALIFIED');
+      if (context.mounted) showFriendlyOk(context, 'Prospecto calificado.');
+    });
+  }
+
   Color _statusColor(String status) {
     return switch (status) {
       'NEW' => NereusTokens.hydroBlue,
@@ -352,11 +369,7 @@ class _LeadCard extends ConsumerWidget {
                 if ((lead.status == 'NEW' || lead.status == 'CONTACTED') &&
                     lead.requirementOutcome != 'without_requirement')
                   OutlinedButton(
-                    onPressed: () => _run(
-                      context,
-                      () =>
-                          repo.setLeadStatus(id: lead.id, status: 'QUALIFIED'),
-                    ),
+                    onPressed: () => _qualify(context, repo),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 30),
                       padding: const EdgeInsets.symmetric(horizontal: 10),

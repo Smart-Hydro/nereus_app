@@ -87,6 +87,92 @@ void main() {
 
     expect(find.text('Requerimiento: Telemetría en 3 pozos'), findsOneWidget);
   });
+
+  testWidgets('calificar avisa y cambia el estado a cualificado', (
+    tester,
+  ) async {
+    final repo = _StatusRepo();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          crmRepositoryProvider.overrideWithValue(repo),
+          leadsProvider.overrideWith(
+            (ref) async => const [
+              LeadItem(
+                id: 'l1',
+                firstName: 'Ana',
+                status: 'CONTACTED',
+                requirementOutcome: 'with_requirement',
+                requirementText: 'Telemetría en 3 pozos',
+              ),
+            ],
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ProspectosScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Calificar'));
+    await tester.pumpAndSettle();
+
+    expect(repo.statuses, ['QUALIFIED']);
+    expect(find.text('Prospecto calificado.'), findsOneWidget);
+  });
+
+  testWidgets('calificar sin requerimiento avisa y no cambia el estado', (
+    tester,
+  ) async {
+    final repo = _StatusRepo();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          crmRepositoryProvider.overrideWithValue(repo),
+          leadsProvider.overrideWith(
+            (ref) async => const [
+              LeadItem(id: 'l1', firstName: 'Ana', status: 'CONTACTED'),
+            ],
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ProspectosScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Calificar'));
+    await tester.pumpAndSettle();
+
+    expect(repo.statuses, isEmpty);
+    expect(
+      find.text(
+        'Registra el requerimiento del prospecto antes de calificarlo.',
+      ),
+      findsOneWidget,
+    );
+  });
+}
+
+class _StatusRepo extends CrmRepository {
+  _StatusRepo() : super(dio: Dio());
+
+  final statuses = <String>[];
+
+  @override
+  Future<void> setLeadStatus({
+    required String id,
+    required String status,
+    String? noRequirementReason,
+  }) async {
+    statuses.add(status);
+  }
 }
 
 class _DetailRepo extends CrmRepository {
