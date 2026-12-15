@@ -85,11 +85,10 @@ void main() {
     });
 
     test('sin match no hay cliente sugerido', () {
-      final preview = NuboxPreview.fromJson({
-        ..._previewJson,
-        'client_suggestion': {'match': null},
-        'duplicate_of': 'q-7',
-      });
+      final json = Map<String, dynamic>.of(_previewJson)
+        ..['client_suggestion'] = const {'match': null}
+        ..['duplicate_of'] = 'q-7';
+      final preview = NuboxPreview.fromJson(json);
       expect(preview.suggestion, isNull);
       expect(preview.duplicateOf, 'q-7');
     });
