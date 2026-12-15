@@ -17,7 +17,6 @@ import 'package:nereus_app/features/crm/presentation/client_po_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/nubox_import_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/quote_action_bar.dart';
 import 'package:nereus_app/features/crm/presentation/quote_attach_dialog.dart';
-import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/quote_new_version_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/quote_seller_card.dart';
 import 'package:nereus_app/features/crm/presentation/quote_versions_dialog.dart';
@@ -42,16 +41,13 @@ class KildeQuotesScreen extends ConsumerWidget {
           PageHeader(
             kicker: 'Kilde',
             title: 'Cotizaciones',
-            subtitle: 'Crea la cotización y comparte el enlace público.',
+            subtitle:
+                'Cotizaciones creadas desde el pipeline; sube PDFs y comparte el enlace.',
             actions: [
               OutlinedButton.icon(
                 onPressed: () => startNuboxImport(context, ref),
                 icon: const Icon(Icons.upload_file, size: 18),
                 label: const Text('Subir cotización (PDF)'),
-              ),
-              FilledButton(
-                onPressed: () => showQuoteCreateDialog(context, ref),
-                child: const Text('Nueva cotización'),
               ),
             ],
           ),
@@ -61,7 +57,7 @@ class KildeQuotesScreen extends ConsumerWidget {
               hasError: snap.hasError,
               isEmpty: rows.isEmpty,
               emptyMessage:
-                  'No hay cotizaciones. Crea la primera con Nueva cotización.',
+                  'No hay cotizaciones. Créalas desde una oportunidad del pipeline.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error ?? 'Error')
                   : 'No pudimos cargar las cotizaciones.',

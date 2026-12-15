@@ -90,7 +90,7 @@ void main() {
     );
   });
 
-  testWidgets('cotizaciones muestra crear y el enlace para compartir', (
+  testWidgets('cotizaciones muestra solo subir PDF y el enlace para compartir', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 1600);
@@ -117,7 +117,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Nueva cotización'), findsOneWidget);
+    expect(find.text('Nueva cotización'), findsNothing);
+    expect(find.text('Subir cotización (PDF)'), findsOneWidget);
     expect(find.byTooltip('Más acciones'), findsWidgets);
     await tester.tap(find.byTooltip('Más acciones').first);
     await tester.pumpAndSettle();
@@ -130,16 +131,6 @@ void main() {
       find.textContaining('/cotizacion/q-1042?demo=1'),
       findsOneWidget,
     );
-
-    await tester.tap(find.text('Nueva cotización'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'Caseta de pozo');
-    await tester.enterText(find.byType(TextField).at(2), '1500000');
-    await tester.tap(find.text('Crear cotización'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Caseta de pozo'), findsWidgets);
-    expect(find.textContaining('/cotizacion/q-101?demo=1'), findsOneWidget);
   });
 
   testWidgets('la vista pública descarga y aprueba la cotización', (

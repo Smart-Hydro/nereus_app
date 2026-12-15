@@ -58,6 +58,35 @@ void main() {
     expect(find.text('Nuevo prospecto'), findsNothing);
     expect(find.text('Sin prospectos'), findsOneWidget);
   });
+
+  testWidgets('muestra el requerimiento guardado en la tarjeta', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          leadsProvider.overrideWith(
+            (ref) async => const [
+              LeadItem(
+                id: 'l1',
+                firstName: 'Ana',
+                requirementOutcome: 'with_requirement',
+                requirementText: 'Telemetría en 3 pozos',
+              ),
+            ],
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ProspectosScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Requerimiento: Telemetría en 3 pozos'), findsOneWidget);
+  });
 }
 
 class _DetailRepo extends CrmRepository {
