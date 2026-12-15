@@ -118,9 +118,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nueva cotización'), findsOneWidget);
-    expect(find.text('Compartir'), findsWidgets);
-    expect(find.text('Vista pública'), findsWidgets);
-    expect(find.text('Descargar resumen'), findsWidgets);
+    expect(find.byTooltip('Más acciones'), findsWidgets);
+    await tester.tap(find.byTooltip('Más acciones').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Copiar enlace'), findsOneWidget);
+    expect(find.text('Vista pública'), findsOneWidget);
+    expect(find.text('Descargar resumen'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('/cotizacion/q-1042?demo=1'),
       findsOneWidget,

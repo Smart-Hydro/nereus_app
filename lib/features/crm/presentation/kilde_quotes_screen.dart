@@ -73,15 +73,10 @@ class KildeQuotesScreen extends ConsumerWidget {
                             (row.opportunityId != null &&
                                 rfi.opportunityId == row.opportunityId)),
                   );
-                  final sendBlocked = quoteSendBlocked(
-                    discountStatus: row.discountStatus,
-                    blockingRfiOpen: blocking,
-                  );
                   return QuoteSellerCard(
                     quote: row,
                     demo: demo,
                     roleCode: role,
-                    sendBlocked: sendBlocked,
                     blocking: blocking,
                     onAction: (action) => _run(context, ref, row.id, action),
                     onText: (action, label, field) => _textAction(
@@ -95,7 +90,7 @@ class KildeQuotesScreen extends ConsumerWidget {
                     onPo: () => _po(context, ref, row),
                     onDownload: () => _download(context, ref, row, demo),
                     onVersions: () => _versions(context, ref, row.id),
-                    onNewVersion: row.status == 'sent' && !row.immutable
+                    onNewVersion: !row.immutable && row.status != 'rejected'
                         ? () => _newVersion(context, ref, row)
                         : null,
                     onRfi: () => _rfi(context, ref, row),

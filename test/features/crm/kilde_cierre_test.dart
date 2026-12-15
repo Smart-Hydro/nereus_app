@@ -317,7 +317,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Versiones').first);
+    await tester.tap(find.byTooltip('Más acciones').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Versiones'));
     await tester.pumpAndSettle();
     expect(find.byType(QuoteVersionsPanel), findsOneWidget);
     expect(find.textContaining('Cantidad: 1 → 2'), findsOneWidget);
@@ -335,12 +337,9 @@ void main() {
       findsOneWidget,
     );
     // La demo tiene fechas fijas: con el tiempo vencen más cotizaciones.
-    final expired = tester.widgetList<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, expiredQuoteAcceptLabel),
-    );
-    expect(expired, isNotEmpty);
-    expect(expired.map((button) => button.onPressed), everyElement(isNull));
+    // Una vencida no se puede aceptar: su acción principal es Nueva versión.
     expect(find.textContaining('· Vencida'), findsWidgets);
+    expect(find.widgetWithText(FilledButton, 'Nueva versión'), findsWidgets);
   });
 
   testWidgets('la vista pública deja Aprobar apagado si está vencida', (
