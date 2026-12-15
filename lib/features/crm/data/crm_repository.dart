@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/nubox_import.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 
@@ -987,6 +990,57 @@ class CrmRepository {
       final bytes = response.data;
       if (bytes == null || bytes.isEmpty) {
         throw const ApiError(message: 'El PDF de la cotización vino vacío.');
+      }
+      return bytes;
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Sube el PDF de Nubox y devuelve lo que leyó el parser. No guarda nada.
+  Future<NuboxPreview> nuboxPreview(NuboxPdf file) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        '/api/sales/quotations/import-nubox/preview/',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(file.bytes, filename: file.name),
+        }),
+      );
+      return NuboxPreview.fromJson(_quoteMap(response.data));
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Crea la cotización con los datos revisados y el mismo PDF adjunto.
+  Future<KildeQuote> importNubox({
+    required NuboxPdf file,
+    required NuboxImportDraft draft,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        '/api/sales/quotations/import-nubox/',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(file.bytes, filename: file.name),
+          'payload': jsonEncode(draft.toPayload()),
+        }),
+      );
+      return KildeQuote.fromJson(_quoteMap(response.data));
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// PDF de Nubox adjunto a la cotización importada.
+  Future<List<int>> externalPdf(String id) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/api/sales/quotations/$id/external-pdf/',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final bytes = response.data;
+      if (bytes == null || bytes.isEmpty) {
+        throw const ApiError(message: 'El PDF de Nubox vino vacío.');
       }
       return bytes;
     } on Object catch (error, stack) {
