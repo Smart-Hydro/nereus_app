@@ -61,7 +61,7 @@ class _CotizacionPublicScreenState
       body: AsyncBody(
         isLoading: quote.isLoading,
         hasError: quote.hasError,
-        isEmpty: quote.value == null && !quote.isLoading && !quote.hasError,
+        isEmpty: quote.value == null,
         onRetry: () => ref.invalidate(publicQuoteProvider(widget.id)),
         emptyMessage: 'No encontramos esta cotización.',
         errorMessage: _errorMessage(quote, live: live),

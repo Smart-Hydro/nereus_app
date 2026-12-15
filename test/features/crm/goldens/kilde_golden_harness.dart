@@ -51,27 +51,29 @@ Future<void> expectKildeGolden(
               id: 'g-1',
               description: 'Llamar al APR Valle del Itata',
               activityType: 'CALL',
-              scheduledAt: DateTime(2026, 12, 15, 10),
+              scheduledAt: DateTime.utc(2026, 12, 15, 13),
               createdByName: 'Josefa Lagos',
             ),
           ],
         ),
       ],
-      child: TickerMode(
-        enabled: false,
-        child: MaterialApp.router(
-          theme: AppTheme.light(),
-          debugShowCheckedModeBanner: false,
-          routerConfig: GoRouter(
-            routes: [
-              GoRoute(path: '/', builder: (_, _) => Scaffold(body: screen)),
-              GoRoute(path: '/:rest(.*)', builder: (_, _) => const SizedBox()),
-            ],
-          ),
+      // Riverpod 3 pausa los listeners bajo un TickerMode apagado: no se usa aquí.
+      child: MaterialApp.router(
+        theme: AppTheme.light(),
+        debugShowCheckedModeBanner: false,
+        routerConfig: GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => Scaffold(body: screen),
+            ),
+            GoRoute(path: '/:rest(.*)', builder: (_, _) => const SizedBox()),
+          ],
         ),
       ),
     ),
   );
+  await tester.pumpAndSettle();
   await tester.pumpAndSettle();
   await multiScreenGolden(
     tester,
@@ -84,9 +86,9 @@ Future<void> expectKildeGolden(
 class _LeaderSession extends Session {
   @override
   FutureOr<AuthSession> build() => const AuthSession(
-        token: 't',
-        branchId: '1',
-        enabledApps: ['customers', 'sales'],
-        branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
-      );
+    token: 't',
+    branchId: '1',
+    enabledApps: ['customers', 'sales'],
+    branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
+  );
 }

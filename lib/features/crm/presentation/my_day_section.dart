@@ -29,6 +29,21 @@ class MyDaySection extends ConsumerWidget {
           const SizedBox(height: 8),
           if (snap.isLoading)
             const LinearProgressIndicator()
+          else if (snap.hasError)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'No pudimos cargar tus actividades de hoy.',
+                    style: TextStyle(color: ink, fontSize: 13.5),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => ref.invalidate(todayActivitiesProvider),
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            )
           else if (rows.isEmpty)
             Text(
               'No hay actividades para hoy.',

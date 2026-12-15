@@ -51,7 +51,7 @@ class KildeQuotesScreen extends ConsumerWidget {
             child: AsyncBody(
               isLoading: snap.isLoading,
               hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
+              isEmpty: rows.isEmpty,
               emptyMessage:
                   'No hay cotizaciones. Crea la primera con Nueva cotización.',
               errorMessage: snap.hasError

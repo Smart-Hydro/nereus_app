@@ -223,7 +223,7 @@ class KildeTeamScreen extends ConsumerWidget {
             child: AsyncBody(
               isLoading: snap.isLoading,
               hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
+              isEmpty: rows.isEmpty,
               emptyMessage: 'No hay ejecutivos Kilde en esta sucursal.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error!)
@@ -284,7 +284,7 @@ class KildeRenewalsScreen extends ConsumerWidget {
             child: AsyncBody(
               isLoading: snap.isLoading,
               hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
+              isEmpty: rows.isEmpty,
               emptyMessage: 'Ningún contrato está en plazo de aviso.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error!)
@@ -558,7 +558,7 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
             child: AsyncBody(
               isLoading: snap.isLoading,
               hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
+              isEmpty: rows.isEmpty,
               emptyMessage: 'No hay consultas.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error!)
@@ -745,7 +745,7 @@ class _KildeLostReasonsScreenState
             child: AsyncBody(
               isLoading: snap.isLoading,
               hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
+              isEmpty: rows.isEmpty,
               emptyMessage: 'Todavía no hay motivos.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error!)
