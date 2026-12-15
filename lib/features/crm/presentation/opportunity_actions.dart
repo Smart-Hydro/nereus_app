@@ -1,3 +1,4 @@
+import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -185,7 +186,7 @@ class _FollowUpFormState extends ConsumerState<FollowUpForm> {
             subtitle: Text(
               _intakeOn == null
                   ? 'Sin fecha'
-                  : '${_intakeOn!.day}/${_intakeOn!.month}/${_intakeOn!.year}',
+                  : NereusFormat.dateOf(_intakeOn!),
             ),
             onTap: () async {
               final picked = await showDatePicker(

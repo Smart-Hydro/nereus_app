@@ -13,6 +13,7 @@ import 'package:nereus_app/features/crm/domain/quote_file.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 final publicQuoteProvider = FutureProvider.autoDispose
     .family<KildeQuote, String>((
@@ -277,7 +278,7 @@ class _QuoteBody extends StatelessWidget {
                 ))
                   'Vencida',
                 if ((quote.validUntil ?? '').isNotEmpty)
-                  'vigente hasta ${quote.validUntil}',
+                  'vigente hasta ${NereusFormat.date(quote.validUntil)}',
                 if (pending) pendingDiscountLabel,
               ].join(' · '),
               style: TextStyle(color: ink, fontSize: 13.5, height: 1.4),

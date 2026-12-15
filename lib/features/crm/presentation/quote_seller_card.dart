@@ -6,6 +6,7 @@ import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 class QuoteSellerCard extends StatelessWidget {
   const QuoteSellerCard({
@@ -76,7 +77,7 @@ class QuoteSellerCard extends StatelessWidget {
               ),
             if ((row.observation ?? '').isNotEmpty)
               Text(
-                row.observation!,
+                NereusFormat.embedded(row.observation!),
                 style: TextStyle(color: ink, fontSize: 13.5),
               ),
             const SizedBox(height: 4),
@@ -86,24 +87,24 @@ class QuoteSellerCard extends StatelessWidget {
                 if (row.status.isNotEmpty) quoteStatusLabel(row.status),
                 if (expired) 'Vencida',
                 clp(row.total),
-                if (row.validUntil != null) 'vigente hasta ${row.validUntil}',
+                if (row.validUntil != null) 'vigente hasta ${NereusFormat.date(row.validUntil)}',
                 if (pending) pendingDiscountLabel,
                 if (row.discountStatus == 'approved') 'descuento aprobado',
                 if (row.discountStatus == 'rejected') 'descuento rechazado',
                 if (row.receptionConfirmed) 'recepción confirmada',
-                if (row.responseOn != null) 'respuesta ${row.responseOn}',
+                if (row.responseOn != null) 'respuesta ${NereusFormat.date(row.responseOn)}',
                 if (row.poNumber != null) 'OC ${row.poNumber}',
               ].join(' · '),
               style: TextStyle(color: ink, fontSize: 13.5, height: 1.4),
             ),
             if ((row.objection ?? '').isNotEmpty)
               Text(
-                'Objeción: ${row.objection}',
+                'Objeción: ${NereusFormat.embedded(row.objection!)}',
                 style: TextStyle(color: ink, fontSize: 13.5),
               ),
             if ((row.rejectionReason ?? '').isNotEmpty)
               Text(
-                'Rechazo: ${row.rejectionReason}',
+                'Rechazo: ${NereusFormat.embedded(row.rejectionReason!)}',
                 style: TextStyle(color: ink, fontSize: 13.5),
               ),
             if (row.parentId != null)

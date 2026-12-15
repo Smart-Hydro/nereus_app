@@ -15,8 +15,8 @@ void main() {
       id: 'tarde',
       description: 'Visita tarde',
       activityType: 'VISIT',
-      scheduledAt: DateTime(2027, 1, 9, 15),
-      endAt: DateTime(2027, 1, 9, 16, 30),
+      scheduledAt: DateTime.utc(2027, 1, 9, 18),
+      endAt: DateTime.utc(2027, 1, 9, 19, 30),
       assignedToName: 'Ana',
     ),
     FollowUpItem(
@@ -72,7 +72,7 @@ void main() {
     expect(find.text('Tareas programadas (3)'), findsOneWidget);
     expect(find.text('Tareas realizadas (2)'), findsOneWidget);
     expect(
-      find.text('Visita · 9/1/2027 15:00–16:30 · Responsable Ana'),
+      find.text('Visita · 09-01-2027 15:00–16:30 · Responsable Ana'),
       findsOneWidget,
     );
     // Lo ya hecho y los cambios de etapa no se pueden completar.

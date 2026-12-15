@@ -3,19 +3,14 @@ import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/follow_up_groups.dart';
-
-String _two(int value) => value.toString().padLeft(2, '0');
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 String followUpWhen(DateTime start, DateTime? end) {
-  final from = start.toLocal();
-  final base =
-      '${from.day}/${from.month}/${from.year} '
-      '${_two(from.hour)}:${_two(from.minute)}';
+  final base = NereusFormat.dateTime(start);
   if (end == null) return base;
-  final to = end.toLocal();
-  final sameDay = DateUtils.isSameDay(from, to);
-  return '$base–${sameDay ? '' : '${to.day}/${to.month} '}'
-      '${_two(to.hour)}:${_two(to.minute)}';
+  final sameDay = NereusFormat.date(start) == NereusFormat.date(end);
+  return '$base–${sameDay ? '' : '${NereusFormat.date(end)} '}'
+      '${NereusFormat.time(end)}';
 }
 
 class FollowUpsPanel extends StatelessWidget {

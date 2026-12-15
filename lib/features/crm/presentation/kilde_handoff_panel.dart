@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 class KildeHandoffPanel extends StatelessWidget {
   const KildeHandoffPanel({
@@ -48,7 +49,7 @@ class KildeHandoffPanel extends StatelessWidget {
                 rfi.question,
                 if (rfi.answer.isNotEmpty) rfi.answer,
                 if ((rfi.answeredBy ?? '').isNotEmpty) rfi.answeredBy!,
-                if ((rfi.answeredAt ?? '').isNotEmpty) rfi.answeredAt!,
+                if ((rfi.answeredAt ?? '').isNotEmpty) NereusFormat.dateTime(rfi.answeredAt),
               ].join(' · '),
               style: style,
             ),
