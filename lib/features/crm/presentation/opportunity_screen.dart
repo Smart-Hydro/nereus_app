@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nereus_app/core/access.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/theme/breakpoints.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
@@ -28,6 +29,7 @@ import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 
+part 'opportunity_header_actions.dart';
 part 'opportunity_panels.dart';
 
 class OpportunityScreen extends ConsumerWidget {
@@ -153,48 +155,19 @@ class OpportunityScreen extends ConsumerWidget {
                   .isNotEmpty)
                 'Pérdida: ${deal!.lostReasonName ?? deal.lostReasonText}',
             ].join(' · '),
-            actions: [
-              if (deal?.clientId != null)
-                OutlinedButton.icon(
-                  onPressed: () => context.go('/clients/${deal!.clientId}'),
-                  icon: const Icon(Icons.assignment_ind_outlined, size: 16),
-                  label: const Text('Ficha 360'),
-                ),
-              if (canWrite && deal != null)
-                OutlinedButton.icon(
-                  onPressed: () => _askRfi(context, ref, deal),
-                  icon: const Icon(Icons.help_outline, size: 16),
-                  label: const Text('Consulta'),
-                ),
-              if (canWrite && deal != null)
-                OutlinedButton.icon(
-                  onPressed: () => _openSurvey(context, ref, deal),
-                  icon: const Icon(Icons.fact_check_outlined, size: 16),
-                  label: Text(
-                    deal.surveyId == null ? 'Crear ficha' : 'Abrir ficha',
-                  ),
-                ),
-              if (kildeIsLead(role) && deal != null)
-                OutlinedButton.icon(
-                  onPressed: canDerive
-                      ? () => _derive(context, ref, deal)
-                      : null,
-                  icon: const Icon(Icons.alt_route, size: 16),
-                  label: const Text('Derivar a Strøm'),
-                ),
-              if (canWrite && deal != null) ...[
-                OutlinedButton.icon(
-                  onPressed: editDeal,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Editar'),
-                ),
-                IconButton(
-                  tooltip: 'Eliminar oportunidad',
-                  onPressed: deleteDeal,
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                ),
-              ],
-            ],
+            actions: _opportunityHeaderActions(
+              compact: context.isCompact,
+              canWrite: canWrite,
+              showDerive: kildeIsLead(role),
+              canDerive: canDerive,
+              deal: deal,
+              onFicha360: () => context.go('/clients/${deal?.clientId}'),
+              onConsulta: () => _askRfi(context, ref, deal!),
+              onFicha: () => _openSurvey(context, ref, deal!),
+              onDerive: () => _derive(context, ref, deal!),
+              onEdit: editDeal,
+              onDelete: deleteDeal,
+            ),
           ),
           Expanded(
             child: AsyncBody(
@@ -235,9 +208,9 @@ class OpportunityScreen extends ConsumerWidget {
                         'orden de compra.',
                         style: TextStyle(
                           color: NereusTokens.text(context),
-                          fontSize: 14,
+                          fontSize: 13,
                           height: 1.4,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                     ),

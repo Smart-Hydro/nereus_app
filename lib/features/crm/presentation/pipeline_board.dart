@@ -74,30 +74,27 @@ class _PipelineBody extends StatelessWidget {
         ),
     ];
 
+    List<OpportunityItem> inStage(OpportunityStageItem stage) =>
+        stage.id == '__orphan__'
+            ? orphans
+            : [
+                for (final item in items)
+                  if (item.stageId == stage.id) item,
+              ];
+
     if (wide) {
-      return ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        children: [
-          for (final stage in effectiveStages) ...[
-            SizedBox(
-              width: 288,
-              child: _Column(
-                stage: stage,
-                stages: stageList,
-                items: stage.id == '__orphan__'
-                    ? orphans
-                    : [
-                        for (final item in items)
-                          if (item.stageId == stage.id) item,
-                      ],
-                onOpen: onOpen,
-                onMove: onMove,
-              ),
-            ),
-            const SizedBox(width: 12),
-          ],
-        ],
+      return _StageColumns(
+        count: effectiveStages.length,
+        builder: (context, index) {
+          final stage = effectiveStages[index];
+          return _Column(
+            stage: stage,
+            stages: stageList,
+            items: inStage(stage),
+            onOpen: onOpen,
+            onMove: onMove,
+          );
+        },
       );
     }
     return ListView(
@@ -388,11 +385,16 @@ class _DealCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (item.expectedCloseDate != null)
-                Text(
-                  'Cierre ${NereusFormat.date(item.expectedCloseDate)}',
-                  style: _dealMeta(dark),
+              if (item.expectedCloseDate != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Cierre ${NereusFormat.date(item.expectedCloseDate)}',
+                    overflow: TextOverflow.ellipsis,
+                    style: _dealMeta(dark),
+                  ),
                 ),
+              ],
             ],
           ),
         ],
