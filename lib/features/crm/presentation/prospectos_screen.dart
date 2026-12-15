@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:nereus_app/core/access.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/theme/breakpoints.dart';
@@ -16,8 +17,10 @@ import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/presentation/lead_form.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/devices/providers/devices_provider.dart';
 
+part 'prospectos_requirement_dialog.dart';
 part 'prospectos_widgets.dart';
 
 class ProspectosScreen extends ConsumerStatefulWidget {

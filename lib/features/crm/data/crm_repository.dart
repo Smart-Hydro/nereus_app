@@ -591,6 +591,8 @@ class CrmRepository {
     required String outcome,
     String? requirementText,
     String? reason,
+    DateTime? requirementDueDate,
+    String? requirementAssignedToId,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -599,6 +601,10 @@ class CrmRepository {
           'channel': channel,
           'outcome': outcome,
           if (requirementText != null) 'requirement_text': requirementText,
+          if (requirementDueDate != null)
+            'requirement_due_date': _isoDate(requirementDueDate),
+          if (requirementAssignedToId != null)
+            'requirement_assigned_to_id': int.tryParse(requirementAssignedToId),
           if (reason != null) 'reason': reason,
         },
       );
@@ -1100,4 +1106,11 @@ class CrmRepository {
       _rethrow(error, stack);
     }
   }
+}
+
+/// Fecha en formato `yyyy-MM-dd` que espera el API.
+String _isoDate(DateTime day) {
+  final m = day.month.toString().padLeft(2, '0');
+  final d = day.day.toString().padLeft(2, '0');
+  return '${day.year}-$m-$d';
 }

@@ -102,72 +102,27 @@ class _LeadCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _register(BuildContext context, CrmRepository repo) async {
-    final text = TextEditingController();
-    var channel = 'CALL';
-    var withRequirement = true;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: const Text('Registrar contacto'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                // This Flutter SDK still reads `value` on DropdownButtonFormField.
-                // ignore: deprecated_member_use
-                value: channel,
-                decoration: const InputDecoration(labelText: 'Canal'),
-                items: const [
-                  DropdownMenuItem(value: 'CALL', child: Text('Llamada')),
-                  DropdownMenuItem(value: 'EMAIL', child: Text('Correo')),
-                  DropdownMenuItem(value: 'MEETING', child: Text('Reunión')),
-                  DropdownMenuItem(value: 'OTHER', child: Text('Otro')),
-                ],
-                onChanged: (value) =>
-                    setLocal(() => channel = value ?? channel),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Hay requerimiento'),
-                value: withRequirement,
-                onChanged: (value) => setLocal(() => withRequirement = value),
-              ),
-              TextField(
-                controller: text,
-                decoration: InputDecoration(
-                  labelText: withRequirement ? 'Requerimiento' : 'Motivo',
-                ),
-                maxLines: 3,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    final body = text.text.trim();
-    text.dispose();
-    if (saved != true || body.isEmpty) return;
+  Future<void> _register(
+    BuildContext context,
+    CrmRepository repo,
+    WidgetRef ref,
+  ) async {
+    final team = await _loadTeam(ref);
     if (!context.mounted) return;
+    final input = await _askContact(context, team);
+    if (input == null || !context.mounted) return;
     await _run(
       context,
       () => repo.registerContact(
         leadId: lead.id,
-        channel: channel,
-        outcome: withRequirement ? 'with_requirement' : 'without_requirement',
-        requirementText: withRequirement ? body : null,
-        reason: withRequirement ? null : body,
+        channel: input.channel,
+        outcome: input.withRequirement
+            ? 'with_requirement'
+            : 'without_requirement',
+        requirementText: input.withRequirement ? input.body : null,
+        reason: input.withRequirement ? null : input.body,
+        requirementDueDate: input.dueDate,
+        requirementAssignedToId: input.assigneeId,
       ),
     );
   }
@@ -227,21 +182,13 @@ class _LeadCard extends ConsumerWidget {
     });
   }
 
-  Future<void> _qualify(BuildContext context, CrmRepository repo) async {
-    if (lead.requirementOutcome != 'with_requirement') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Registra el requerimiento del prospecto antes de calificarlo.',
-          ),
-        ),
-      );
-      return;
-    }
-    await _run(context, () async {
-      await repo.setLeadStatus(id: lead.id, status: 'QUALIFIED');
-      if (context.mounted) showFriendlyOk(context, 'Prospecto calificado.');
-    });
+  String _requirementMeta(LeadItem lead) {
+    return [
+      if ((lead.requirementAssignedToName ?? '').isNotEmpty)
+        'Atiende: ${lead.requirementAssignedToName}',
+      if (lead.requirementDueDate != null)
+        'Fecha: ${_fmtDate(lead.requirementDueDate!)}',
+    ].join(' · ');
   }
 
   Color _statusColor(String status) {
@@ -311,6 +258,12 @@ class _LeadCard extends ConsumerWidget {
                 color: ink,
               ),
             ),
+          if (lead.requirementOutcome == 'with_requirement' &&
+              _requirementMeta(lead).isNotEmpty)
+            Text(
+              _requirementMeta(lead),
+              style: TextStyle(fontSize: 12, height: 1.35, color: ink),
+            ),
           if (lead.requirementOutcome == 'without_requirement')
             Text(
               'Sin requerimiento: ${lead.noRequirementReason ?? lead.requirementText ?? ''}',
@@ -340,7 +293,7 @@ class _LeadCard extends ConsumerWidget {
               children: [
                 if (lead.status != 'CONVERTED' && lead.status != 'LOST')
                   OutlinedButton(
-                    onPressed: () => _register(context, repo),
+                    onPressed: () => _register(context, repo, ref),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 30),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -363,19 +316,6 @@ class _LeadCard extends ConsumerWidget {
                     ),
                     child: const Text(
                       'Contactado',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                if ((lead.status == 'NEW' || lead.status == 'CONTACTED') &&
-                    lead.requirementOutcome != 'without_requirement')
-                  OutlinedButton(
-                    onPressed: () => _qualify(context, repo),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 30),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    child: const Text(
-                      'Calificar',
                       style: TextStyle(fontSize: 12),
                     ),
                   ),

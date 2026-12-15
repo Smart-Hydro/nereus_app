@@ -11,6 +11,7 @@ import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 
 void main() {
   testWidgets('empty prospectos offers Nuevo prospecto', (tester) async {
@@ -67,12 +68,14 @@ void main() {
         overrides: [
           sessionProvider.overrideWith(_AdminSession.new),
           leadsProvider.overrideWith(
-            (ref) async => const [
+            (ref) async => [
               LeadItem(
                 id: 'l1',
                 firstName: 'Ana',
                 requirementOutcome: 'with_requirement',
                 requirementText: 'Telemetría en 3 pozos',
+                requirementDueDate: DateTime(2026, 12, 20),
+                requirementAssignedToName: 'Martín Soto',
               ),
             ],
           ),
@@ -86,17 +89,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Requerimiento: Telemetría en 3 pozos'), findsOneWidget);
+    expect(
+      find.text('Atiende: Martín Soto · Fecha: 20/12/2026'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('calificar avisa y cambia el estado a cualificado', (
+  testWidgets('no ofrece Calificar: el requerimiento basta para convertir', (
     tester,
   ) async {
-    final repo = _StatusRepo();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           sessionProvider.overrideWith(_AdminSession.new),
-          crmRepositoryProvider.overrideWithValue(repo),
           leadsProvider.overrideWith(
             (ref) async => const [
               LeadItem(
@@ -117,26 +122,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Calificar'));
-    await tester.pumpAndSettle();
-
-    expect(repo.statuses, ['QUALIFIED']);
-    expect(find.text('Prospecto calificado.'), findsOneWidget);
+    expect(find.text('Calificar'), findsNothing);
+    expect(find.text('Convertir en cliente'), findsOneWidget);
   });
 
-  testWidgets('calificar sin requerimiento avisa y no cambia el estado', (
+  testWidgets('registrar requerimiento envía el responsable elegido', (
     tester,
   ) async {
-    final repo = _StatusRepo();
+    final repo = _RegisterRepo();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           sessionProvider.overrideWith(_AdminSession.new),
           crmRepositoryProvider.overrideWithValue(repo),
+          kildeTeamProvider.overrideWith(
+            (ref) async => const [KildeMember(userId: '7', name: 'Martín Soto')],
+          ),
           leadsProvider.overrideWith(
-            (ref) async => const [
-              LeadItem(id: 'l1', firstName: 'Ana', status: 'CONTACTED'),
-            ],
+            (ref) async => const [LeadItem(id: 'l1', firstName: 'Ana')],
           ),
         ],
         child: MaterialApp(
@@ -147,31 +150,43 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Calificar'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Requerimiento'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Requerimiento'),
+      'Telemetría en 3 pozos',
+    );
+    await tester.tap(find.text('Yo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Martín Soto').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
-    expect(repo.statuses, isEmpty);
-    expect(
-      find.text(
-        'Registra el requerimiento del prospecto antes de calificarlo.',
-      ),
-      findsOneWidget,
-    );
+    expect(repo.requirementText, 'Telemetría en 3 pozos');
+    expect(repo.assigneeId, '7');
   });
 }
 
-class _StatusRepo extends CrmRepository {
-  _StatusRepo() : super(dio: Dio());
+class _RegisterRepo extends CrmRepository {
+  _RegisterRepo() : super(dio: Dio());
 
-  final statuses = <String>[];
+  String? requirementText;
+  String? assigneeId;
 
   @override
-  Future<void> setLeadStatus({
-    required String id,
-    required String status,
-    String? noRequirementReason,
+  Future<LeadItem> registerContact({
+    required String leadId,
+    required String channel,
+    required String outcome,
+    String? requirementText,
+    String? reason,
+    DateTime? requirementDueDate,
+    String? requirementAssignedToId,
   }) async {
-    statuses.add(status);
+    this.requirementText = requirementText;
+    assigneeId = requirementAssignedToId;
+    return const LeadItem(id: 'l1', firstName: 'Ana');
   }
 }
 

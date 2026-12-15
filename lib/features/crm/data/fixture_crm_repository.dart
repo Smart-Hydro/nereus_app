@@ -836,12 +836,15 @@ class FixtureCrmRepository extends CrmRepository {
     required String outcome,
     String? requirementText,
     String? reason,
+    DateTime? requirementDueDate,
+    String? requirementAssignedToId,
   }) async {
     final index = _leads.indexWhere((lead) => lead.id == leadId);
     if (index < 0) {
       return LeadItem(id: leadId, firstName: 'Prospecto');
     }
     final current = _leads[index];
+    final withRequirement = outcome == 'with_requirement';
     final next = LeadItem(
       id: current.id,
       firstName: current.firstName,
@@ -857,6 +860,12 @@ class FixtureCrmRepository extends CrmRepository {
       requirementOutcome: outcome,
       requirementText: requirementText,
       noRequirementReason: reason,
+      requirementDueDate: withRequirement ? requirementDueDate : null,
+      requirementAssignedToId: withRequirement ? requirementAssignedToId : null,
+      // El fixture usa el nombre como userId del equipo.
+      requirementAssignedToName: withRequirement
+          ? requirementAssignedToId
+          : null,
     );
     _leads[index] = next;
     return next;

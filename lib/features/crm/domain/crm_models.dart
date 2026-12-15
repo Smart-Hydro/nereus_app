@@ -366,6 +366,9 @@ class LeadItem {
     this.requirementOutcome,
     this.requirementText,
     this.noRequirementReason,
+    this.requirementDueDate,
+    this.requirementAssignedToId,
+    this.requirementAssignedToName,
     this.links = const LeadLinks(),
   });
 
@@ -386,6 +389,9 @@ class LeadItem {
   final String? requirementOutcome;
   final String? requirementText;
   final String? noRequirementReason;
+  final DateTime? requirementDueDate;
+  final String? requirementAssignedToId;
+  final String? requirementAssignedToName;
   final LeadLinks links;
 
   String? get originLabel => leadOriginLabels[links.originType] ?? sourceName;
@@ -432,6 +438,13 @@ class LeadItem {
       requirementOutcome: asStringOrNull(json['requirement_outcome']),
       requirementText: asStringOrNull(json['requirement_text']),
       noRequirementReason: asStringOrNull(json['no_requirement_reason']),
+      requirementDueDate: DateTime.tryParse(
+        asString(json['requirement_due_date']),
+      ),
+      requirementAssignedToId: asStringOrNull(json['requirement_assigned_to']),
+      requirementAssignedToName: asStringOrNull(
+        json['requirement_assigned_to_name'],
+      ),
       links: LeadLinks.fromJson(json),
     );
   }
