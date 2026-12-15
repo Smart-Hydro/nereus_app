@@ -7,6 +7,7 @@ import 'package:nereus_app/features/fichas/domain/ensure_water_templates.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_repository.dart';
 import 'package:nereus_app/features/fichas/domain/water_templates.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('ensureWaterTemplates is idempotent and seeds tenencias', () async {
@@ -33,6 +34,36 @@ void main() {
     expect(
       templates.where((t) => t.name == captacionTemplateName),
       hasLength(1),
+    );
+  });
+
+  test('una plantilla base borrada no se vuelve a crear al recargar', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final store = FixtureStore.seeded();
+    final fichas = FixtureFichaRepository(store);
+    final levantamientos = FixtureLevantamientoRepository(store);
+
+    await ensureWaterTemplates(
+      fichas: fichas,
+      levantamientos: levantamientos,
+      prefs: prefs,
+      seedScope: '1',
+    );
+    final template = (await levantamientos.templates()).firstWhere(
+      (item) => item.name == tenenciasTemplateName,
+    );
+    await levantamientos.deleteTemplate(template.id);
+    await ensureWaterTemplates(
+      fichas: fichas,
+      levantamientos: levantamientos,
+      prefs: prefs,
+      seedScope: '1',
+    );
+    final templates = await levantamientos.templates();
+    expect(
+      templates.where((t) => t.name == tenenciasTemplateName),
+      isEmpty,
     );
   });
 

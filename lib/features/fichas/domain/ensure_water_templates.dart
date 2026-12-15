@@ -4,12 +4,19 @@ import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_repository.dart';
 import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
 import 'package:nereus_app/features/fichas/domain/water_templates.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Creates tenencias/captación sections, fields and survey templates if missing.
 /// Listing the ficha never depends on surveys or PDF being available.
+///
+/// Con [prefs] y [seedScope] recuerda qué plantillas base ya se crearon una vez
+/// en esa sucursal: si después el usuario las borra, no se vuelven a crear.
 Future<void> ensureWaterTemplates({
   required FichaRepository fichas,
   required LevantamientoRepository levantamientos,
+  SharedPreferences? prefs,
+  String seedScope = '',
+  bool seedTemplates = true,
 }) async {
   final sections = await fichas.sections();
   final fields = await fichas.fields();
@@ -44,6 +51,7 @@ Future<void> ensureWaterTemplates({
   }
 
   try {
+    if (seedTemplates) {
     final templates = await levantamientos.templates();
     final templateNames = {for (final item in templates) item.name};
     final latestFields = await fichas.fields();
@@ -51,29 +59,47 @@ Future<void> ensureWaterTemplates({
     final idByKey = {
       for (final section in latestSections) section.key: section.id,
     };
+    final seedKey = seedScope.isEmpty
+        ? 'water_templates_seeded'
+        : 'water_templates_seeded.$seedScope';
+    final seeded =
+        prefs?.getStringList(seedKey)?.toSet() ?? const <String>{};
+    final handled = <String>{};
 
     Future<void> seedTemplate(String name, String sectionKey) async {
-      if (templateNames.contains(name)) return;
-      final groupId = idByKey[sectionKey];
-      final groupFields = [
-        for (final field in latestFields)
-          if (field.groupId == groupId || field.groupKey == sectionKey) field,
-      ];
-      await levantamientos.createTemplate(
-        name: name,
-        description: 'Plantilla de terreno',
-        questions: questionsFromFields(groupFields),
-      );
+      if (seeded.contains(name)) return;
+      if (!templateNames.contains(name)) {
+        final groupId = idByKey[sectionKey];
+        final groupFields = [
+          for (final field in latestFields)
+            if (field.groupId == groupId ||
+                field.groupKey == sectionKey)
+              field,
+        ];
+        await levantamientos.createTemplate(
+          name: name,
+          description: 'Plantilla de terreno',
+          questions: questionsFromFields(groupFields),
+        );
+      }
+      handled.add(name);
     }
 
     await seedTemplate(tenenciasTemplateName, tenenciasSection.key);
     await seedTemplate(captacionTemplateName, captacionSection.key);
-    if (!templateNames.contains(kildeFormName)) {
-      await levantamientos.createTemplate(
-        name: kildeFormName,
-        description: 'Formulario oficial de levantamiento',
-        questions: kildeFormQuestions,
-      );
+    if (!seeded.contains(kildeFormName)) {
+      if (!templateNames.contains(kildeFormName)) {
+        await levantamientos.createTemplate(
+          name: kildeFormName,
+          description: 'Formulario oficial de levantamiento',
+          questions: kildeFormQuestions,
+        );
+      }
+      handled.add(kildeFormName);
+    }
+    if (prefs != null && handled.isNotEmpty) {
+      await prefs.setStringList(seedKey, {...seeded, ...handled}.toList());
+    }
     }
   } on Object catch (error, stack) {
     nereusLog('ensure.surveyTemplates', error, stack);

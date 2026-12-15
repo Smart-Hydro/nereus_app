@@ -170,6 +170,48 @@ class _ClientField extends ConsumerWidget {
   }
 }
 
+class _OpportunityField extends ConsumerWidget {
+  const _OpportunityField({
+    required this.clientId,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String? clientId;
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final deals =
+        ref.watch(opportunitiesProvider()).value ?? const <OpportunityItem>[];
+    final rows = [
+      for (final deal in deals)
+        if (clientId == null || clientId!.isEmpty || deal.clientId == clientId)
+          deal,
+    ];
+    final selected = rows.any((deal) => deal.id == value) ? value : null;
+    return DropdownButtonFormField<String?>(
+      key: const Key('nubox-opportunity'),
+      isExpanded: true,
+      // This Flutter SDK still reads `value` on DropdownButtonFormField.
+      // ignore: deprecated_member_use
+      value: selected,
+      decoration: const InputDecoration(
+        labelText: 'Oportunidad',
+        helperText: 'Opcional: lígala para que la OC, el descuento y '
+            'Derivar a Strøm usen esta cotización.',
+      ),
+      items: [
+        const DropdownMenuItem(child: Text('Sin oportunidad')),
+        for (final deal in rows)
+          DropdownMenuItem(value: deal.id, child: Text(deal.title)),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
 class _LineCard extends StatelessWidget {
   const _LineCard({
     required this.index,

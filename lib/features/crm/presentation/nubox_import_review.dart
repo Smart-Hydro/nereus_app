@@ -109,6 +109,7 @@ class _NuboxImportReviewState extends ConsumerState<NuboxImportReview> {
   ];
   late String? _clientId =
       widget.preview.suggestion?.clientId ?? widget.deal?.clientId;
+  late String? _opportunityId = widget.deal?.id;
   var _busy = false;
   String? _error;
 
@@ -200,7 +201,7 @@ class _NuboxImportReviewState extends ConsumerState<NuboxImportReview> {
           .importNubox(
             file: widget.file,
             draft: NuboxImportDraft(
-              opportunityId: widget.deal?.id,
+              opportunityId: _opportunityId,
               clientId: _clientId,
               nuboxNumber: number,
               issueDate: issue,
@@ -304,8 +305,17 @@ class _NuboxImportReviewState extends ConsumerState<NuboxImportReview> {
           value: _clientId,
           suggestion: suggestion,
           deal: widget.deal,
-          onChanged: (value) => setState(() => _clientId = value),
+          onChanged: (value) => setState(() {
+            _clientId = value;
+            if (widget.deal == null) _opportunityId = null;
+          }),
         ),
+        if (widget.deal == null)
+          _OpportunityField(
+            clientId: _clientId,
+            value: _opportunityId,
+            onChanged: (value) => setState(() => _opportunityId = value),
+          ),
         _Section(title: 'Líneas (${_lines.length})'),
         if (_lines.isEmpty)
           const Text('El PDF no trajo líneas.')

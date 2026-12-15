@@ -295,6 +295,78 @@ void main() {
       expect(button.onPressed, isNull);
     });
 
+    testWidgets('sin oportunidad permite elegir cliente y oportunidad', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1366, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final crm = FixtureCrmRepository();
+      final preview = await crm.nuboxPreview(_pdf);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            readCacheProvider.overrideWithValue(ReadCache.memory()),
+            crmRepositoryProvider.overrideWithValue(crm),
+            sessionProvider.overrideWith(_ExecSession.new),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: ElevatedButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => Dialog(
+                        child: SizedBox(
+                          width: 760,
+                          height: 700,
+                          child: NuboxImportReview(
+                            file: _pdf,
+                            preview: preview,
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: const Text('Abrir'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('nubox-client')), findsOneWidget);
+      expect(find.byKey(const Key('nubox-opportunity')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('nubox-opportunity')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ampliación 18 puntos de captación').last);
+      await tester.pumpAndSettle();
+
+      final save = find.text('Guardar cotización');
+      await tester.scrollUntilVisible(
+        save,
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      final quotes = await crm.quotations();
+      expect(quotes.first.opportunityId, 'opp-1');
+    });
+
     testWidgets('en el teléfono la revisión entra sin desbordes', (
       tester,
     ) async {
