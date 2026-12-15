@@ -2,11 +2,11 @@
 
 App de SmartHydro para ver la telemetría, vender, operar en terreno y dar soporte, en un solo escritorio.
 
-[![CI](https://github.com/felipebarraza6/nereus_app/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/felipebarraza6/nereus_app/actions/workflows/ci.yml)
-[![Pages](https://github.com/felipebarraza6/nereus_app/actions/workflows/pages.yml/badge.svg?branch=staging)](https://github.com/felipebarraza6/nereus_app/actions/workflows/pages.yml)
+[![CI](https://github.com/Smart-Hydro/nereus_app/actions/workflows/ci.yml/badge.svg?branch=staging)](https://github.com/Smart-Hydro/nereus_app/actions/workflows/ci.yml)
+[![Pages](https://github.com/Smart-Hydro/nereus_app/actions/workflows/pages.yml/badge.svg?branch=staging)](https://github.com/Smart-Hydro/nereus_app/actions/workflows/pages.yml)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.6-193665?logo=flutter&logoColor=white)](https://docs.flutter.dev/)
 
-**Staging (MVP):** [https://felipebarraza6.github.io/nereus_app/](https://felipebarraza6.github.io/nereus_app/)
+**Staging (MVP):** [https://smart-hydro.github.io/nereus_app/](https://smart-hydro.github.io/nereus_app/)
 
 > El sitio de staging se publica desde la rama `staging` y, en ese build, habla con el API de producción. Entra con **datos de demostración**. No uses cuentas reales.
 
@@ -24,7 +24,7 @@ Hoy el escritorio reúne estos módulos (nombres tal como aparecen en la barra l
 
 | Módulo | Qué incluye hoy |
 | --- | --- |
-| **Kilde** | Ventas y clientes: flujo comercial de la prospección a la capacitación Ikolu, con avisos de avance desde Strøm. El alcance del MVP está en [docs/kilde/alcance_mvp.md](docs/kilde/alcance_mvp.md) (propuesta). |
+| **Kilde** | Ventas y clientes: flujo comercial de la prospección a la capacitación Ikolu, con avisos de avance desde Strøm. Cortes e issues: [docs/kilde/issues.md](docs/kilde/issues.md). Alcance (propuesta): [docs/kilde/alcance_mvp.md](docs/kilde/alcance_mvp.md). |
 | **Strøm — Operaciones** | Proyectos, visitas, actividades, check de terreno, check técnico, aclaraciones, auditoría, indicadores y configuración. Hay una pantalla Dev con el flujo. |
 | **Monitoreo** | Inicio, operación de dispositivos y tickets. |
 | **Activos** | Catálogo, inventario y equipos. |
@@ -52,7 +52,7 @@ flowchart TB
 
 ## Cómo probar el staging
 
-1. Abre [https://felipebarraza6.github.io/nereus_app/](https://felipebarraza6.github.io/nereus_app/) en un navegador, idealmente en una ventana ancha (960 px o más).
+1. Abre [https://smart-hydro.github.io/nereus_app/](https://smart-hydro.github.io/nereus_app/) en un navegador, idealmente en una ventana ancha (960 px o más).
 2. En el escritorio de bienvenida, entra a un módulo con **datos de demostración**, o pulsa **Entrar con datos de demostración**.
 3. Recorre **Strøm — Operaciones** desde la barra lateral (Proyectos, Visitas, etc.).
 

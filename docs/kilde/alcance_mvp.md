@@ -7,13 +7,15 @@ Documento de alcance para el desarrollo de Kilde, la sección de ventas y client
 - Piezas de Nereus ya revisadas en código: `nereus_api`, commit `eb7790ab`, 27-10-2026 (revisión de la v7 del deck)
 - Etiquetas: **HECHO** (verificado o ya acordado) · **PROPUESTA** (por validar o por construir)
 
+**RQ oficial y cortes de trabajo:** el deck `Kilde_App_Ventas.pdf` (matriz R-01…R-18). Este alcance del 10-nov ponía las metas en el MVP; el deck (R-13) las deja en Etapa 2. El mapa vivo de issues (API + front) está en [issues.md](issues.md).
+
 ---
 
 ## 1. Objetivo
 
 **PROPUESTA.** Construir en Kilde el flujo comercial de SmartHydro, de la prospección a la capacitación Ikolu, sobre Nereus y sin una app aparte. El ejecutivo y el Líder de Ventas registran cada venta en Kilde, derivan a Strøm lo que ya está cerrado con OC, y reciben avisos de cómo va lo derivado, sin salir de la ficha del cliente.
 
-En el MVP entra lo mínimo para administrar ventas reales con ese flujo, sus indicadores y sus metas. La Etapa 2 completa lo que no es bloqueante para salir a usarlo.
+En el MVP entra lo mínimo para administrar ventas reales con ese flujo y sus indicadores. Las metas por ejecutivo (R-13) van en Etapa 2, según el deck. La Etapa 2 completa lo que no es bloqueante para salir a usarlo.
 
 ---
 
@@ -32,18 +34,19 @@ En el MVP entra lo mínimo para administrar ventas reales con ese flujo, sus ind
 - Derivación a Strøm, con la ficha y sin volver a escribir los datos.
 - Avisos de avance desde Strøm hacia Kilde (instalación, puesta en marcha, entrega, capacitación Ikolu).
 - Indicadores de prospectos, cotizaciones, ventas (OC) y cotizaciones rechazadas.
-- Metas: venta neta mensual (10 M, por confirmar) y nº de cotizaciones enviadas.
 - Consultas técnicas (RFI) como capa transversal, con bandeja y pendientes por persona. Solo una RFI bloqueante detiene el envío de la cotización.
 - Vista del líder y del ejecutivo (embudo, equipo, ficha del cliente).
+- Aprobación de descuentos por el Líder (R-08). Renovaciones con aviso (R-16, el contrato ya existe).
 
 ### 2.2 Etapa 2 (2 semanas siguientes, plazo a confirmar)
 
 **PROPUESTA.**
 
+- Metas: venta neta mensual (10 M, por confirmar) y nº de cotizaciones enviadas, por ejecutivo (R-13).
 - Programar y valorizar tareas.
-- Clientes vinculados a sus pozos: cumplimiento por cliente.
-- Indicadores completos, con tiempo de respuesta de RFI (informativo: no fija plazos ni bloquea).
-- Campañas ajustadas a ventas.
+- Clientes vinculados a sus pozos: cumplimiento por cliente (R-14).
+- Indicadores completos: tiempo de respuesta de RFI (informativo), conversión por etapa, % de motivos de pérdida.
+- Campañas ajustadas a ventas (R-15).
 
 ### 2.3 Evolución (sin plazo comprometido)
 
@@ -169,7 +172,7 @@ Campos propuestos (**NUEVO**): número, fecha de recepción, monto neto, archivo
 
 ### 4.11 Metas
 
-**NUEVO.** Meta de venta neta mensual (10 M, por confirmar) y meta de nº de cotizaciones enviadas, por período y, si se confirma, por ejecutivo.
+**NUEVO · Etapa 2 (R-13 del deck).** Meta de venta neta mensual (10 M, por confirmar) y meta de nº de cotizaciones enviadas, por período y, si se confirma, por ejecutivo.
 
 ---
 
@@ -187,8 +190,8 @@ Campos propuestos (**NUEVO**): número, fecha de recepción, monto neto, archivo
 | Cotizaciones sin fecha de respuesta | Cuáles siguen en seguimiento | Enviadas aún sin fecha de respuesta | MVP |
 | Ventas (OC) | Cuánto se vendió en el período | Cantidad de OC del período, fecha de recepción de cada una, monto neto de cada una y suma de montos netos del período | MVP |
 | Cotizaciones rechazadas | Por qué se pierden y por cuánto | Cantidad, fecha de rechazo, monto y motivo, en el período | MVP |
-| Avance de meta de venta neta | Cómo va la meta del mes | Suma de montos netos de OC del período ÷ meta de venta neta mensual (10 M, por confirmar) | MVP |
-| Cotizaciones enviadas vs meta | Cómo va el volumen de cotización | Cotizaciones enviadas en el período frente a la meta de nº de cotizaciones enviadas | MVP |
+| Avance de meta de venta neta | Cómo va la meta del mes | Suma de montos netos de OC del período ÷ meta de venta neta mensual (10 M, por confirmar) | Etapa 2 (R-13) |
+| Cotizaciones enviadas vs meta | Cómo va el volumen de cotización | Cotizaciones enviadas en el período frente a la meta de nº de cotizaciones enviadas | Etapa 2 (R-13) |
 | RFI pendientes por persona | Quién debe respuestas, cuántas y desde cuándo | RFI sin cerrar, por persona, cliente y origen | MVP |
 | Embudo ponderado | Cuánto vale hoy la cartera | Σ valor estimado × probabilidad de su etapa. **EXISTE** en Nereus. | MVP |
 | Tiempo de respuesta de RFI | Cuánto tardan las respuestas (informativo) | De asignada a respondida; no es plazo de etapa | Etapa 2 |
@@ -201,7 +204,7 @@ Campos propuestos (**NUEVO**): número, fecha de recepción, monto neto, archivo
 **PROPUESTA**, sobre el shell de Kilde que ya se mostró en el deck.
 
 1. **Embudo** — etapas del flujo comercial, valor, probabilidad, responsable y próxima acción.
-2. **Equipo y metas** — vista por ejecutivo; meta de venta neta mensual (10 M, por confirmar) y nº de cotizaciones enviadas.
+2. **Equipo** — vista por ejecutivo (vencidas, sin próxima acción, ponderado). Las metas (R-13) entran en Etapa 2.
 3. **Clientes** — ficha 360°: cartera, levantamiento, cotizaciones, OC, avisos de Strøm, seguimiento (fecha, canal, responsable) y, en Etapa 2, conformidad.
 4. **Consultas (RFI)** — bandeja y pendientes por persona.
 5. **Cotizaciones** — versiones, recepción, fecha de respuesta, estados aceptada / objetada / rechazada con motivo, OC (n°, fecha, monto neto).
@@ -233,7 +236,7 @@ Revisado en `/workspace/nereus_api`, commit `eb7790ab`, 27-10-2026 (**HECHO** la
 | Eventos de sistema actuales (orden de venta, DTE, cliente creado, ticket creado) | **EXISTE** | No cubren los hitos de Strøm |
 | Eventos de hito de Strøm (instalación, puesta en marcha, entrega, capacitación Ikolu) | **NUEVO** | Fuente de los avisos de avance |
 | RFI como entidad (bandeja, bloqueante, estados) | **NUEVO** | Capa transversal |
-| Metas (venta neta mensual, nº de cotizaciones enviadas) | **NUEVO** | Indicadores de avance |
+| Metas (venta neta mensual, nº de cotizaciones enviadas) | **NUEVO · Etapa 2 (R-13)** | Avance por ejecutivo; no bloquea el MVP |
 | Estados de cotización aceptada / objetada / rechazada + motivo | **NUEVO** | Flujo de Christian |
 | Fecha de respuesta de la cotización | **NUEVO** | Levantamiento y seguimiento de cotizaciones |
 
@@ -254,7 +257,7 @@ Revisado en `/workspace/nereus_api`, commit `eb7790ab`, 27-10-2026 (**HECHO** la
 9. Solo el Líder de Ventas deriva a Strøm. La derivación lleva cliente, contactos, pozos, ficha de levantamiento, cotización, OC y equipos, sin volver a escribirlos.
 10. Un hito de Strøm (instalación, puesta en marcha, entrega o capacitación Ikolu) aparece como aviso en la ficha del cliente, con fecha, canal y responsable.
 11. Los indicadores de la sección 5, en su versión MVP, coinciden con los registros del período.
-12. La meta de venta neta mensual (10 M, por confirmar) y la de nº de cotizaciones enviadas se pueden cargar y se ve su avance.
+12. *(Etapa 2, R-13.)* La meta de venta neta mensual (10 M, por confirmar) y la de nº de cotizaciones enviadas se pueden cargar y se ve su avance.
 13. Un ejecutivo ve lo suyo; el Líder ve a todo el equipo.
 14. Cada contacto del seguimiento queda con fecha, canal y responsable.
 
