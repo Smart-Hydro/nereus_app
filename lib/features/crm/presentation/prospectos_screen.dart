@@ -101,7 +101,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Comercial',
+            kicker: 'Kilde',
             title: 'Prospectos',
             subtitle: 'Contactos comerciales e hidráulicos antes de convertir en cliente',
             actions: [

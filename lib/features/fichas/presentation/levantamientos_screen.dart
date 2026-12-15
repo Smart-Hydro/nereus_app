@@ -36,7 +36,7 @@ class LevantamientosScreen extends ConsumerWidget {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Terreno',
+            kicker: 'Kilde',
             title: 'Levantamientos',
             subtitle: 'Formularios de terreno para tenencias y captación',
           ),
