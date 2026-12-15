@@ -13,6 +13,7 @@ import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/levantamiento_filters.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
 /// Levantamientos por estado, con filtros Empresa → Planta → Contacto.
 class LevantamientosTable extends ConsumerStatefulWidget {
@@ -161,12 +162,24 @@ class _LevantamientosTableState extends ConsumerState<LevantamientosTable> {
                       DataCell(_text(row.businessLineName)),
                       DataCell(_QuoteCell(row: row)),
                       DataCell(
-                        TextButton(
-                          onPressed: () =>
-                              context.go('/levantamientos/fill/${row.id}'),
-                          child: Text(
-                            row.isCompleted ? 'Abrir formulario' : 'Completar',
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () =>
+                                  context.go('/levantamientos/fill/${row.id}'),
+                              child: Text(
+                                row.isCompleted
+                                    ? 'Abrir formulario'
+                                    : 'Completar',
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Borrar levantamiento',
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              onPressed: () => _delete(row),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -177,6 +190,25 @@ class _LevantamientosTableState extends ConsumerState<LevantamientosTable> {
         ),
       ),
     );
+  }
+
+  Future<void> _delete(Levantamiento row) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'Borrar levantamiento',
+      message: 'Se borrará "${row.title}". Esta acción no se puede deshacer.',
+      confirmLabel: 'Borrar',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      await ref.read(levantamientoRepositoryProvider).delete(row.id);
+      ref.invalidate(levantamientosProvider);
+      ref.invalidate(levantamientoRespuestasProvider);
+      if (mounted) showFriendlyOk(context, 'Levantamiento borrado.');
+    } on Object catch (error) {
+      if (mounted) showFriendlyError(context, error);
+    }
   }
 
   Widget _text(String? value) => ConstrainedBox(

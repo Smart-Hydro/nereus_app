@@ -69,6 +69,11 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
   }
 
   @override
+  Future<void> deleteTemplate(String id) async {
+    _store.templates.remove(id);
+  }
+
+  @override
   Future<List<Levantamiento>> list() async {
     return [
       for (final row in _store.surveys.values) _view(row),
@@ -139,6 +144,12 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
     row['title'] = title;
     row['questions'] = [for (final question in questions) question.toJson()];
     return _view(row);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _store.surveys.remove(id);
+    _store.responses.removeWhere((_, row) => row['survey'] == id);
   }
 
   @override

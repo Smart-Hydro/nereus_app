@@ -6,6 +6,7 @@ import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
+import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/levantamiento_filters.dart';
@@ -91,7 +92,20 @@ class LevantamientosScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   LevantamientosTable(rows: listos, responses: respuestas),
                   const SizedBox(height: 24),
-                  Text('Plantillas', style: text.titleLarge),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('Plantillas', style: text.titleLarge),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => context.go(
+                          '/levantamientos/plantilla/nueva',
+                        ),
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Nueva plantilla'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Ármalas una vez y úsalas en cada cliente.',
@@ -167,6 +181,19 @@ class LevantamientosScreen extends ConsumerWidget {
                                       ),
                                       child: const Text('Editar'),
                                     ),
+                                    OutlinedButton(
+                                      onPressed: () => _deleteTemplate(
+                                        context,
+                                        ref,
+                                        template,
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Theme.of(
+                                          context,
+                                        ).colorScheme.error,
+                                      ),
+                                      child: const Text('Eliminar'),
+                                    ),
                                   ],
                                 ),
                               ],
@@ -216,6 +243,31 @@ class LevantamientosScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _deleteTemplate(
+    BuildContext context,
+    WidgetRef ref,
+    LevantamientoTemplate template,
+  ) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'Eliminar plantilla',
+      message:
+          'Se eliminará la plantilla "${template.name}". Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      destructive: true,
+    );
+    if (!confirmed) return;
+    try {
+      await ref.read(levantamientoRepositoryProvider).deleteTemplate(
+            template.id,
+          );
+      ref.invalidate(levantamientoTemplatesProvider);
+      if (context.mounted) showFriendlyOk(context, 'Plantilla eliminada.');
+    } on Object catch (error) {
+      if (context.mounted) showFriendlyError(context, error);
+    }
   }
 
   List<Widget> _respuestas(

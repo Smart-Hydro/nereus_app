@@ -239,6 +239,11 @@ GoRouter appRouter(Ref ref) {
                     ),
                   ),
                   GoRoute(
+                    path: 'plantilla/nueva',
+                    builder: (context, state) =>
+                        const LevantamientoEditScreen.newTemplate(),
+                  ),
+                  GoRoute(
                     path: 'plantilla/:id/editar',
                     builder: (context, state) =>
                         LevantamientoEditScreen.template(

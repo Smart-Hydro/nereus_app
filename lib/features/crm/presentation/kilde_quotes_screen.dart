@@ -14,6 +14,9 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/quote_file.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/crm/presentation/client_po_dialog.dart';
+import 'package:nereus_app/features/crm/presentation/nubox_import_dialog.dart';
+import 'package:nereus_app/features/crm/presentation/quote_action_bar.dart';
+import 'package:nereus_app/features/crm/presentation/quote_attach_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/quote_new_version_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/quote_seller_card.dart';
@@ -41,6 +44,11 @@ class KildeQuotesScreen extends ConsumerWidget {
             title: 'Cotizaciones',
             subtitle: 'Crea la cotización y comparte el enlace público.',
             actions: [
+              OutlinedButton.icon(
+                onPressed: () => startNuboxImport(context, ref),
+                icon: const Icon(Icons.upload_file, size: 18),
+                label: const Text('Subir cotización (PDF)'),
+              ),
               FilledButton(
                 onPressed: () => showQuoteCreateDialog(context, ref),
                 child: const Text('Nueva cotización'),
@@ -94,6 +102,10 @@ class KildeQuotesScreen extends ConsumerWidget {
                         ? () => _newVersion(context, ref, row)
                         : null,
                     onRfi: () => _rfi(context, ref, row),
+                    onAttach: () => _attach(context, ref, row),
+                    onNuboxPdf: row.isNubox
+                        ? () => _downloadNubox(context, ref, row)
+                        : null,
                     onPoFile: (row.poFile ?? '').startsWith('http')
                         ? () => _downloadPo(context, ref, row)
                         : null,
@@ -236,6 +248,51 @@ class KildeQuotesScreen extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Consulta creada.')),
+      );
+    } on Object catch (error) {
+      if (context.mounted) showFriendlyError(context, error);
+    }
+  }
+
+  Future<void> _attach(
+    BuildContext context,
+    WidgetRef ref,
+    KildeQuote quote,
+  ) async {
+    final input = await askQuoteAttach(context);
+    if (input == null || !context.mounted) return;
+    try {
+      await ref.read(crmRepositoryProvider).uploadQuotationResource(
+        quotationId: quote.id,
+        name: input.name,
+        bytes: input.file.bytes,
+        filename: input.file.name,
+        description: input.description,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Archivo adjuntado.')),
+      );
+    } on Object catch (error) {
+      if (context.mounted) showFriendlyError(context, error);
+    }
+  }
+
+  Future<void> _downloadNubox(
+    BuildContext context,
+    WidgetRef ref,
+    KildeQuote quote,
+  ) async {
+    try {
+      final bytes = await ref.read(crmRepositoryProvider).externalPdf(quote.id);
+      saveQuoteBytes(
+        filename: 'nubox_${quote.externalNumber ?? quote.id}.pdf',
+        bytes: bytes,
+        mime: 'application/pdf',
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PDF de Nubox descargado.')),
       );
     } on Object catch (error) {
       if (context.mounted) showFriendlyError(context, error);

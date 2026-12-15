@@ -22,6 +22,8 @@ class QuoteSellerCard extends StatelessWidget {
     this.onNewVersion,
     this.onRfi,
     this.onPoFile,
+    this.onAttach,
+    this.onNuboxPdf,
     super.key,
   });
 
@@ -37,6 +39,8 @@ class QuoteSellerCard extends StatelessWidget {
   final VoidCallback? onNewVersion;
   final VoidCallback? onRfi;
   final VoidCallback? onPoFile;
+  final VoidCallback? onAttach;
+  final VoidCallback? onNuboxPdf;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +86,7 @@ class QuoteSellerCard extends StatelessWidget {
             Text(
               [
                 'v${row.version}',
+                if (row.isNubox) 'Nubox N° ${row.externalNumber ?? '—'}',
                 if (row.status.isNotEmpty) quoteStatusLabel(row.status),
                 if (expired) 'Vencida',
                 clp(row.total),
@@ -143,6 +148,8 @@ class QuoteSellerCard extends StatelessWidget {
               onVersions: onVersions,
               onEdit: onNewVersion,
               onRfi: onRfi,
+              onAttach: onAttach,
+              onNuboxPdf: onNuboxPdf,
             ),
           ],
         ),

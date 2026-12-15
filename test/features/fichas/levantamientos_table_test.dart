@@ -71,8 +71,8 @@ void main() {
     expect(options.contacts, ['Marta']);
   });
 
-  test('el formulario tiene 7 grupos y los datos que usa Strøm', () {
-    expect(kildeFormQuestions.map((q) => q.group).toSet(), hasLength(7));
+  test('el formulario oficial tiene 5 grupos y los datos que usa Strøm', () {
+    expect(kildeFormQuestions.map((q) => q.group).toSet(), hasLength(5));
     final ids = kildeFormQuestions.map((q) => q.id).toList();
     expect(ids.toSet(), hasLength(ids.length));
     expect(
@@ -82,7 +82,27 @@ void main() {
     final copy = LevantamientoQuestion.fromJson(
       kildeFormQuestions.first.toJson(),
     );
-    expect(copy.group, '1. Datos generales');
+    expect(copy.group, '1. Información del levantamiento');
+  });
+
+  test('el formulario oficial sigue la planilla de levantamiento', () {
+    expect(kildeFormQuestions, hasLength(39));
+    final required = {
+      for (final q in kildeFormQuestions)
+        if (q.required) q.id,
+    };
+    expect(required, {
+      'pozo',
+      'caudal',
+      'profundidad',
+      'energia',
+      'conectividad',
+    });
+    final tipo = kildeFormQuestions.firstWhere((q) => q.id == 'punto_tipo');
+    expect(tipo.options, ['Pozo', 'Puntera', 'Noria', 'Superficial']);
+    final red = kildeFormQuestions.firstWhere((q) => q.id == 'conectividad');
+    expect(red.type, LevantamientoQuestionType.multiselect);
+    expect(red.options, ['2G', '3G', '4G', '5G', 'Ethernet', 'Otro']);
   });
 
   group('API', () {
@@ -161,6 +181,26 @@ void main() {
       };
       final list = await YggdraLevantamientoRepository(dio: dio).list();
       expect(list.map((row) => row.id), ['s1', 's2']);
+    });
+
+    test('borrar levantamiento hace DELETE de la encuesta', () async {
+      reply = (options) => Response(
+        requestOptions: options,
+        statusCode: 204,
+      );
+      await YggdraLevantamientoRepository(dio: dio).delete('s1');
+      expect(sent.single.method, 'DELETE');
+      expect(sent.single.path, '/api/surveys/surveys/s1/');
+    });
+
+    test('eliminar plantilla hace DELETE de la plantilla', () async {
+      reply = (options) => Response(
+        requestOptions: options,
+        statusCode: 204,
+      );
+      await YggdraLevantamientoRepository(dio: dio).deleteTemplate('t1');
+      expect(sent.single.method, 'DELETE');
+      expect(sent.single.path, '/api/surveys/templates/t1/');
     });
 
     QuoteDraft draft({String? surveyId}) => QuoteDraft(

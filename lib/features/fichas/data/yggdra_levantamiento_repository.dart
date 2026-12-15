@@ -101,6 +101,15 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
   }
 
   @override
+  Future<void> deleteTemplate(String id) async {
+    try {
+      await _dio.delete<dynamic>('/api/surveys/templates/$id/');
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  @override
   Future<List<Levantamiento>> list() async {
     try {
       final rows = await _all('/api/surveys/surveys/', {
@@ -179,6 +188,15 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
         },
       );
       return Levantamiento.fromJson(response.data ?? {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    try {
+      await _dio.delete<dynamic>('/api/surveys/surveys/$id/');
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }

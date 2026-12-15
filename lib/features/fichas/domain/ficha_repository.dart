@@ -58,6 +58,8 @@ abstract class LevantamientoRepository {
     required List<LevantamientoQuestion> questions,
   });
 
+  Future<void> deleteTemplate(String id);
+
   Future<List<Levantamiento>> list();
 
   Future<Levantamiento> retrieve(String id);
@@ -77,6 +79,8 @@ abstract class LevantamientoRepository {
     required String title,
     required List<LevantamientoQuestion> questions,
   });
+
+  Future<void> delete(String id);
 
   Future<LevantamientoRespuesta> submit({
     required String surveyId,

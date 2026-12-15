@@ -71,7 +71,7 @@ Future<void> ensureWaterTemplates({
     if (!templateNames.contains(kildeFormName)) {
       await levantamientos.createTemplate(
         name: kildeFormName,
-        description: 'Provisional, mientras llega el formulario oficial',
+        description: 'Formulario oficial de levantamiento',
         questions: kildeFormQuestions,
       );
     }

@@ -24,13 +24,21 @@ const _typeLabels = <LevantamientoQuestionType, String>{
 
 class LevantamientoEditScreen extends ConsumerStatefulWidget {
   const LevantamientoEditScreen.survey({super.key, required this.surveyId})
-    : templateId = null;
+    : templateId = null,
+      isNew = false;
 
   const LevantamientoEditScreen.template({super.key, required this.templateId})
-    : surveyId = null;
+    : surveyId = null,
+      isNew = false;
+
+  const LevantamientoEditScreen.newTemplate({super.key})
+    : surveyId = null,
+      templateId = null,
+      isNew = true;
 
   final String? surveyId;
   final String? templateId;
+  final bool isNew;
 
   @override
   ConsumerState<LevantamientoEditScreen> createState() =>
@@ -113,6 +121,9 @@ class _LevantamientoEditScreenState
         (survey?.isLoading ?? false) || (templates?.isLoading ?? false);
     final failed =
         (survey?.hasError ?? false) || (templates?.hasError ?? false);
+    if (widget.isNew && !_ready) {
+      _load('', const [], null);
+    }
     if (!_ready && !loading && !failed) {
       if (survey?.value != null) {
         _load(
@@ -134,9 +145,11 @@ class _LevantamientoEditScreenState
         children: [
           PageHeader(
             kicker: 'Kilde',
-            title: 'Editar formulario',
+            title: widget.isNew ? 'Nueva plantilla' : 'Editar formulario',
             subtitle: surveyId == null
-                ? 'Cambia las preguntas de la plantilla'
+                ? (widget.isNew
+                      ? 'Define las preguntas de la plantilla'
+                      : 'Cambia las preguntas de la plantilla')
                 : 'Cambia las preguntas del enlace público',
             actions: [
               FilledButton(
@@ -243,6 +256,9 @@ class _LevantamientoEditScreenState
         await repo.save(id: surveyId, title: title, questions: questions);
         ref.invalidate(levantamientoDetailProvider(surveyId));
         ref.invalidate(levantamientosProvider);
+      } else if (widget.isNew) {
+        await repo.createTemplate(name: title, questions: questions);
+        ref.invalidate(levantamientoTemplatesProvider);
       } else {
         await repo.saveTemplate(
           id: widget.templateId!,

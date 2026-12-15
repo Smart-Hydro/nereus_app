@@ -1,20 +1,19 @@
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 
-/// Formulario provisional mientras llega el Excel oficial (nereus_api#172).
-/// No pregunta lo que ya vive en la empresa, la planta o el contacto.
-const kildeFormName = 'Levantamiento Kilde (provisional)';
+/// Formulario oficial de levantamiento Kilde (planilla «levantamiento
+/// información», nereus_api#172). Cambiar el nombre crea una plantilla nueva:
+/// la provisional queda para los levantamientos que ya la usan.
+const kildeFormName = 'Levantamiento Kilde';
 
-const _general = '1. Datos generales';
-const _puntos = '2. Puntos de agua';
-const _muestras = '3. Muestras y análisis';
-const _equipos = '4. Equipos existentes';
-const _requerimientos = '5. Requerimientos';
-const _fotos = '6. Fotos';
-const _cierre = '7. Cierre';
+const _info = '1. Información del levantamiento';
+const _cliente = '2. Cliente';
+const _dga = '3. RES DGA 1238';
+const _captacion = '4. Punto de captación';
+const _instalacion = '5. Instalación';
 
-const _numero = LevantamientoQuestionType.number;
+const _decimal = LevantamientoQuestionType.decimal;
 const _fecha = LevantamientoQuestionType.date;
-const _lista = LevantamientoQuestionType.select;
+const _siNo = LevantamientoQuestionType.boolean;
 
 LevantamientoQuestion _q(
   String group,
@@ -32,72 +31,144 @@ LevantamientoQuestion _q(
   group: group,
 );
 
-/// `pozo`, `caudal`, `profundidad`, `energia` y `conectividad` conservan su id:
-/// el API los lee al derivar a Strøm.
+/// `pozo`, `caudal`, `profundidad`, `energia` y `conectividad` conservan su id
+/// y siguen obligatorios: el API los lee al derivar a Strøm.
 final kildeFormQuestions = <LevantamientoQuestion>[
-  _q(_general, 'folio', 'Folio'),
-  _q(_general, 'fecha_levantamiento', 'Fecha', type: _fecha),
-  _q(_general, 'ejecutivo', 'Ejecutivo'),
+  _q(_info, 'ejecutivo', 'Representante SmartHydro (colaborador interno)'),
+  _q(_cliente, 'cliente_empresa', 'Nombre de la empresa'),
+  _q(_cliente, 'cliente_contacto', 'Nombre del contacto'),
   _q(
-    _puntos,
-    'punto_numero',
-    'Número de punto',
+    _cliente,
+    'cliente_correo',
+    'Correo',
+    type: LevantamientoQuestionType.email,
+  ),
+  _q(
+    _cliente,
+    'cliente_celular',
+    'Celular',
+    type: LevantamientoQuestionType.phone,
+  ),
+  _q(_cliente, 'cliente_region', 'Región'),
+  _q(_cliente, 'cliente_comuna', 'Comuna'),
+  _q(_cliente, 'cliente_sector', 'Sector'),
+  _q(_dga, 'dga_shac', 'SHAC'),
+  _q(
+    _dga,
+    'dga_resolucion',
+    'N° de resolución DGA 1238',
     type: LevantamientoQuestionType.integer,
   ),
-  _q(_puntos, 'pozo', 'Nombre del punto o pozo', required: true),
+  _q(_dga, 'dga_estandar', 'Estándar'),
   _q(
-    _puntos,
+    _dga,
+    'dga_fecha_diario_oficial',
+    'Fecha de publicación en el Diario Oficial',
+    type: _fecha,
+  ),
+  _q(
+    _dga,
+    'dga_plazo_instalacion',
+    'Plazo de instalación del sistema de medición',
+    type: _fecha,
+  ),
+  _q(
+    _dga,
+    'dga_plazo_transmision',
+    'Plazo para comenzar la transmisión',
+    type: _fecha,
+  ),
+  _q(_captacion, 'pozo', 'Nombre del punto de captación', required: true),
+  _q(
+    _captacion,
     'punto_tipo',
-    'Tipo de punto',
-    type: _lista,
-    options: const ['Pozo', 'Superficial', 'Estanque', 'Fluvial'],
+    'Tipo',
+    type: LevantamientoQuestionType.select,
+    options: const ['Pozo', 'Puntera', 'Noria', 'Superficial'],
   ),
-  _q(_puntos, 'caudal', 'Caudal (L/s)', type: _numero, required: true),
-  _q(_puntos, 'profundidad', 'Profundidad (m)', type: _numero, required: true),
-  _q(_puntos, 'presion', 'Presión (bar)', type: _numero),
-  _q(_puntos, 'temperatura', 'Temperatura (°C)', type: _numero),
-  _q(_puntos, 'energia', 'Energía', required: true),
-  _q(_puntos, 'conectividad', 'Conectividad', required: true),
-  _q(_puntos, 'punto_observaciones', 'Observaciones del punto'),
-  _q(_muestras, 'muestra_punto', 'Punto de la muestra'),
-  _q(_muestras, 'muestra_parametro', 'Parámetro'),
-  _q(_muestras, 'muestra_valor', 'Valor'),
-  _q(_muestras, 'muestra_unidad', 'Unidad'),
-  _q(_muestras, 'muestra_metodo', 'Método'),
-  _q(_muestras, 'muestra_fecha', 'Fecha de la muestra', type: _fecha),
-  _q(_equipos, 'equipo_nombre', 'Equipo'),
-  _q(_equipos, 'equipo_modelo', 'Marca y modelo'),
+  _q(_captacion, 'calidad_agua', 'Calidad del agua'),
+  _q(_captacion, 'tiene_daa', '¿Cuenta con DAA?', type: _siNo),
   _q(
-    _equipos,
-    'equipo_anio',
-    'Año',
-    type: LevantamientoQuestionType.integer,
+    _captacion,
+    'caudal',
+    'Caudal otorgado (L/s)',
+    type: _decimal,
+    required: true,
   ),
   _q(
-    _equipos,
-    'equipo_estado',
-    'Estado',
-    type: _lista,
-    options: const ['Bueno', 'Regular', 'Malo'],
+    _captacion,
+    'profundidad',
+    'Profundidad (m)',
+    type: _decimal,
+    required: true,
   ),
-  _q(_equipos, 'equipo_capacidad', 'Capacidad'),
-  _q(_equipos, 'equipo_mantencion', 'Mantención'),
-  _q(_equipos, 'equipo_observaciones', 'Observaciones del equipo'),
-  _q(_requerimientos, 'requerimiento_necesidad', 'Necesidad'),
   _q(
-    _requerimientos,
-    'requerimiento_prioridad',
-    'Prioridad',
-    type: _lista,
-    options: const ['Alta', 'Media', 'Baja'],
+    _captacion,
+    'profundidad_bomba',
+    'Profundidad de instalación de la bomba (m)',
+    type: _decimal,
   ),
-  _q(_requerimientos, 'requerimiento_solucion', 'Solución propuesta'),
-  _q(_requerimientos, 'requerimiento_puntos', 'Puntos asociados'),
-  _q(_fotos, 'foto_punto', 'Punto de la foto'),
-  _q(_fotos, 'foto_descripcion', 'Descripción'),
-  _q(_fotos, 'fotos', 'Archivo o enlace de Drive'),
-  _q(_fotos, 'foto_fecha', 'Fecha de la foto', type: _fecha),
-  _q(_cierre, 'cierre_fecha', 'Fecha de cierre', type: _fecha),
-  _q(_cierre, 'observaciones', 'Observaciones finales'),
-  _q(_cierre, 'cierre_responsable', 'Responsable'),
+  _q(_captacion, 'nivel_estatico', 'Nivel estático (m)', type: _decimal),
+  _q(_captacion, 'nivel_dinamico', 'Nivel dinámico (m)', type: _decimal),
+  _q(
+    _captacion,
+    'diametro_salida_bomba',
+    'Diámetro exterior de la salida de la bomba',
+    type: _decimal,
+  ),
+  _q(
+    _captacion,
+    'tiene_sensor_flujo',
+    '¿Cuenta con sensor de flujo?',
+    type: _siNo,
+  ),
+  _q(
+    _captacion,
+    'distancia_aguas_arriba',
+    'Distancia aguas arriba (de donde viene)',
+    type: _decimal,
+  ),
+  _q(
+    _captacion,
+    'distancia_aguas_abajo',
+    'Distancia aguas abajo (hacia donde va)',
+    type: _decimal,
+  ),
+  _q(_captacion, 'otros_equipos', 'Otros equipos instalados'),
+  _q(
+    _instalacion,
+    'energia',
+    'Factibilidad eléctrica 220 V',
+    type: LevantamientoQuestionType.select,
+    required: true,
+    options: const ['Sí', 'No'],
+  ),
+  _q(_instalacion, 'energia_detalle', 'Detalle de la factibilidad eléctrica'),
+  _q(
+    _instalacion,
+    'conectividad',
+    'Factibilidad de red',
+    type: LevantamientoQuestionType.multiselect,
+    required: true,
+    options: const ['2G', '3G', '4G', '5G', 'Ethernet', 'Otro'],
+  ),
+  _q(_instalacion, 'dias_instalacion', 'Días disponibles para la instalación'),
+  _q(
+    _instalacion,
+    'horarios_instalacion',
+    'Horarios disponibles para la instalación',
+  ),
+  _q(
+    _instalacion,
+    'requiere_documentacion',
+    '¿Se requiere adjuntar documentación?',
+    type: _siNo,
+  ),
+  _q(_instalacion, 'formato_pago', 'Formato de pago'),
+  _q(_instalacion, 'tiene_bano', '¿Hay baño disponible?', type: _siNo),
+  _q(
+    _instalacion,
+    'observaciones',
+    'Observaciones (acceso, limpieza, calidad del agua, vandalismo, otro)',
+  ),
 ];

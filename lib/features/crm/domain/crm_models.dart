@@ -1041,6 +1041,8 @@ class KildeQuote {
     this.clientName,
     this.observation,
     this.lines = const [],
+    this.source = 'native',
+    this.externalNumber,
   });
 
   final String id;
@@ -1065,6 +1067,12 @@ class KildeQuote {
   final String? clientName;
   final String? observation;
   final List<QuoteLine> lines;
+
+  /// `native` o `nubox_pdf`. Las importadas traen el PDF original adjunto.
+  final String source;
+  final String? externalNumber;
+
+  bool get isNubox => source == 'nubox_pdf';
 
   bool get acceptedWithPo =>
       status == 'accepted' &&
@@ -1109,6 +1117,8 @@ class KildeQuote {
           : asStringOrNull(json['client_name']),
       observation: asStringOrNull(json['observation']),
       lines: lines,
+      source: asString(json['source'], fallback: 'native'),
+      externalNumber: asStringOrNull(json['external_number']),
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/domain/nubox_import.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/fichas/data/fixture_store.dart';
@@ -1557,6 +1558,76 @@ class FixtureCrmRepository extends CrmRepository {
     return utf8.encode(quoteDocument(await quotation(id)));
   }
 
+  /// La demo no lee el PDF: siempre devuelve la misma cotización de ejemplo.
+  @override
+  Future<NuboxPreview> nuboxPreview(NuboxPdf file) async {
+    const number = '901';
+    final duplicate = _quotes
+        .where((item) => item.isNubox && item.externalNumber == number)
+        .firstOrNull;
+    return NuboxPreview.fromJson({
+      ..._demoNuboxPreview,
+      'duplicate_of': duplicate?.id,
+    });
+  }
+
+  @override
+  Future<KildeQuote> importNubox({
+    required NuboxPdf file,
+    required NuboxImportDraft draft,
+  }) async {
+    final repeated = _quotes.where(
+      (item) => item.isNubox && item.externalNumber == draft.nuboxNumber,
+    );
+    if (repeated.isNotEmpty) {
+      throw const ApiError(
+        message: 'Ya se importó ese número de Nubox para el cliente.',
+        statusCode: 409,
+      );
+    }
+    final clientName = draft.clientId == 'cli-1' ? 'APR Valle del Itata' : null;
+    final lines = [
+      for (final line in draft.lines)
+        QuoteLine(
+          name: line.title,
+          quantity: double.tryParse(line.quantity) ?? 1,
+          unitPrice: double.tryParse(line.unitPrice) ?? 0,
+          discount: double.tryParse(line.discountPercent) ?? 0,
+          finalPrice: double.tryParse(line.total),
+        ),
+    ];
+    final quote = KildeQuote(
+      id: 'q-${++_seq}',
+      number: 'Nubox ${draft.nuboxNumber}',
+      status: 'sent',
+      discountStatus:
+          draft.lines.any(
+            (line) => (double.tryParse(line.discountAmount) ?? 0) > 0,
+          )
+          ? 'pending'
+          : '',
+      total: double.tryParse(draft.totalAmount) ?? 0,
+      validUntil: draft.validUntil.isEmpty ? null : draft.validUntil,
+      opportunityId: draft.opportunityId,
+      clientId: draft.clientId,
+      clientName: clientName,
+      observation: draft.observations,
+      lines: lines,
+      source: 'nubox_pdf',
+      externalNumber: draft.nuboxNumber,
+    );
+    _quotes.insert(0, quote);
+    return quote;
+  }
+
+  @override
+  Future<List<int>> externalPdf(String id) async => const [
+    0x25,
+    0x50,
+    0x44,
+    0x46,
+  ];
+
   @override
   Future<List<QuoteVersion>> quotationVersions(String id) async {
     for (final chain in _versionChains.values) {
@@ -1609,6 +1680,20 @@ class FixtureCrmRepository extends CrmRepository {
       poFile: file,
     );
     _markWon(current.opportunityId, poNet: double.tryParse(netAmount.trim()));
+  }
+
+  @override
+  Future<void> uploadQuotationResource({
+    required String quotationId,
+    required String name,
+    required List<int> bytes,
+    required String filename,
+    String? description,
+  }) async {
+    final exists = _quotes.any((item) => item.id == quotationId);
+    if (!exists) {
+      throw const ApiError(message: 'No encontramos esta cotización.');
+    }
   }
 
   @override
@@ -1878,6 +1963,8 @@ class FixtureCrmRepository extends CrmRepository {
       clientName: current.clientName,
       observation: current.observation,
       lines: current.lines,
+      source: current.source,
+      externalNumber: current.externalNumber,
     );
   }
 
@@ -1888,3 +1975,67 @@ class FixtureCrmRepository extends CrmRepository {
     return '${today.year}-$month-$day';
   }
 }
+
+/// Vista previa de ejemplo (datos inventados) con la forma del API.
+const _demoNuboxPreview = <String, dynamic>{
+  'parsed': {
+    'nubox_number': '901',
+    'client_name': 'APR VALLE DEL ITATA',
+    'client_rut': '65.111.111-1',
+    'issue_date': '2026-12-10',
+    'valid_until': '2027-01-11',
+    'address': 'Camino a Coelemu km 4',
+    'commune': 'Quillón',
+    'observations': 'Pago a 30 días.',
+    'lines': [
+      {
+        'position': 1,
+        'title': 'Registro de obra',
+        'code': 'COD127',
+        'description': 'Registro en software.\nSegunda fila.',
+        'quantity': '2',
+        'unit': 'UNID',
+        'unit_price': '353000',
+        'discount_amount': '141200',
+        'discount_percent': '20.00',
+        'tax_indicator': 'AF',
+        'is_exempt': false,
+        'total': '564800',
+      },
+      {
+        'position': 2,
+        'title': 'Monitoreo',
+        'code': null,
+        'description': 'Servicio anual.',
+        'quantity': '12',
+        'unit': 'MES',
+        'unit_price': '49812',
+        'discount_amount': '0',
+        'discount_percent': '0.00',
+        'tax_indicator': 'AF',
+        'is_exempt': false,
+        'total': '597744',
+      },
+    ],
+    'net_amount': '1162544',
+    'exempt_amount': '0',
+    'tax_amount': '220883',
+    'tax_rate': '19',
+    'total_amount': '1383427',
+  },
+  'client_suggestion': {
+    'match': 'client',
+    'client_id': 'cli-1',
+    'name': 'APR Valle del Itata',
+    'rut': '65111111-1',
+    'commercial_status': 'CLIENT',
+  },
+  'warnings': [
+    {
+      'code': 'missing_field',
+      'field': 'address',
+      'message': 'Demo: revisa la dirección antes de guardar.',
+    },
+  ],
+  'duplicate_of': null,
+};

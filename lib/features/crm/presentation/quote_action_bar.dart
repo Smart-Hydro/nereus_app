@@ -18,6 +18,8 @@ class QuoteActionBar extends StatelessWidget {
     required this.onVersions,
     this.onEdit,
     this.onRfi,
+    this.onAttach,
+    this.onNuboxPdf,
     super.key,
   });
 
@@ -31,6 +33,8 @@ class QuoteActionBar extends StatelessWidget {
   final VoidCallback onVersions;
   final VoidCallback? onEdit;
   final VoidCallback? onRfi;
+  final VoidCallback? onAttach;
+  final VoidCallback? onNuboxPdf;
 
   void _run(QuoteAction action) {
     switch (action) {
@@ -100,6 +104,16 @@ class QuoteActionBar extends StatelessWidget {
               child: Text(demo ? 'Descargar resumen' : 'Descargar PDF'),
             ),
             const PopupMenuItem(value: 'versions', child: Text('Versiones')),
+            if (onNuboxPdf != null)
+              const PopupMenuItem(
+                value: 'nubox',
+                child: Text('PDF de Nubox'),
+              ),
+            if (onAttach != null)
+              const PopupMenuItem(
+                value: 'attach',
+                child: Text('Adjuntar archivo'),
+              ),
             if (onRfi != null)
               const PopupMenuItem(
                 value: 'rfi',
@@ -125,6 +139,10 @@ class QuoteActionBar extends StatelessWidget {
         onDownload();
       case 'versions':
         onVersions();
+      case 'nubox':
+        onNuboxPdf?.call();
+      case 'attach':
+        onAttach?.call();
       case 'rfi':
         onRfi?.call();
     }

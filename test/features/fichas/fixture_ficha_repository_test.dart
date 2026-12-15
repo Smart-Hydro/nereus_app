@@ -138,6 +138,9 @@ class _BrokenLevantamientos implements LevantamientoRepository {
   }) async => _fail();
 
   @override
+  Future<void> deleteTemplate(String id) async => _fail();
+
+  @override
   Future<Levantamiento> bySlug(String slug) async => _fail();
 
   @override
@@ -146,6 +149,9 @@ class _BrokenLevantamientos implements LevantamientoRepository {
     required String title,
     required List<LevantamientoQuestion> questions,
   }) async => _fail();
+
+  @override
+  Future<void> delete(String id) async => _fail();
 
   @override
   Future<void> respondPublic({
