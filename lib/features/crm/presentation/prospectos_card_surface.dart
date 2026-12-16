@@ -1,32 +1,19 @@
 part of 'prospectos_screen.dart';
 
-/// Franja de la tarjeta: lo vencido manda; después, la prioridad.
-Color _urgencyColor(LeadItem lead) {
-  if (leadRequirementOverdue(lead)) return NereusTokens.danger;
-  return switch (LeadPriority.normalize(lead.priority)) {
-    'URGENT' => NereusTokens.danger,
-    'HIGH' => NereusTokens.amber,
-    'LOW' => NereusTokens.inkMuted.withValues(alpha: 0.3),
-    _ => NereusTokens.hydroBlue.withValues(alpha: 0.55),
-  };
-}
-
-/// Superficie de la tarjeta: degradado suave del color de la etapa, franja de
-/// urgencia y realce al pasar el puntero. Sin desenfoque.
+/// Superficie de la tarjeta: degradado suave del color de la etapa y realce al
+/// pasar el puntero. Sin desenfoque ni franja lateral.
 class _LeadCardSurface extends StatefulWidget {
   const _LeadCardSurface({
     super.key,
     required this.child,
     required this.onTap,
     required this.stageColor,
-    required this.urgencyColor,
     required this.semanticLabel,
   });
 
   final Widget child;
   final VoidCallback onTap;
   final Color stageColor;
-  final Color urgencyColor;
   final String semanticLabel;
 
   @override
@@ -85,18 +72,6 @@ class _LeadCardSurfaceState extends State<_LeadCardSurface> {
               onTap: widget.onTap,
               child: Stack(
                 children: [
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: 4,
-                    child: ColoredBox(
-                      color: NereusTokens.readable(
-                        context,
-                        widget.urgencyColor,
-                      ),
-                    ),
-                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
                     child: widget.child,

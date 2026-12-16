@@ -111,7 +111,6 @@ class _BoardCard extends StatelessWidget {
       key: const ValueKey('lead-card'),
       onTap: onOpen,
       stageColor: tone,
-      urgencyColor: _urgencyColor(lead),
       semanticLabel: lead.name,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
