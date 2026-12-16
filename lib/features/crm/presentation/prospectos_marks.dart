@@ -39,7 +39,7 @@ class _LogEntry extends StatelessWidget {
           for (final line in head)
             Text(
               line,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
