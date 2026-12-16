@@ -75,7 +75,6 @@ class KildeIndicatorsScreen extends ConsumerWidget {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Kilde',
             title: 'Indicadores',
             subtitle: 'Prospectos, cotizaciones y ventas del período',
             actions: [
@@ -212,7 +211,6 @@ class KildeTeamScreen extends ConsumerWidget {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Kilde',
             title: 'Equipo',
             subtitle: 'Embudo, atrasos y próxima acción por ejecutivo',
           ),
@@ -274,7 +272,6 @@ class KildeRenewalsScreen extends ConsumerWidget {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Kilde',
             title: 'Renovaciones',
             subtitle: 'Contratos dentro del plazo de aviso',
           ),
@@ -441,7 +438,6 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Kilde',
             title: 'Consultas técnicas',
             subtitle: 'Una RFI bloqueante impide enviar la cotización',
           ),
@@ -722,7 +718,6 @@ class _KildeLostReasonsScreenState
         body: Column(
           children: [
             const PageHeader(
-              kicker: 'Kilde',
               title: 'Catálogos',
               subtitle: 'Catálogo de la sucursal',
             ),

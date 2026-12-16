@@ -104,7 +104,10 @@ class _DragFeedback extends StatelessWidget {
       ),
       child: Material(
         color: Colors.transparent,
-        child: SizedBox(width: 240, child: Opacity(opacity: 0.94, child: child)),
+        child: SizedBox(
+          width: 240,
+          child: Opacity(opacity: 0.94, child: child),
+        ),
       ),
     );
   }

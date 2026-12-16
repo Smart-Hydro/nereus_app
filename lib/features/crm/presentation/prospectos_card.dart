@@ -93,19 +93,24 @@ class _BoardCard extends StatelessWidget {
   }
 
   Widget _content(BuildContext context, List<LeadColumn> targets) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = dark ? NereusTokens.darkInk : NereusTokens.navy;
-    final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
-    final meta = TextStyle(fontSize: 12, height: 1.35, color: ink);
-    final withRequirement = lead.requirementOutcome == 'with_requirement';
-    final last = withRequirement
-        ? lead.requirementText ?? ''
-        : lead.noRequirementReason ?? '';
+    final muted = inkOf(context);
     final attendant =
         lead.requirementAssignedToName ?? lead.assignedToName ?? '';
     final company = lead.company ?? '';
-    final created = lead.createdAt;
+    final who = [
+      if ((lead.jobTitleName ?? '').isNotEmpty) lead.jobTitleName!,
+      if (company.isNotEmpty) company,
+    ].join(' · ');
+    final phone = lead.phone ?? '';
+    final origin = lead.originLabel ?? '';
+    final due = lead.requirementOutcome == 'with_requirement'
+        ? lead.requirementDueDate
+        : null;
+    final overdue = leadRequirementOverdue(lead);
+    final danger = NereusTokens.readable(context, NereusTokens.danger);
+    final small = TextStyle(fontSize: 12, height: 1.4, color: muted);
     final tone = _columnColors[column]!;
+    final days = leadDaysWithoutContact(lead) ?? 0;
 
     return _LeadCardSurface(
       key: const ValueKey('lead-card'),
@@ -122,7 +127,7 @@ class _BoardCard extends StatelessWidget {
                 text: leadInitials(company.isEmpty ? lead.name : company),
                 color: tone,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,11 +138,12 @@ class _BoardCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    if (company.isNotEmpty)
+                    if (who.isNotEmpty)
                       Text(
-                        company,
+                        who,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: meta.copyWith(color: muted),
+                        style: small,
                       ),
                   ],
                 ),
@@ -145,56 +151,35 @@ class _BoardCard extends StatelessWidget {
               if (canWrite) _menu(context, targets),
             ],
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              LeadPriorityChip(priority: lead.priority),
-              if (leadDaysWithoutContact(lead) case final days? when days > 0)
-                _MarkPill(
-                  icon: Icons.schedule_rounded,
-                  label: days == 1
-                      ? '1 día sin contacto'
-                      : '$days días sin contacto',
-                  color: days >= leadStaleDays
-                      ? NereusTokens.danger
-                      : NereusTokens.slateMuted,
-                  emphasized: days >= leadStaleDays,
-                ),
-            ],
-          ),
-          if (last.isNotEmpty) ...[
+          if (LeadPriority.normalize(lead.priority) != 'NORMAL') ...[
             const SizedBox(height: 8),
-            Text(
-              '${withRequirement ? 'Requerimiento' : 'Motivo'}: $last',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: meta.copyWith(fontSize: 13),
-            ),
+            LeadPriorityChip(priority: lead.priority),
           ],
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.person_outline_rounded, size: 14, color: muted),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  attendant.isEmpty ? 'Sin responsable' : 'Atiende: $attendant',
-                  overflow: TextOverflow.ellipsis,
-                  style: meta,
-                ),
-              ),
-            ],
+          const SizedBox(height: 10),
+          _LogEntry(lead: lead, color: tone),
+          const SizedBox(height: 10),
+          if (phone.isNotEmpty) Text(phone, style: small),
+          Text(
+            attendant.isEmpty ? 'Sin responsable' : 'Atiende: $attendant',
+            overflow: TextOverflow.ellipsis,
+            style: small,
           ),
-          _ProspectMarks(lead: lead),
-          if (created != null) ...[
-            const SizedBox(height: 6),
+          if (due != null)
             Text(
-              'Creado ${NereusFormat.dateOf(created.toLocal())}',
-              style: meta.copyWith(fontSize: 11.5, color: muted),
+              '${overdue ? 'Vencida' : 'Vence'}: ${NereusFormat.dateOf(due)}',
+              style: small.copyWith(
+                color: overdue ? danger : null,
+                fontWeight: overdue ? FontWeight.w700 : null,
+              ),
             ),
-          ],
+          if (days > 0)
+            Text(
+              days == 1 ? '1 día sin contacto' : '$days días sin contacto',
+              style: small.copyWith(
+                color: days >= leadStaleDays ? danger : null,
+              ),
+            ),
+          if (origin.isNotEmpty) Text('Origen: $origin', style: small),
           if (column == LeadColumn.notContacted && lead.status != 'NEW' ||
               lead.status == 'ARCHIVED' ||
               lead.status == 'CONVERTED') ...[

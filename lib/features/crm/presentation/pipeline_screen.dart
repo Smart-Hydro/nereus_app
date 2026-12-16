@@ -138,7 +138,6 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Kilde',
             title: 'Pipeline',
             subtitle: widget.clientId == null
                 ? 'Oportunidades por etapa: contacto, terreno, propuesta y cierre'

@@ -26,7 +26,6 @@ class MyPendingScreen extends ConsumerWidget {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Kilde',
             title: 'Mis pendientes',
             subtitle: 'Requerimientos asignados a ti, los vencidos primero',
           ),

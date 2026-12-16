@@ -131,7 +131,6 @@ class OpportunityScreen extends ConsumerWidget {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Kilde',
             onBack: () => context.go('/pipeline'),
             backTooltip: 'Volver al pipeline',
             title: deal?.title ?? 'Oportunidad',

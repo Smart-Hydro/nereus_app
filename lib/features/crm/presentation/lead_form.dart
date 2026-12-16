@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/theme/breakpoints.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/presentation/job_title_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_company_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_plant_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_region_fields.dart';
@@ -36,6 +38,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
   );
 
   late var _company = widget.initial?.company ?? '';
+  late var _jobTitleId = widget.initial?.jobTitleId ?? '';
   late String? _clientId = _links.clientId;
   late String? _clientName = _links.clientName;
   late String? _plantId = _links.plantId;
@@ -63,6 +66,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
     'plant',
     'referred_by_client',
     'referred_by_name',
+    'job_title',
     'region',
     'commune',
   };
@@ -124,6 +128,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           firstName: first,
           lastName: _last.text.trim(),
           company: _company,
+          jobTitleId: _jobTitleId,
           phone: _phone.text.trim(),
           email: _email.text.trim(),
           notes: _notes.text.trim(),
@@ -138,6 +143,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           firstName: first,
           lastName: _last.text.trim(),
           company: _company,
+          jobTitleId: _jobTitleId,
           phone: _phone.text.trim(),
           email: _email.text.trim(),
           notes: _notes.text.trim(),
@@ -163,6 +169,56 @@ class _LeadFormState extends ConsumerState<LeadForm> {
     }
   }
 
+  Widget _phoneAndEmail(BuildContext context) => _pair(
+    context,
+    TextField(
+      controller: _phone,
+      decoration: InputDecoration(
+        labelText: 'Teléfono',
+        errorText: _fieldError('phone'),
+      ),
+      keyboardType: TextInputType.phone,
+    ),
+    TextField(
+      controller: _email,
+      decoration: InputDecoration(
+        labelText: 'Correo',
+        errorText: _fieldError('email'),
+      ),
+      keyboardType: TextInputType.emailAddress,
+    ),
+  );
+
+  /// Dos campos en la misma fila; en móvil van apilados.
+  Widget _pair(BuildContext context, Widget first, Widget second) {
+    if (context.isCompact) {
+      return Column(children: [first, const SizedBox(height: 12), second]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: first),
+        const SizedBox(width: 12),
+        Expanded(child: second),
+      ],
+    );
+  }
+
+  /// Apellido y cargo comparten fila.
+  Widget _lastNameAndJob(BuildContext context) {
+    final last = TextField(
+      controller: _last,
+      decoration: const InputDecoration(labelText: 'Apellido'),
+    );
+    final job = JobTitleField(
+      value: _jobTitleId,
+      currentName: widget.initial?.jobTitleName,
+      errorText: _fieldError('job_title'),
+      onChanged: (id) => setState(() => _jobTitleId = id),
+    );
+    return _pair(context, last, job);
+  }
+
   @override
   Widget build(BuildContext context) {
     final legacyCompany = _clientId == null && _company.isNotEmpty;
@@ -179,10 +235,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
             errorText: _fieldError('first_name'),
           ),
         ),
-        TextField(
-          controller: _last,
-          decoration: const InputDecoration(labelText: 'Apellido'),
-        ),
+        _lastNameAndJob(context),
         CompanyField(
           label: 'Empresa',
           name: _clientName,
@@ -246,22 +299,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
             ),
           ),
         ],
-        TextField(
-          controller: _phone,
-          decoration: InputDecoration(
-            labelText: 'Teléfono',
-            errorText: _fieldError('phone'),
-          ),
-          keyboardType: TextInputType.phone,
-        ),
-        TextField(
-          controller: _email,
-          decoration: InputDecoration(
-            labelText: 'Correo',
-            errorText: _fieldError('email'),
-          ),
-          keyboardType: TextInputType.emailAddress,
-        ),
+        _phoneAndEmail(context),
         TextField(
           controller: _notes,
           decoration: const InputDecoration(labelText: 'Notas'),

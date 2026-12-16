@@ -65,6 +65,7 @@ part 'prospectos_detail.dart';
 part 'prospectos_effort_list.dart';
 part 'prospectos_history.dart';
 part 'prospectos_marks.dart';
+part 'prospectos_directory.dart';
 part 'prospectos_performance.dart';
 part 'prospectos_requirement_dialog.dart';
 part 'prospectos_agenda.dart';
@@ -96,7 +97,9 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
 
   /// Búsqueda y filtros solo aplican al tablero y a la lista.
   bool get _showsLeadFilters =>
-      _view == _ProspectosView.kanban || _view == _ProspectosView.list;
+      _view == _ProspectosView.kanban ||
+      _view == _ProspectosView.list ||
+      _view == _ProspectosView.directory;
 
   /// Desde Indicadores: filtra la lista por la etapa tocada.
   String? _picked;
@@ -209,7 +212,8 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
           if (needle.isEmpty ||
               lead.name.toLowerCase().contains(needle) ||
               (lead.company?.toLowerCase().contains(needle) ?? false) ||
-              (lead.email?.toLowerCase().contains(needle) ?? false))
+              (lead.email?.toLowerCase().contains(needle) ?? false) ||
+              (lead.jobTitleName?.toLowerCase().contains(needle) ?? false))
             lead,
     ];
 
@@ -218,9 +222,8 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Kilde',
-            title: 'Prospectos',
-            subtitle: 'Contactos comerciales e hidráulicos antes de convertir en cliente',
+            title: 'Bitácora de prospectos',
+            subtitle: 'Quién es cada contacto y qué se ha hecho con él',
             actions: [
               IconButton(
                 tooltip: 'Ayuda: columnas, estados y fechas',
@@ -360,6 +363,11 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                 : allLeads.isEmpty || (!_kanban && items.isEmpty)
                 ? _EmptyProspectos(
                     onCreate: canWrite ? _openForm : null,
+                  )
+                : _view == _ProspectosView.directory
+                ? _Directory(
+                    leads: items,
+                    onOpen: (lead) => _openDetail(lead, actions, canWrite),
                   )
                 : _kanban
                 ? _LeadBoard(

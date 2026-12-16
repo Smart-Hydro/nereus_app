@@ -230,6 +230,12 @@ class _TableRow extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if ((lead.jobTitleName ?? '').isNotEmpty)
+                      Text(
+                        lead.jobTitleName!,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
                     if ((lead.company ?? '').isNotEmpty)
                       Text(
                         lead.company!,

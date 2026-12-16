@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/job_title.dart';
 import 'package:nereus_app/features/crm/domain/nubox_import.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/domain/lead_calendar.dart';
@@ -118,6 +119,30 @@ class CrmRepository {
         },
       );
       return LeadSourceItem.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<JobTitleItem>> jobTitles() async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/customers/job-titles/',
+        queryParameters: {'page_size': 100, 'is_active': true},
+      );
+      return asResults(response.data).map(JobTitleItem.fromJson).toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<JobTitleItem> createJobTitle(String name) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/customers/job-titles/',
+        data: {'name': name, 'is_for_suppliers': false, 'is_active': true},
+      );
+      return JobTitleItem.fromJson(response.data ?? const {});
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
@@ -274,6 +299,7 @@ class CrmRepository {
   }
 
   Future<LeadItem> createLead({
+    String? jobTitleId,
     required String firstName,
     String? lastName,
     String? email,
@@ -295,6 +321,8 @@ class CrmRepository {
           'email': email ?? '',
           'phone': phone ?? '',
           'company': company ?? '',
+          if (jobTitleId != null && jobTitleId.isNotEmpty)
+            'job_title': int.parse(jobTitleId),
           'notes': notes ?? '',
           'status': 'NEW',
           'score': score,
@@ -311,6 +339,7 @@ class CrmRepository {
   }
 
   Future<LeadItem> updateLead({
+    String? jobTitleId,
     required String id,
     required String firstName,
     String? lastName,
@@ -336,6 +365,7 @@ class CrmRepository {
           if (email != null) 'email': email,
           if (phone != null) 'phone': phone,
           if (company != null) 'company': company,
+          if (jobTitleId != null) 'job_title': int.tryParse(jobTitleId),
           if (notes != null) 'notes': notes,
           if (region != null) 'region': region,
           if (commune != null) 'commune': commune,

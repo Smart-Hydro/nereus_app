@@ -203,6 +203,7 @@ class _Crm extends CrmRepository {
     String? email,
     String? phone,
     String? company,
+    String? jobTitleId,
     String? notes,
     String? sourceId,
     int score = 0,

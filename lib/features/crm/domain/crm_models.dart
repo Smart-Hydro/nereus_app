@@ -355,6 +355,8 @@ class LeadItem {
     this.email,
     this.phone,
     this.company,
+    this.jobTitleId,
+    this.jobTitleName,
     this.status = 'NEW',
     this.score = 0,
     this.sourceId,
@@ -389,6 +391,8 @@ class LeadItem {
   final String? email;
   final String? phone;
   final String? company;
+  final String? jobTitleId;
+  final String? jobTitleName;
   final String status;
   final int score;
   final String? sourceId;
@@ -434,6 +438,8 @@ class LeadItem {
     email: email,
     phone: phone,
     company: company,
+    jobTitleId: jobTitleId,
+    jobTitleName: jobTitleName,
     status: status,
     score: score,
     sourceId: sourceId,
@@ -489,6 +495,8 @@ class LeadItem {
       email: asStringOrNull(json['email']),
       phone: asStringOrNull(json['phone']),
       company: asStringOrNull(json['company']),
+      jobTitleId: asStringOrNull(json['job_title']),
+      jobTitleName: asStringOrNull(json['job_title_name']),
       status: asString(json['status'], fallback: 'NEW'),
       score: asInt(json['score']),
       sourceId: source is Map

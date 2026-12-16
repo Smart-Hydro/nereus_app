@@ -28,7 +28,6 @@ class _WeeklySummaryScreenState extends ConsumerState<WeeklySummaryScreen> {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Kilde',
             title: 'Resumen semanal',
             subtitle: 'Cómo va la gestión comercial en el período',
           ),

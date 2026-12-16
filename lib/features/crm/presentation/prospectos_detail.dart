@@ -89,7 +89,12 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
     final open = widget.canWrite && !lead.isClosed;
     final priority = _priority ?? lead.priority;
     final contact = [
-      for (final value in [lead.company, lead.phone, lead.email])
+      for (final value in [
+        lead.jobTitleName,
+        lead.company,
+        lead.phone,
+        lead.email,
+      ])
         if (value != null && value.isNotEmpty) value,
     ].join(' · ');
     return DefaultTabController(

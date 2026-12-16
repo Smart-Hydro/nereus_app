@@ -1,111 +1,67 @@
 part of 'prospectos_screen.dart';
 
-/// Marcas de una tarjeta: vencimiento, último requerimiento y origen.
-/// Se muestran solo cuando hay algo que decir.
-class _ProspectMarks extends StatelessWidget {
-  const _ProspectMarks({required this.lead});
+/// Última gestión del prospecto, como una entrada de bitácora.
+class _LogEntry extends StatelessWidget {
+  const _LogEntry({required this.lead, required this.color});
 
   final LeadItem lead;
-
-  @override
-  Widget build(BuildContext context) {
-    final overdue = leadRequirementOverdue(lead);
-    final due = lead.requirementOutcome == 'with_requirement'
-        ? lead.requirementDueDate
-        : null;
-    final lastRecord = leadLastRequirementLabel(lead);
-    final origin = lead.originLabel ?? '';
-    if (due == null && lastRecord == null && origin.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          if (due != null)
-            _MarkPill(
-              icon: overdue
-                  ? Icons.warning_amber_rounded
-                  : Icons.event_outlined,
-              label:
-                  '${overdue ? 'Vencida' : 'Vence'}: '
-                  '${NereusFormat.dateOf(due)}',
-              color: overdue ? NereusTokens.danger : NereusTokens.slateMuted,
-              emphasized: overdue,
-            ),
-          if (lastRecord != null)
-            _MarkPill(
-              icon: _channelIcon(lead.lastContactChannel),
-              label: lastRecord,
-              color: NereusTokens.hydroBlue,
-            ),
-          if (origin.isNotEmpty)
-            _MarkPill(
-              icon: Icons.sell_outlined,
-              label: origin,
-              color: NereusTokens.slateMuted,
-            ),
-        ],
-      ),
-    );
-  }
-
-  static IconData _channelIcon(String? channel) {
-    return switch (channel) {
-      'CALL' => Icons.call_outlined,
-      'EMAIL' => Icons.mail_outline_rounded,
-      'MEETING' => Icons.groups_outlined,
-      _ => Icons.chat_bubble_outline_rounded,
-    };
-  }
-}
-
-class _MarkPill extends StatelessWidget {
-  const _MarkPill({
-    required this.icon,
-    required this.label,
-    required this.color,
-    this.emphasized = false,
-  });
-
-  /// Con borde, para lo que pide atención.
-  final bool emphasized;
-
-  final IconData icon;
-  final String label;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final ink = NereusTokens.readable(context, color);
+    final muted = inkOf(context);
+    final withRequirement = lead.requirementOutcome == 'with_requirement';
+    final text =
+        (withRequirement ? lead.requirementText : lead.noRequirementReason) ??
+        '';
+    final last = lead.lastContactAt;
+    final record = leadLastRequirementLabel(lead);
+    final head = [
+      if (last != null) NereusFormat.dateOf(last.toLocal()),
+      ?record,
+    ];
+    final created = lead.createdAt;
+    final empty = head.isEmpty && text.isEmpty;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      width: double.infinity,
+      padding: const EdgeInsets.only(left: 10),
       decoration: BoxDecoration(
-        color: ink.withValues(alpha: dark ? 0.16 : 0.10),
-        borderRadius: BorderRadius.circular(NereusTokens.radiusPill),
-        border: emphasized
-            ? Border.all(color: ink.withValues(alpha: 0.45))
-            : null,
+        border: Border(
+          left: BorderSide(
+            color: NereusTokens.readable(context, color).withValues(alpha: 0.5),
+            width: 2,
+          ),
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 12, color: ink),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
+          for (final line in head)
+            Text(
+              line,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: ink,
+                color: muted,
               ),
             ),
-          ),
+          if (text.isNotEmpty)
+            Text(
+              '${withRequirement ? 'Requerimiento' : 'Motivo'}: $text',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, height: 1.35),
+            ),
+          if (empty)
+            Text(
+              created == null
+                  ? 'Sin gestiones todavía'
+                  : 'Sin gestiones desde el '
+                        '${NereusFormat.dateOf(created.toLocal())}',
+              style: TextStyle(fontSize: 12, color: muted),
+            ),
         ],
       ),
     );

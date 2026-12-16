@@ -40,7 +40,6 @@ class KildeQuotesScreen extends ConsumerWidget {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Kilde',
             title: 'Cotizaciones',
             subtitle: 'Cotizaciones creadas desde el pipeline; sube PDFs y comparte el enlace.',
             actions: [

@@ -6,6 +6,7 @@ import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/data/fixture_lead_requirements.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/job_title.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/lead_board.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
@@ -706,8 +707,27 @@ class FixtureCrmRepository extends CrmRepository {
     hasMore: false,
   );
 
+  final _jobTitles = <JobTitleItem>[
+    const JobTitleItem(id: '1', name: 'Gerente General'),
+    const JobTitleItem(id: '2', name: 'Administrador'),
+  ];
+
+  @override
+  Future<List<JobTitleItem>> jobTitles() async => List.of(_jobTitles);
+
+  @override
+  Future<JobTitleItem> createJobTitle(String name) async {
+    final item = JobTitleItem(id: '${_jobTitles.length + 1}', name: name);
+    _jobTitles.add(item);
+    return item;
+  }
+
+  String? _jobTitleName(String? id) =>
+      _jobTitles.where((t) => t.id == id).firstOrNull?.name;
+
   @override
   Future<LeadItem> createLead({
+    String? jobTitleId,
     required String firstName,
     String? lastName,
     String? email,
@@ -722,6 +742,8 @@ class FixtureCrmRepository extends CrmRepository {
   }) async {
     final src = _sources.where((s) => s.id == sourceId).firstOrNull;
     final item = LeadItem(
+      jobTitleId: jobTitleId,
+      jobTitleName: _jobTitleName(jobTitleId),
       id: 'lead-${++_seq}',
       createdAt: DateTime.now(),
       firstName: firstName,
@@ -744,6 +766,7 @@ class FixtureCrmRepository extends CrmRepository {
 
   @override
   Future<LeadItem> updateLead({
+    String? jobTitleId,
     required String id,
     required String firstName,
     String? lastName,
@@ -765,6 +788,8 @@ class FixtureCrmRepository extends CrmRepository {
     final nextSrcId = sourceId ?? prev.sourceId;
     final src = _sources.where((s) => s.id == nextSrcId).firstOrNull;
     final updated = LeadItem(
+      jobTitleId: jobTitleId ?? prev.jobTitleId,
+      jobTitleName: _jobTitleName(jobTitleId ?? prev.jobTitleId),
       id: prev.id,
       createdAt: prev.createdAt,
       lastContactAt: prev.lastContactAt,
