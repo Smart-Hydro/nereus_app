@@ -53,10 +53,6 @@ class _DirectoryState extends State<_Directory> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
           ),
-          leading: _Initials(
-            text: leadInitials(company.name),
-            color: NereusTokens.hydroBlue,
-          ),
           title: Text(company.name, overflow: TextOverflow.ellipsis),
           subtitle: Text(
             company.leads.length == 1

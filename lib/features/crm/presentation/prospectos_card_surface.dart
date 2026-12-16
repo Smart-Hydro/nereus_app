@@ -112,36 +112,3 @@ class _DragFeedback extends StatelessWidget {
     );
   }
 }
-
-/// Iniciales de la empresa (o del contacto si no hay empresa).
-class _Initials extends StatelessWidget {
-  const _Initials({required this.text, required this.color});
-
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = NereusTokens.readable(context, color);
-    return ExcludeSemantics(
-      child: Container(
-        width: 32,
-        height: 32,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: ink.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(NereusTokens.radiusSm),
-          border: Border.all(color: ink.withValues(alpha: 0.28)),
-        ),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: ink,
-          ),
-        ),
-      ),
-    );
-  }
-}

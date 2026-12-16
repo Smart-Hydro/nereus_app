@@ -123,11 +123,6 @@ class _BoardCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Initials(
-                text: leadInitials(company.isEmpty ? lead.name : company),
-                color: tone,
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
