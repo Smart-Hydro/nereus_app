@@ -12,6 +12,7 @@ import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/presentation/lead_sources_tab.dart';
 import 'package:nereus_app/features/crm/presentation/my_day_section.dart';
 import 'package:nereus_app/features/crm/presentation/rfi_actions.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
@@ -21,10 +22,7 @@ import 'package:nereus_app/core/format/nereus_format.dart';
 
 String _rfiHistoryLine(KildeRfiAnswer item) {
   final who = item.answeredBy;
-  final showWho =
-      who != null &&
-      who.isNotEmpty &&
-      !technicalPersonHandle(who);
+  final showWho = who != null && who.isNotEmpty && !technicalPersonHandle(who);
   final when = item.answeredAt;
   return [
     item.answer,
@@ -305,7 +303,8 @@ class KildeRenewalsScreen extends ConsumerWidget {
                         [
                           if (row.clientName != null) row.clientName!,
                           if (row.contractType != null) row.contractType!,
-                          if (row.endDate != null) 'Vence ${NereusFormat.date(row.endDate)}',
+                          if (row.endDate != null)
+                            'Vence ${NereusFormat.date(row.endDate)}',
                           if (row.autoRenewal) 'Automática',
                           if (!row.autoRenewal) 'Sin renovación automática',
                           if (row.contractNumber != null) row.contractNumber!,
@@ -398,8 +397,7 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
       showFriendlyError(
         context,
         const ApiError(
-          message:
-              'Una consulta bloqueante va ligada a una oportunidad o a una cotización.',
+          message: 'Una consulta bloqueante va ligada a una oportunidad o a una cotización.',
         ),
       );
       return;
@@ -467,7 +465,10 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
                         for (final client in clients)
                           DropdownMenuItem(
                             value: client.id,
-                            child: Text(client.name, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              client.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (value) => setState(() => _clientId = value),
@@ -481,12 +482,17 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
                       // This Flutter SDK still reads `value`.
                       // ignore: deprecated_member_use
                       value: _opportunityId,
-                      decoration: const InputDecoration(labelText: 'Oportunidad'),
+                      decoration: const InputDecoration(
+                        labelText: 'Oportunidad',
+                      ),
                       items: [
                         for (final deal in opportunities)
                           DropdownMenuItem(
                             value: deal.id,
-                            child: Text(deal.title, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              deal.title,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (value) => setState(() {
@@ -498,10 +504,12 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
                         if (quote != null && quote.opportunityId != value) {
                           _quotationId = null;
                         }
-                        final deal = opportunities.cast<OpportunityItem?>().firstWhere(
-                          (item) => item?.id == value,
-                          orElse: () => null,
-                        );
+                        final deal = opportunities
+                            .cast<OpportunityItem?>()
+                            .firstWhere(
+                              (item) => item?.id == value,
+                              orElse: () => null,
+                            );
                         if (_clientId == null && deal?.clientId != null) {
                           _clientId = deal!.clientId;
                         }
@@ -516,12 +524,17 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
                       // This Flutter SDK still reads `value`.
                       // ignore: deprecated_member_use
                       value: _quotationId,
-                      decoration: const InputDecoration(labelText: 'Cotización'),
+                      decoration: const InputDecoration(
+                        labelText: 'Cotización',
+                      ),
                       items: [
                         for (final quote in visibleQuotes)
                           DropdownMenuItem(
                             value: quote.id,
-                            child: Text(quote.number, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              quote.number,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (value) => setState(() {
@@ -685,6 +698,7 @@ class KildeLostReasonsScreen extends ConsumerStatefulWidget {
       _KildeLostReasonsScreenState();
 }
 
+/// Catálogos de la sucursal: motivos de pérdida y orígenes de prospecto.
 class _KildeLostReasonsScreenState
     extends ConsumerState<KildeLostReasonsScreen> {
   final _name = TextEditingController();
@@ -701,18 +715,48 @@ class _KildeLostReasonsScreenState
     final rows = snap.value ?? const <LostReasonItem>[];
     final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
     final canManage = role == null || kildeSeesTeam(role);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          const PageHeader(
-            kicker: 'Kilde',
-            title: 'Motivos de pérdida',
-            subtitle: 'Catálogo de la sucursal',
-          ),
-          if (canManage)
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Column(
+          children: [
+            const PageHeader(
+              kicker: 'Kilde',
+              title: 'Catálogos',
+              subtitle: 'Catálogo de la sucursal',
+            ),
+            const TabBar(
+              tabs: [
+                Tab(text: 'Motivos de pérdida'),
+                Tab(text: 'Orígenes'),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _lostReasonsPane(context, snap, rows, canManage),
+                  LeadSourcesTab(canManage: canManage),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _lostReasonsPane(
+    BuildContext context,
+    AsyncValue<List<LostReasonItem>> snap,
+    List<LostReasonItem> rows,
+    bool canManage,
+  ) {
+    return Column(
+      children: [
+        if (canManage)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Row(
               children: [
                 Expanded(
@@ -741,36 +785,35 @@ class _KildeLostReasonsScreenState
               ],
             ),
           ),
-          Expanded(
-            child: AsyncBody(
-              isLoading: snap.isLoading,
-              hasError: snap.hasError,
-              isEmpty: rows.isEmpty,
-              emptyMessage: 'Todavía no hay motivos.',
-              errorMessage: snap.hasError
-                  ? userFacingErrorMessage(snap.error!)
-                  : 'No pudimos cargar esta vista.',
-              isNetworkError: isNetworkFailure(snap.error ?? 'Error'),
-              onRetry: () => ref.invalidate(lostReasonsProvider),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                children: [
-                  for (final row in rows)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _panel(
-                        context,
-                        child: ListTile(
-                          title: Text(row.name, style: _kildeLabel(context)),
-                        ),
+        Expanded(
+          child: AsyncBody(
+            isLoading: snap.isLoading,
+            hasError: snap.hasError,
+            isEmpty: rows.isEmpty,
+            emptyMessage: 'Todavía no hay motivos.',
+            errorMessage: snap.hasError
+                ? userFacingErrorMessage(snap.error!)
+                : 'No pudimos cargar esta vista.',
+            isNetworkError: isNetworkFailure(snap.error ?? 'Error'),
+            onRetry: () => ref.invalidate(lostReasonsProvider),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              children: [
+                for (final row in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _panel(
+                      context,
+                      child: ListTile(
+                        title: Text(row.name, style: _kildeLabel(context)),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

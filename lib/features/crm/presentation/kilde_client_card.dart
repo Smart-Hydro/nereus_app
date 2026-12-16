@@ -11,9 +11,10 @@ import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
-final kildeClient360Provider = FutureProvider.family<Map<String, dynamic>, String>(
-  (ref, clientId) => ref.watch(crmRepositoryProvider).client360(clientId),
-);
+final kildeClient360Provider =
+    FutureProvider.family<Map<String, dynamic>, String>(
+      (ref, clientId) => ref.watch(crmRepositoryProvider).client360(clientId),
+    );
 
 class KildeClientCard extends ConsumerWidget {
   const KildeClientCard({super.key, required this.clientId});
@@ -61,7 +62,12 @@ class KildeClientCard extends ConsumerWidget {
                 context.go(quoteSharePath(id, demo: demo));
               },
             ),
-            _block(context, 'Órdenes de compra', data['purchase_orders'], 'client_po_number'),
+            _block(
+              context,
+              'Órdenes de compra',
+              data['purchase_orders'],
+              'client_po_number',
+            ),
             _block(context, 'Levantamientos', data['surveys'], 'title'),
             _block(context, 'Consultas', data['rfis'], 'question'),
             _milestones(context, data['milestones']),
@@ -121,14 +127,16 @@ class KildeClientCard extends ConsumerWidget {
                 onTap: onRow == null ? null : () => onRow(row),
                 child: Text(
                   [
-                    activityTypeLabel(asString(row['channel'])),
-                    _labeled(field, row),
-                    formatKildeStamp(asString(row['at'])),
-                    visiblePersonName(
-                          row['assigned_to_name'] ?? row['created_by_name'],
-                        ) ??
-                        '',
-                  ].where((part) => part.isNotEmpty && part != field).join(' · '),
+                        activityTypeLabel(asString(row['channel'])),
+                        _labeled(field, row),
+                        formatKildeStamp(asString(row['at'])),
+                        visiblePersonName(
+                              row['assigned_to_name'] ?? row['created_by_name'],
+                            ) ??
+                            '',
+                      ]
+                      .where((part) => part.isNotEmpty && part != field)
+                      .join(' · '),
                 ),
               ),
         ],

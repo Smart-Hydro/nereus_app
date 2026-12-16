@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
+import 'package:nereus_app/core/theme/glass.dart';
+import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/features/crm/domain/lead_indicators.dart';
+import 'package:nereus_app/features/crm/presentation/kpi_widgets.dart';
+
+const _animDuration = Duration(milliseconds: 450);
+
+/// Tarjeta de un indicador: título, nota opcional y contenido.
+class IndicatorCard extends StatelessWidget {
+  const IndicatorCard({
+    super.key,
+    required this.title,
+    required this.child,
+    this.note,
+  });
+
+  final String title;
+  final String? note;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = inkOf(context);
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(note!, style: TextStyle(fontSize: 11, color: muted)),
+            ),
+          const SizedBox(height: 10),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Rejilla responsive: 3 columnas en escritorio amplio, 2 en intermedio y 1 en móvil.
+class IndicatorGrid extends StatelessWidget {
+  const IndicatorGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  static int columnsFor(double width) =>
+      width >= 1100 ? 3 : (width >= 700 ? 2 : 1);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 12.0;
+        final cols = columnsFor(box.maxWidth);
+        final width = (box.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final child in children) SizedBox(width: width, child: child),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Barras horizontales por grupo. Tocar una barra la selecciona y abre su panel.
+/// Si hay más de [maxRows] grupos, el resto se resume en "Otros" (no tocable).
+class IndicatorBarList extends StatelessWidget {
+  const IndicatorBarList({
+    super.key,
+    required this.bars,
+    required this.onTap,
+    this.active,
+    this.animate = true,
+    this.maxRows = 7,
+    this.emptyText = 'Sin datos en este rango.',
+  });
+
+  final List<IndicatorBar> bars;
+  final ValueChanged<IndicatorBar> onTap;
+  final IndicatorFilter? active;
+  final bool animate;
+  final int maxRows;
+  final String emptyText;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = bars.fold<int>(0, (sum, b) => sum + b.count);
+    if (total == 0) {
+      return Text(emptyText, style: TextStyle(color: inkOf(context)));
+    }
+    final rows = <Widget>[];
+    if (bars.length > maxRows) {
+      final head = bars.take(maxRows - 1).toList();
+      final rest = bars.skip(maxRows - 1).toList();
+      final restCount = rest.fold<int>(0, (sum, b) => sum + b.count);
+      for (final bar in head) {
+        rows.add(_row(context, bar));
+      }
+      rows.add(
+        _row(
+          context,
+          IndicatorBar(
+            dim: rest.first.dim,
+            key: '__others__',
+            label: 'Otros (${rest.length})',
+            count: restCount,
+            total: total,
+          ),
+          tappable: false,
+        ),
+      );
+    } else {
+      for (final bar in bars) {
+        rows.add(_row(context, bar));
+      }
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: rows,
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    IndicatorBar bar, {
+    bool tappable = true,
+  }) {
+    final muted = inkOf(context);
+    final selected = active != null && active!.sameAs(bar.filter);
+    final color = selected ? NereusTokens.hydroBlue : muted;
+    return Tooltip(
+      message: '${bar.label}: ${bar.count} (${bar.percent}%)',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: tappable ? () => onTap(bar) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      bar.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: selected ? FontWeight.w700 : null,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${bar.count} · ${bar.percent}%',
+                    style: TextStyle(fontSize: 12, color: color),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: bar.fraction),
+                duration: animate ? _animDuration : Duration.zero,
+                curve: Curves.easeOutCubic,
+                builder: (context, value, _) => ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: value,
+                    minHeight: 8,
+                    color: selected ? NereusTokens.hydroBlue : null,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

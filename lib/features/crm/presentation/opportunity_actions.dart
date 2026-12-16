@@ -184,9 +184,7 @@ class _FollowUpFormState extends ConsumerState<FollowUpForm> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Fecha de ingreso'),
             subtitle: Text(
-              _intakeOn == null
-                  ? 'Sin fecha'
-                  : NereusFormat.dateOf(_intakeOn!),
+              _intakeOn == null ? 'Sin fecha' : NereusFormat.dateOf(_intakeOn!),
             ),
             onTap: () async {
               final picked = await showDatePicker(

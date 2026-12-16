@@ -6,14 +6,19 @@ import 'package:nereus_app/core/widgets/nereus_brand.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/home/presentation/home_shell.dart';
+import 'package:nereus_app/features/home/presentation/shell_sections.dart';
 
 const _sectionOrder = [
+  'Hoy',
+  'Venta',
+  'Postventa',
+  'Seguimiento',
+  'Configuración',
   'Monitoreo',
-  'Strøm — Operaciones',
-  'Kilde',
   'Activos',
   'Red',
   'Sistema',
+  stromSection,
 ];
 
 List<({String section, List<int> indices})> groupedShellDestinations({
@@ -177,40 +182,44 @@ class _ShellDesktopSidebarState extends State<ShellDesktopSidebar> {
           ),
           Divider(height: 1, color: line),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-              children: [
-                for (final group in groups)
-                  if (group.section == 'Strøm — Operaciones')
-                    _StromMenu(
-                      indices: group.indices,
-                      selected: widget.selected,
-                      collapsed: _collapsed,
-                      onSelect: widget.onSelect,
-                    )
-                  else ...[
-                    if (!_collapsed)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-                        child: Text(
-                          group.section.toUpperCase(),
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 1.4,
-                          ),
-                        ),
-                      ),
-                    for (final i in group.indices)
+            child: ShellSections(
+              activeSection: shellDestinations[widget.selected].section,
+              builder: (context, isOpen, toggle) => ListView(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                children: [
+                  for (final group in groups)
+                    // Colapsado a íconos no hay encabezados: se ve todo y
+                    // Strøm queda en un solo acceso.
+                    if (_collapsed && group.section == stromSection)
                       _NavTile(
-                        dest: shellDestinations[i],
-                        selected: widget.selected == i,
-                        collapsed: _collapsed,
-                        onTap: () => widget.onSelect(i),
-                      ),
-                  ],
-              ],
+                        dest: const ShellDest(
+                          path: '/strom',
+                          label: 'Strøm — En desarrollo',
+                          icon: Icons.engineering_outlined,
+                          selectedIcon: Icons.engineering,
+                        ),
+                        selected: group.indices.contains(widget.selected),
+                        collapsed: true,
+                        onTap: () => widget.onSelect(group.indices.first),
+                      )
+                    else ...[
+                      if (!_collapsed)
+                        ShellSectionHeader(
+                          section: group.section,
+                          open: isOpen(group.section),
+                          onTap: () => toggle(group.section),
+                        ),
+                      if (_collapsed || isOpen(group.section))
+                        for (final i in group.indices)
+                          _NavTile(
+                            dest: shellDestinations[i],
+                            selected: widget.selected == i,
+                            collapsed: _collapsed,
+                            onTap: () => widget.onSelect(i),
+                          ),
+                    ],
+                ],
+              ),
             ),
           ),
           Divider(height: 1, color: line),
@@ -263,107 +272,18 @@ class _ShellDesktopSidebarState extends State<ShellDesktopSidebar> {
 /// Nav item styled 1:1 after `nereus_smarthydro/src/components/desk.tsx`:
 /// active: `bg-primary text-primary-fg rounded-xl px-3 py-2 text-sm font-medium`
 /// inactive: `text-muted hover:bg-surface-2 hover:text-fg rounded-xl`
-class _StromMenu extends StatefulWidget {
-  const _StromMenu({
-    required this.indices,
-    required this.selected,
-    required this.collapsed,
-    required this.onSelect,
-  });
-
-  final List<int> indices;
-  final int selected;
-  final bool collapsed;
-  final ValueChanged<int> onSelect;
-
-  @override
-  State<_StromMenu> createState() => _StromMenuState();
-}
-
-class _StromMenuState extends State<_StromMenu> {
-  var _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final active = widget.indices.contains(widget.selected);
-    final open = _open || active;
-    if (widget.collapsed) {
-      return _NavTile(
-        dest: const ShellDest(
-          path: '/strom',
-          label: 'Strøm — Operaciones',
-          icon: Icons.engineering_outlined,
-          selectedIcon: Icons.engineering,
-        ),
-        selected: active,
-        collapsed: true,
-        onTap: () => widget.onSelect(widget.indices.first),
-      );
-    }
-    final muted = Theme.of(context).brightness == Brightness.dark
-        ? NereusTokens.darkMuted
-        : NereusTokens.inkMuted;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-          child: Text(
-            'STRØM — OPERACIONES',
-            style: TextStyle(
-              color: muted,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1.4,
-            ),
-          ),
-        ),
-        _NavTile(
-          dest: const ShellDest(
-            path: '/strom',
-            label: 'Strøm — Operaciones',
-            icon: Icons.engineering_outlined,
-            selectedIcon: Icons.engineering,
-          ),
-          selected: false,
-          collapsed: false,
-          trailing: Icon(
-            open ? Icons.expand_less : Icons.expand_more,
-            size: 16,
-          ),
-          onTap: () => setState(() => _open = !open),
-        ),
-        if (open)
-          for (final i in widget.indices)
-            Padding(
-              padding: const EdgeInsets.only(left: 18),
-              child: _NavTile(
-                dest: shellDestinations[i],
-                selected: widget.selected == i,
-                collapsed: false,
-                onTap: () => widget.onSelect(i),
-              ),
-            ),
-      ],
-    );
-  }
-}
-
 class _NavTile extends StatelessWidget {
   const _NavTile({
     required this.dest,
     required this.selected,
     required this.collapsed,
     required this.onTap,
-    this.trailing,
   });
 
   final ShellDest dest;
   final bool selected;
   final bool collapsed;
   final VoidCallback onTap;
-  final Widget? trailing;
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -376,7 +296,9 @@ class _NavTile extends StatelessWidget {
       child: Tooltip(
         message: dest.label,
         child: Material(
-          color: selected ? scheme.primary.withValues(alpha: 0.08) : Colors.transparent,
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.08)
+              : Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
             side: BorderSide(
@@ -391,43 +313,40 @@ class _NavTile extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: collapsed ? 10 : 12,
-                vertical: 9,
-              ),
-              child: Row(
-                mainAxisAlignment: collapsed
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.start,
-                children: [
-                  Icon(
-                    selected ? (dest.selectedIcon ?? dest.icon) : dest.icon,
-                    size: 17,
-                    color: fg,
-                  ),
-                  if (!collapsed) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        dest.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: scheme.onSurface,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
-                          fontSize: 13.5,
+                padding: EdgeInsets.symmetric(
+                  horizontal: collapsed ? 10 : 12,
+                  vertical: 9,
+                ),
+                child: Row(
+                  mainAxisAlignment: collapsed
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.start,
+                  children: [
+                    Icon(
+                      selected ? (dest.selectedIcon ?? dest.icon) : dest.icon,
+                      size: 17,
+                      color: fg,
+                    ),
+                    if (!collapsed) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          dest.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.onSurface,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            fontSize: 13.5,
+                          ),
                         ),
                       ),
-                    ),
-                    if (trailing != null) IconTheme(
-                      data: IconThemeData(color: fg),
-                      child: trailing!,
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
             ),
           ),
         ),

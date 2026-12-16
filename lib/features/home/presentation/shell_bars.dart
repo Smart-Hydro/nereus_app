@@ -9,6 +9,7 @@ import 'package:nereus_app/core/widgets/nereus_brand.dart';
 import 'package:nereus_app/features/auth/domain/session_models.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/home/presentation/home_shell.dart';
+import 'package:nereus_app/features/home/presentation/shell_sections.dart';
 import 'package:nereus_app/features/home/presentation/shell_sidebar.dart';
 
 class ShellMobileHeader extends StatelessWidget {
@@ -113,6 +114,7 @@ class ShellMobileHeader extends StatelessWidget {
   }
 }
 
+/// Accesos principales de Kilde y "Más", que abre el menú agrupado.
 class ShellMobileBottomNav extends StatelessWidget {
   const ShellMobileBottomNav({
     super.key,
@@ -125,10 +127,13 @@ class ShellMobileBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mobileIndex = mobileDestinations.indexOf(selected);
+    final index = mobileDestinations.indexOf(selected);
+    final more = mobileDestinations.length;
     return GlassNavBar(
-      selectedIndex: mobileIndex < 0 ? 0 : mobileIndex,
-      onSelect: (index) => onSelect(mobileDestinations[index]),
+      selectedIndex: index < 0 ? more : index,
+      onSelect: (tapped) => tapped == more
+          ? Scaffold.of(context).openDrawer()
+          : onSelect(mobileDestinations[tapped]),
       destinations: [
         for (final i in mobileDestinations)
           NavigationDestination(
@@ -138,6 +143,10 @@ class ShellMobileBottomNav extends StatelessWidget {
             ),
             label: shellDestinations[i].label,
           ),
+        const NavigationDestination(
+          icon: Icon(Icons.more_horiz),
+          label: 'Más',
+        ),
       ],
     );
   }
@@ -181,97 +190,49 @@ class ShellMobileDrawer extends StatelessWidget {
             ),
             const Divider(height: 1),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                children: [
-                  for (final group in groups)
-                    if (group.section == 'Strøm — Operaciones')
-                      _StromDrawer(
-                        indices: group.indices,
-                        selected: selected,
-                        onSelect: onSelect,
-                      )
-                    else ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-                        child: Text(
-                          group.section.toUpperCase(),
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                      ),
-                      for (final i in group.indices)
-                        _DrawerTile(
-                          dest: shellDestinations[i],
-                          selected: selected == i,
-                          onTap: () => onSelect(i),
-                        ),
-                    ],
-                  const Divider(height: 20),
-                  _DrawerTile(
-                    dest: const ShellDest(
-                      path: '/tour',
-                      label: 'Recorrido',
-                      icon: Icons.route_outlined,
-                      selectedIcon: Icons.route,
-                    ),
-                    selected: false,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      context.go('/tour');
-                    },
+              child: ShellSections(
+                activeSection: shellDestinations[selected].section,
+                builder: (context, isOpen, toggle) => ListView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                ],
+                  children: [
+                    for (final group in groups) ...[
+                      ShellSectionHeader(
+                        section: group.section,
+                        open: isOpen(group.section),
+                        onTap: () => toggle(group.section),
+                      ),
+                      if (isOpen(group.section))
+                        for (final i in group.indices)
+                          _DrawerTile(
+                            dest: shellDestinations[i],
+                            selected: selected == i,
+                            onTap: () => onSelect(i),
+                          ),
+                    ],
+                    const Divider(height: 20),
+                    _DrawerTile(
+                      dest: const ShellDest(
+                        path: '/tour',
+                        label: 'Recorrido',
+                        icon: Icons.route_outlined,
+                        selectedIcon: Icons.route,
+                      ),
+                      selected: false,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        context.go('/tour');
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _StromDrawer extends StatefulWidget {
-  const _StromDrawer({
-    required this.indices,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final List<int> indices;
-  final int selected;
-  final ValueChanged<int> onSelect;
-
-  @override
-  State<_StromDrawer> createState() => _StromDrawerState();
-}
-
-class _StromDrawerState extends State<_StromDrawer> {
-  var _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final open = _open || widget.indices.contains(widget.selected);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListTile(
-          dense: true,
-          leading: const Icon(Icons.engineering_outlined),
-          title: const Text('Strøm — Operaciones'),
-          trailing: Icon(open ? Icons.expand_less : Icons.expand_more),
-          onTap: () => setState(() => _open = !open),
-        ),
-        if (open)
-          for (final i in widget.indices)
-            Padding(
-              padding: const EdgeInsets.only(left: 16),
-              child: _DrawerTile(
-                dest: shellDestinations[i],
-                selected: widget.selected == i,
-                onTap: () => widget.onSelect(i),
-              ),
-            ),
-      ],
     );
   }
 }
@@ -346,7 +307,8 @@ class ShellTopBar extends ConsumerWidget {
     final isDemo =
         dataMode == NereusDataMode.fixture || session?.token == 'fixture-token';
     final branches = session?.branches ?? const <BranchAssignment>[];
-    final activeBranchName = session?.currentBranch?.branchName ?? 'Smart Hydro';
+    final activeBranchName =
+        session?.currentBranch?.branchName ?? 'Smart Hydro';
     final userName =
         session?.user?.fullName ?? session?.user?.email ?? 'Operación';
 
@@ -378,7 +340,9 @@ class ShellTopBar extends ConsumerWidget {
                       hintText: 'Buscar equipos (/)',
                       fillColor: surface2,
                       prefixIcon: Icon(Icons.search, size: 15, color: muted),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: line),

@@ -25,9 +25,11 @@ import 'package:nereus_app/features/crm/presentation/rfi_create_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_actions.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
+import 'package:nereus_app/features/crm/presentation/opportunity_survey_panel.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
+import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 
 part 'opportunity_header_actions.dart';
 part 'opportunity_panels.dart';
@@ -66,8 +68,7 @@ class OpportunityScreen extends ConsumerWidget {
       ref.invalidate(opportunityQuotesProvider(opportunityId));
       ref.invalidate(opportunityActivitiesProvider(opportunityId));
       ref.invalidate(opportunityProposalsProvider(opportunityId));
-      ref.invalidate(opportunitiesProvider());
-      ref.invalidate(crmSummaryProvider);
+      refreshCrm(ref);
     }
 
     Future<void> move(String stageId) async {
@@ -118,8 +119,7 @@ class OpportunityScreen extends ConsumerWidget {
       if (!ok || !context.mounted) return;
       try {
         await ref.read(crmRepositoryProvider).deleteOpportunity(opportunityId);
-        ref.invalidate(opportunitiesProvider());
-        ref.invalidate(crmSummaryProvider);
+        refreshCrm(ref);
         if (context.mounted) context.go('/pipeline');
       } on Object catch (error) {
         if (context.mounted) showFriendlyError(context, error);
@@ -292,9 +292,13 @@ class OpportunityScreen extends ConsumerWidget {
   ) async {
     final existing = deal.surveyId;
     if (existing != null && existing.isNotEmpty) {
-      context.go(
-        '/levantamientos/fill/$existing?client=${deal.clientId ?? ''}',
+      // Se ve y se llena aquí mismo, sin salir de la oportunidad.
+      await showOpportunitySurvey(
+        context,
+        surveyId: existing,
+        clientId: deal.clientId,
       );
+      if (context.mounted) ref.invalidate(opportunityDetailProvider(deal.id));
       return;
     }
     final questions = TextEditingController();
@@ -359,8 +363,14 @@ class OpportunityScreen extends ConsumerWidget {
             resolutionMeetingDone: meeting.isNotEmpty,
           );
       ref.invalidate(opportunityDetailProvider(opportunityId));
+      if (!context.mounted) return;
+      await showOpportunitySurvey(
+        context,
+        surveyId: id,
+        clientId: deal.clientId,
+      );
       if (context.mounted) {
-        context.go('/levantamientos/fill/$id?client=${deal.clientId ?? ''}');
+        ref.invalidate(opportunityDetailProvider(opportunityId));
       }
     } on Object catch (error) {
       if (context.mounted) showFriendlyError(context, error);
@@ -410,7 +420,7 @@ class OpportunityScreen extends ConsumerWidget {
           .read(crmRepositoryProvider)
           .deriveToStrom(deal.id);
       ref.invalidate(opportunityDetailProvider(deal.id));
-      ref.invalidate(opportunitiesProvider());
+      refreshCrm(ref);
       final clientId = deal.clientId;
       if (clientId != null && clientId.isNotEmpty) {
         ref.invalidate(kildeClient360Provider(clientId));

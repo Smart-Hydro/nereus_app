@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/features/auth/providers/session_controller.dart';
+import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/presentation/lead_company_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_plant_field.dart';
+import 'package:nereus_app/features/crm/presentation/lead_region_fields.dart';
+import 'package:nereus_app/features/crm/presentation/lead_source_field.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
 /// Alta y edición de prospecto. `initial` debe venir del detalle, no del listado.
@@ -25,6 +29,8 @@ class _LeadFormState extends ConsumerState<LeadForm> {
   late final _phone = TextEditingController(text: widget.initial?.phone);
   late final _email = TextEditingController(text: widget.initial?.email);
   late final _notes = TextEditingController(text: widget.initial?.notes);
+  late final _commune = TextEditingController(text: widget.initial?.commune);
+  late var _region = widget.initial?.region ?? '';
   late final _referredName = TextEditingController(
     text: _links.referredByName,
   );
@@ -34,10 +40,18 @@ class _LeadFormState extends ConsumerState<LeadForm> {
   late String? _clientName = _links.clientName;
   late String? _plantId = _links.plantId;
   late var _origin = _links.originType;
+  late String _sourceId = widget.initial?.sourceId ?? '';
   late String? _referredId = _links.referredById;
   late String? _referredClientName = _links.referredByClientName;
 
   var _busy = false;
+
+  /// Solo líder (o sin rol conocido) crea orígenes desde el formulario.
+  bool get _canCreateSource {
+    final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
+    return role == null || kildeSeesTeam(role);
+  }
+
   String? _error;
   Map<String, List<String>> _fieldErrors = const {};
 
@@ -49,6 +63,8 @@ class _LeadFormState extends ConsumerState<LeadForm> {
     'plant',
     'referred_by_client',
     'referred_by_name',
+    'region',
+    'commune',
   };
 
   String? _fieldError(String field) => _fieldErrors[field]?.join(' ');
@@ -61,6 +77,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
     _email.dispose();
     _notes.dispose();
     _referredName.dispose();
+    _commune.dispose();
     super.dispose();
   }
 
@@ -110,7 +127,10 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           phone: _phone.text.trim(),
           email: _email.text.trim(),
           notes: _notes.text.trim(),
+          sourceId: _sourceId,
           links: links,
+          region: _region,
+          commune: _commune.text.trim(),
         );
       } else {
         await repo.updateLead(
@@ -121,7 +141,10 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           phone: _phone.text.trim(),
           email: _email.text.trim(),
           notes: _notes.text.trim(),
+          sourceId: _sourceId,
           links: links,
+          region: _region,
+          commune: _commune.text.trim(),
         );
       }
       if (mounted) Navigator.pop(context, true);
@@ -177,12 +200,26 @@ class _LeadFormState extends ConsumerState<LeadForm> {
             onChanged: (value) => setState(() => _plantId = value),
             errorText: _fieldError('plant'),
           ),
+        LeadRegionFields(
+          region: _region,
+          commune: _commune,
+          inheritedRegion: widget.initial?.regionEffective,
+          regionError: _fieldError('region'),
+          communeError: _fieldError('commune'),
+          onRegion: (code) => setState(() => _region = code),
+        ),
+        LeadSourceField(
+          value: _sourceId,
+          canCreate: _canCreateSource,
+          onChanged: (id) => setState(() => _sourceId = id),
+        ),
+        const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           isExpanded: true,
           // This Flutter SDK still reads `value` on DropdownButtonFormField.
           // ignore: deprecated_member_use
           value: leadOriginLabels.containsKey(_origin) ? _origin : '',
-          decoration: const InputDecoration(labelText: 'Origen'),
+          decoration: const InputDecoration(labelText: 'Tipo de origen'),
           items: [
             const DropdownMenuItem(value: '', child: Text('Sin origen')),
             for (final entry in leadOriginLabels.entries)

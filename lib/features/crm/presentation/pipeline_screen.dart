@@ -13,14 +13,18 @@ import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
+import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
+
+export 'pipeline_columns.dart' show pipelineColumnLayout;
 
 part 'pipeline_board.dart';
-part 'pipeline_columns.dart';
 
 class PipelineScreen extends ConsumerStatefulWidget {
   const PipelineScreen({super.key, this.clientId});
@@ -47,8 +51,7 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
 
   Future<void> _reload() async {
     ref.invalidate(opportunityStagesProvider);
-    ref.invalidate(opportunitiesProvider(clientId: widget.clientId));
-    ref.invalidate(crmSummaryProvider);
+    refreshCrm(ref);
   }
 
   Future<void> _moveDeal(String id, String stageId) async {

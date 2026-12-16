@@ -369,7 +369,18 @@ class LeadItem {
     this.requirementDueDate,
     this.requirementAssignedToId,
     this.requirementAssignedToName,
+    this.lastContactChannel,
+    this.hasOpportunity = false,
     this.links = const LeadLinks(),
+    this.createdAt,
+    this.lastContactAt,
+    this.priority = 'NORMAL',
+    this.hasSurvey = false,
+    this.surveyId,
+    this.surveyStatus,
+    this.region = '',
+    this.commune = '',
+    this.regionEffective,
   });
 
   final String id;
@@ -392,7 +403,64 @@ class LeadItem {
   final DateTime? requirementDueDate;
   final String? requirementAssignedToId;
   final String? requirementAssignedToName;
+  final String? lastContactChannel;
+  final bool hasOpportunity;
   final LeadLinks links;
+  final DateTime? createdAt;
+  final DateTime? lastContactAt;
+
+  /// Código de prioridad del API: URGENT, HIGH, NORMAL o LOW.
+  final String priority;
+
+  /// Levantamiento vinculado (contrato real del API).
+  final bool hasSurvey;
+  final String? surveyId;
+  final String? surveyStatus;
+
+  /// Región propia del prospecto (código) y comuna.
+  final String region;
+  final String commune;
+
+  /// Región para el mapa: la propia o la de la planta o empresa vinculada.
+  final String? regionEffective;
+
+  /// Perdido, archivado o ya cliente: no admite nuevos contactos.
+  bool get isClosed => const {'CONVERTED', 'LOST', 'ARCHIVED'}.contains(status);
+
+  LeadItem withOpportunity() => LeadItem(
+    id: id,
+    firstName: firstName,
+    lastName: lastName,
+    email: email,
+    phone: phone,
+    company: company,
+    status: status,
+    score: score,
+    sourceId: sourceId,
+    sourceName: sourceName,
+    sourceDetail: sourceDetail,
+    assignedToName: assignedToName,
+    notes: notes,
+    convertedClientId: convertedClientId,
+    requirementOutcome: requirementOutcome,
+    requirementText: requirementText,
+    noRequirementReason: noRequirementReason,
+    requirementDueDate: requirementDueDate,
+    requirementAssignedToId: requirementAssignedToId,
+    requirementAssignedToName: requirementAssignedToName,
+    lastContactChannel: lastContactChannel,
+    hasOpportunity: true,
+    links: links,
+    createdAt: createdAt,
+    lastContactAt: lastContactAt,
+    priority: priority,
+    hasSurvey: hasSurvey,
+    surveyId: surveyId,
+    surveyStatus: surveyStatus,
+    region: region,
+    commune: commune,
+    regionEffective: regionEffective,
+  );
 
   String? get originLabel => leadOriginLabels[links.originType] ?? sourceName;
 
@@ -445,7 +513,18 @@ class LeadItem {
       requirementAssignedToName: asStringOrNull(
         json['requirement_assigned_to_name'],
       ),
+      lastContactChannel: asStringOrNull(json['last_contact_channel']),
+      hasOpportunity: json['has_opportunity'] == true,
       links: LeadLinks.fromJson(json),
+      createdAt: DateTime.tryParse(asString(json['created'])),
+      lastContactAt: DateTime.tryParse(asString(json['last_contact_at'])),
+      priority: asString(json['priority'], fallback: 'NORMAL'),
+      hasSurvey: json['has_survey'] == true,
+      surveyId: asStringOrNull(json['survey_id']),
+      surveyStatus: asStringOrNull(json['survey_status']),
+      region: asString(json['region']),
+      commune: asString(json['commune']),
+      regionEffective: asStringOrNull(json['region_effective']),
     );
   }
 }
@@ -1472,7 +1551,6 @@ String? visiblePersonName(Object? preferred, [Object? raw]) {
   }
   return null;
 }
-
 
 /// Fecha y hora del texto ISO en hora de Santiago (dd-mm-aaaa HH:mm).
 String formatKildeStamp(String raw) => NereusFormat.dateTime(raw, empty: '');

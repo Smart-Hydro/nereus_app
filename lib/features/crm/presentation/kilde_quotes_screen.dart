@@ -23,6 +23,7 @@ import 'package:nereus_app/features/crm/presentation/quote_versions_dialog.dart'
 import 'package:nereus_app/features/crm/presentation/rfi_create_dialog.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 
 class KildeQuotesScreen extends ConsumerWidget {
   const KildeQuotesScreen({super.key});
@@ -41,8 +42,7 @@ class KildeQuotesScreen extends ConsumerWidget {
           PageHeader(
             kicker: 'Kilde',
             title: 'Cotizaciones',
-            subtitle:
-                'Cotizaciones creadas desde el pipeline; sube PDFs y comparte el enlace.',
+            subtitle: 'Cotizaciones creadas desde el pipeline; sube PDFs y comparte el enlace.',
             actions: [
               OutlinedButton.icon(
                 onPressed: () => startNuboxImport(context, ref),
@@ -56,8 +56,7 @@ class KildeQuotesScreen extends ConsumerWidget {
               isLoading: snap.isLoading,
               hasError: snap.hasError,
               isEmpty: rows.isEmpty,
-              emptyMessage:
-                  'No hay cotizaciones. Créalas desde una oportunidad del pipeline.',
+              emptyMessage: 'No hay cotizaciones. Créalas desde una oportunidad del pipeline.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error ?? 'Error')
                   : 'No pudimos cargar las cotizaciones.',
@@ -204,14 +203,16 @@ class KildeQuotesScreen extends ConsumerWidget {
     final draft = await askNewQuoteVersion(context, quote);
     if (draft == null || !context.mounted) return;
     try {
-      await ref.read(crmRepositoryProvider).saveQuotationVersion(
-        id: quote.id,
-        validUntil: draft.validUntil,
-        total: draft.total,
-        items: draft.items,
-      );
+      await ref
+          .read(crmRepositoryProvider)
+          .saveQuotationVersion(
+            id: quote.id,
+            validUntil: draft.validUntil,
+            total: draft.total,
+            items: draft.items,
+          );
       ref.invalidate(kildeQuotesProvider);
-      ref.invalidate(opportunitiesProvider());
+      refreshCrm(ref);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Versión nueva creada.')),
@@ -221,7 +222,11 @@ class KildeQuotesScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _rfi(BuildContext context, WidgetRef ref, KildeQuote quote) async {
+  Future<void> _rfi(
+    BuildContext context,
+    WidgetRef ref,
+    KildeQuote quote,
+  ) async {
     final draft = await askRfi(context);
     if (draft == null || !context.mounted) return;
     final live = ref.read(dataModeProvider) != NereusDataMode.fixture;
@@ -233,13 +238,15 @@ class KildeQuotesScreen extends ConsumerWidget {
       return;
     }
     try {
-      await ref.read(crmRepositoryProvider).createRfi(
-        question: draft.question,
-        blocking: draft.blocking,
-        clientId: quote.clientId,
-        opportunityId: quote.opportunityId,
-        quotationId: quote.id,
-      );
+      await ref
+          .read(crmRepositoryProvider)
+          .createRfi(
+            question: draft.question,
+            blocking: draft.blocking,
+            clientId: quote.clientId,
+            opportunityId: quote.opportunityId,
+            quotationId: quote.id,
+          );
       ref.invalidate(kildeRfisProvider);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -258,13 +265,15 @@ class KildeQuotesScreen extends ConsumerWidget {
     final input = await askQuoteAttach(context);
     if (input == null || !context.mounted) return;
     try {
-      await ref.read(crmRepositoryProvider).uploadQuotationResource(
-        quotationId: quote.id,
-        name: input.name,
-        bytes: input.file.bytes,
-        filename: input.file.name,
-        description: input.description,
-      );
+      await ref
+          .read(crmRepositoryProvider)
+          .uploadQuotationResource(
+            quotationId: quote.id,
+            name: input.name,
+            bytes: input.file.bytes,
+            filename: input.file.name,
+            description: input.description,
+          );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Archivo adjuntado.')),
@@ -301,7 +310,9 @@ class KildeQuotesScreen extends ConsumerWidget {
     KildeQuote quote,
   ) async {
     try {
-      final bytes = await ref.read(crmRepositoryProvider).clientPoFile(quote.id);
+      final bytes = await ref
+          .read(crmRepositoryProvider)
+          .clientPoFile(quote.id);
       saveQuoteBytes(
         filename: 'oc_${quote.id}.pdf',
         bytes: bytes,
@@ -328,20 +339,26 @@ class KildeQuotesScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _po(BuildContext context, WidgetRef ref, KildeQuote quote) async {
+  Future<void> _po(
+    BuildContext context,
+    WidgetRef ref,
+    KildeQuote quote,
+  ) async {
     final input = await askClientPo(context);
     if (input == null || !context.mounted) return;
     try {
-      await ref.read(crmRepositoryProvider).registerClientPo(
-        quotationId: quote.id,
-        number: input.number,
-        receivedOn: input.receivedOn,
-        netAmount: input.netAmount,
-        fileBytes: input.file?.bytes,
-        filename: input.file?.name,
-      );
+      await ref
+          .read(crmRepositoryProvider)
+          .registerClientPo(
+            quotationId: quote.id,
+            number: input.number,
+            receivedOn: input.receivedOn,
+            netAmount: input.netAmount,
+            fileBytes: input.file?.bytes,
+            filename: input.file?.name,
+          );
       ref.invalidate(kildeQuotesProvider);
-      ref.invalidate(opportunitiesProvider());
+      refreshCrm(ref);
       final opportunityId = quote.opportunityId;
       if (opportunityId != null && opportunityId.isNotEmpty) {
         ref.invalidate(opportunityDetailProvider(opportunityId));

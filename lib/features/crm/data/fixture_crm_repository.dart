@@ -4,9 +4,18 @@ import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
+import 'package:nereus_app/features/crm/data/fixture_lead_requirements.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/domain/lead_board.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
+import 'package:nereus_app/features/crm/domain/lead_performance.dart';
+import 'package:nereus_app/features/crm/domain/lead_calendar.dart';
+import 'package:nereus_app/features/crm/domain/lead_funnel.dart';
+import 'package:nereus_app/features/crm/domain/lead_pending.dart';
+import 'package:nereus_app/features/crm/domain/weekly_summary.dart';
+import 'package:nereus_app/features/crm/domain/lead_requirement.dart';
 import 'package:nereus_app/features/crm/domain/nubox_import.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
@@ -92,7 +101,7 @@ class FixtureCrmRepository extends CrmRepository {
   ];
 
   final List<LeadItem> _leads = [
-    const LeadItem(
+    LeadItem(
       id: 'lead-1',
       firstName: 'Roberto',
       lastName: 'Henríquez',
@@ -108,8 +117,14 @@ class FixtureCrmRepository extends CrmRepository {
       requirementOutcome: 'with_requirement',
       requirementText:
           'Telemetría de nivel y caudal en 3 pozos, con alerta de freático.',
+      requirementDueDate: DateTime(2026, 12),
+      requirementAssignedToName: 'Martín Soto',
+      lastContactChannel: 'MEETING',
+      createdAt: DateTime(2026, 11, 2, 12),
+      priority: 'HIGH',
+      lastContactAt: DateTime(2026, 12, 9, 12),
     ),
-    const LeadItem(
+    LeadItem(
       id: 'lead-2',
       firstName: 'Carmen',
       lastName: 'Sepúlveda',
@@ -125,8 +140,11 @@ class FixtureCrmRepository extends CrmRepository {
       requirementOutcome: 'without_requirement',
       noRequirementReason:
           'Solo pidió precios. El proyecto queda para el próximo año.',
+      lastContactChannel: 'CALL',
+      createdAt: DateTime(2026, 12, 10, 12),
+      lastContactAt: DateTime(2026, 12, 12, 12),
     ),
-    const LeadItem(
+    LeadItem(
       id: 'lead-3',
       firstName: 'Andrés',
       lastName: 'Valenzuela',
@@ -140,6 +158,8 @@ class FixtureCrmRepository extends CrmRepository {
       assignedToName: 'Martín Soto',
       notes: 'Dejó tarjeta en la feria de Chillán. Nadie lo ha llamado.',
       requirementOutcome: 'not_contacted',
+      createdAt: DateTime(2026, 12, 14, 12),
+      priority: 'LOW',
     ),
   ];
 
@@ -413,16 +433,84 @@ class FixtureCrmRepository extends CrmRepository {
       List.unmodifiable(_sources);
 
   @override
+  Future<LeadSourceItem> createLeadSource({
+    required String name,
+    String? description,
+    String? color,
+  }) async {
+    final clean = name.trim();
+    if (_sources.any((s) => s.name.toLowerCase() == clean.toLowerCase())) {
+      throw ApiError(
+        message: 'Ya existe un registro con este nombre en esta sucursal.',
+      );
+    }
+    final item = LeadSourceItem(
+      id: 'src-${_sources.length + 1}',
+      name: clean,
+      description: description,
+      color: color ?? '#1890ff',
+    );
+    _sources.add(item);
+    return item;
+  }
+
+  @override
+  Future<LeadSourceItem> updateLeadSource({
+    required String id,
+    String? name,
+    String? color,
+    bool? isActive,
+  }) async {
+    final index = _sources.indexWhere((s) => s.id == id);
+    if (index < 0) throw ApiError(message: 'No encontramos esta fuente.');
+    final current = _sources[index];
+    final clean = name?.trim();
+    if (clean != null &&
+        _sources.any(
+          (s) => s.id != id && s.name.toLowerCase() == clean.toLowerCase(),
+        )) {
+      throw ApiError(
+        message: 'Ya existe un registro con este nombre en esta sucursal.',
+      );
+    }
+    final updated = LeadSourceItem(
+      id: current.id,
+      name: clean ?? current.name,
+      description: current.description,
+      color: color ?? current.color,
+      isActive: isActive ?? current.isActive,
+    );
+    _sources[index] = updated;
+    return updated;
+  }
+
+  @override
   Future<List<FollowUpCategoryItem>> followUpCategories() async =>
       List.unmodifiable(_categories);
+
+  /// `has_opportunity` lo calcula el API: una oportunidad perdida no cuenta.
+  LeadItem _withDeals(LeadItem lead) =>
+      _opportunities.any((o) => o.leadId == lead.id && !_isLostDeal(o))
+      ? lead.withOpportunity()
+      : lead;
+
+  bool _isLostDeal(OpportunityItem deal) =>
+      deal.isLost || _stages.any((s) => s.id == deal.stageId && s.isLost);
 
   @override
   Future<List<LeadItem>> leads({
     String? status,
     String? search,
     String? sourceId,
+    String? createdFrom,
+    String? createdTo,
   }) async {
-    return _leads.where((lead) {
+    final range = LeadDateRange(
+      from: DateTime.tryParse(createdFrom ?? ''),
+      to: DateTime.tryParse(createdTo ?? ''),
+    );
+    return _leads.map(_withDeals).where((lead) {
+      if (!range.contains(lead.createdAt)) return false;
       if (status != null && status.isNotEmpty && lead.status != status) {
         return false;
       }
@@ -443,7 +531,180 @@ class FixtureCrmRepository extends CrmRepository {
 
   @override
   Future<LeadItem> lead(String id) async =>
-      _leads.firstWhere((l) => l.id == id);
+      _withDeals(_leads.firstWhere((l) => l.id == id));
+
+  /// Embudo demo sobre los prospectos del fixture (acumulado, como el API).
+  @override
+  Future<LeadFunnel> leadFunnel({
+    String? createdFrom,
+    String? createdTo,
+  }) async {
+    final leads = await this.leads(
+      createdFrom: createdFrom,
+      createdTo: createdTo,
+    );
+    return LeadFunnel(
+      prospects: leads.length,
+      contacted: leads.where((l) => !l.notContacted).length,
+      withRequirement: leads
+          .where((l) => l.requirementOutcome == 'with_requirement')
+          .length,
+      withOpportunity: leads.where((l) => l.hasOpportunity).length,
+      withSurvey: leads.where((l) => l.hasSurvey).length,
+      quoted: 0,
+      won: leads.where((l) => l.status == 'CONVERTED').length,
+      lost: leads
+          .where((l) => l.status == 'LOST' || l.status == 'ARCHIVED')
+          .length,
+    );
+  }
+
+  /// Calendario demo: vencimientos de requerimiento dentro del rango.
+  @override
+  Future<List<LeadCalendarEvent>> calendarEvents({
+    required String from,
+    required String to,
+    String? leadId,
+  }) async {
+    final start = DateTime.tryParse(from);
+    final end = DateTime.tryParse(to);
+    final now = DateTime.now();
+    return [
+      for (final lead in _leads)
+        if (lead.requirementDueDate case final due?
+            when leadId == null || leadId == lead.id)
+          if (start == null ||
+              end == null ||
+              (!due.isBefore(start) && !due.isAfter(end)))
+            LeadCalendarEvent(
+              id: 'req-${lead.id}',
+              type: 'requirement',
+              title: lead.requirementText ?? 'Requerimiento',
+              date: due,
+              leadId: lead.id,
+              leadName: lead.name,
+              assignedToName: lead.requirementAssignedToName,
+              priority: lead.priority,
+              isOverdue: due.isBefore(now),
+            ),
+    ];
+  }
+
+  /// Pendientes demo: prospectos con requerimiento abierto.
+  @override
+  Future<List<LeadPendingItem>> myPending() async {
+    final now = DateTime.now();
+    return [
+      for (final lead in _leads)
+        if (lead.requirementOutcome == 'with_requirement' && !lead.isClosed)
+          LeadPendingItem(
+            id: lead.id,
+            name: lead.name,
+            company: lead.company,
+            priority: lead.priority,
+            requirementText: lead.requirementText,
+            requirementDueDate: lead.requirementDueDate,
+            isOverdue:
+                lead.requirementDueDate != null &&
+                lead.requirementDueDate!.isBefore(now),
+            requirementAssignedToName: lead.requirementAssignedToName,
+            lastContactAt: lead.lastContactAt,
+          ),
+    ];
+  }
+
+  /// Resumen demo calculado sobre los prospectos del fixture.
+  @override
+  Future<WeeklySummary> weeklySummary({int days = 7}) async {
+    final now = DateTime.now();
+    final since = now.subtract(Duration(days: days));
+    final total = _leads.length;
+    final pending = await myPending();
+    final contacted = _leads.where((l) => l.lastContactAt != null).length;
+    final converted = _leads.where((l) => l.status == 'CONVERTED').length;
+    final lost = _leads
+        .where((l) => l.status == 'LOST' || l.status == 'ARCHIVED')
+        .length;
+    return WeeklySummary(
+      days: days,
+      contacts: _requirements.values.fold<int>(
+        0,
+        (n, h) => n + h.length,
+      ),
+      newLeads: _leads
+          .where((l) => l.createdAt != null && l.createdAt!.isAfter(since))
+          .length,
+      openRequirements: pending.length,
+      overdue: pending.where((p) => p.isOverdue).length,
+      converted: converted,
+      lost: lost,
+      contactedWithin48hPct: total == 0 ? null : contacted * 100 / total,
+      avgDaysToFirstContact: null,
+      conversionRatePct: total == 0 ? null : converted * 100 / total,
+    );
+  }
+
+  /// Cifras demo coherentes con el historial y las oportunidades del lead.
+  @override
+  Future<LeadPerformance> leadPerformance(String id) async {
+    final lead = _leads.firstWhere((l) => l.id == id);
+    final history = _requirements[id] ?? const <LeadRequirementItem>[];
+    final deals = _opportunities.where((o) => o.leadId == id).toList();
+    final now = DateTime.now();
+    final converted = lead.status == 'CONVERTED';
+    return LeadPerformance(
+      daysOpen: lead.createdAt == null
+          ? null
+          : now.difference(lead.createdAt!).inDays,
+      daysToFirstContact: lead.createdAt == null || history.isEmpty
+          ? null
+          : _firstContact(history)?.difference(lead.createdAt!).inDays,
+      contactsCount: history.length,
+      requirementsWithCount: history
+          .where((h) => h.outcome == 'with_requirement')
+          .length,
+      activitiesCount: history.length + deals.length,
+      opportunitiesCount: deals.length,
+      stage: deals.isEmpty ? null : deals.first.stageName,
+      converted: converted,
+      daysToConversion: converted ? 0 : null,
+      lastContactAt: lead.lastContactAt,
+    );
+  }
+
+  DateTime? _firstContact(List<LeadRequirementItem> history) {
+    final dates = [
+      for (final h in history)
+        if (h.created != null) h.created!,
+    ];
+    if (dates.isEmpty) return null;
+    dates.sort();
+    return dates.first;
+  }
+
+  /// Cierre o reapertura de un requerimiento en la demo.
+  void replaceRequirement(
+    String leadId,
+    String requirementId,
+    LeadRequirementItem Function(LeadRequirementItem item) change,
+  ) {
+    final current = _requirements[leadId] ?? const <LeadRequirementItem>[];
+    _requirements[leadId] = [
+      for (final item in current)
+        item.id == requirementId ? change(item) : item,
+    ];
+  }
+
+  final _requirements = fixtureLeadRequirements();
+
+  @override
+  Future<LeadRequirementPage> leadRequirements(
+    String id, {
+    int page = 1,
+  }) async => (
+    items: List<LeadRequirementItem>.of(_requirements[id] ?? const []),
+    hasMore: false,
+  );
 
   @override
   Future<LeadItem> createLead({
@@ -456,10 +717,13 @@ class FixtureCrmRepository extends CrmRepository {
     String? sourceId,
     int score = 0,
     LeadLinks? links,
+    String? region,
+    String? commune,
   }) async {
     final src = _sources.where((s) => s.id == sourceId).firstOrNull;
     final item = LeadItem(
       id: 'lead-${++_seq}',
+      createdAt: DateTime.now(),
       firstName: firstName,
       lastName: lastName,
       email: email,
@@ -470,6 +734,9 @@ class FixtureCrmRepository extends CrmRepository {
       sourceName: src?.name,
       score: score,
       links: links ?? const LeadLinks(),
+      region: region ?? '',
+      commune: commune ?? '',
+      regionEffective: (region ?? '').isEmpty ? null : region,
     );
     _leads.insert(0, item);
     return item;
@@ -488,6 +755,9 @@ class FixtureCrmRepository extends CrmRepository {
     String? status,
     int? score,
     LeadLinks? links,
+    String? priority,
+    String? region,
+    String? commune,
   }) async {
     final idx = _leads.indexWhere((l) => l.id == id);
     if (idx < 0) return _leads.first;
@@ -496,6 +766,8 @@ class FixtureCrmRepository extends CrmRepository {
     final src = _sources.where((s) => s.id == nextSrcId).firstOrNull;
     final updated = LeadItem(
       id: prev.id,
+      createdAt: prev.createdAt,
+      lastContactAt: prev.lastContactAt,
       firstName: firstName,
       lastName: lastName ?? prev.lastName,
       email: email ?? prev.email,
@@ -510,7 +782,17 @@ class FixtureCrmRepository extends CrmRepository {
       requirementOutcome: prev.requirementOutcome,
       requirementText: prev.requirementText,
       noRequirementReason: prev.noRequirementReason,
+      requirementDueDate: prev.requirementDueDate,
+      requirementAssignedToId: prev.requirementAssignedToId,
+      requirementAssignedToName: prev.requirementAssignedToName,
+      lastContactChannel: prev.lastContactChannel,
       links: links ?? prev.links,
+      priority: priority ?? prev.priority,
+      region: region ?? prev.region,
+      commune: commune ?? prev.commune,
+      regionEffective: region == null
+          ? prev.regionEffective
+          : (region.isEmpty ? null : region),
     );
     _leads[idx] = updated;
     return updated;
@@ -539,6 +821,8 @@ class FixtureCrmRepository extends CrmRepository {
     final prev = _leads[idx];
     final converted = LeadItem(
       id: prev.id,
+      createdAt: prev.createdAt,
+      lastContactAt: prev.lastContactAt,
       firstName: prev.firstName,
       lastName: prev.lastName,
       email: prev.email,
@@ -838,6 +1122,7 @@ class FixtureCrmRepository extends CrmRepository {
     String? reason,
     DateTime? requirementDueDate,
     String? requirementAssignedToId,
+    String? priority,
   }) async {
     final index = _leads.indexWhere((lead) => lead.id == leadId);
     if (index < 0) {
@@ -847,6 +1132,8 @@ class FixtureCrmRepository extends CrmRepository {
     final withRequirement = outcome == 'with_requirement';
     final next = LeadItem(
       id: current.id,
+      createdAt: current.createdAt,
+      lastContactAt: current.lastContactAt,
       firstName: current.firstName,
       lastName: current.lastName,
       email: current.email,
@@ -866,8 +1153,29 @@ class FixtureCrmRepository extends CrmRepository {
       requirementAssignedToName: withRequirement
           ? requirementAssignedToId
           : null,
+      lastContactChannel: channel,
+      priority: priority ?? current.priority,
+      links: current.links,
     );
     _leads[index] = next;
+    final history = _requirements.putIfAbsent(leadId, () => []);
+    history.insert(
+      0,
+      LeadRequirementItem(
+        id: 'req-${++_seq}',
+        outcome: outcome,
+        outcomeDisplay: withRequirement
+            ? 'Con requerimiento'
+            : 'Sin requerimiento',
+        channel: channel,
+        channelDisplay: contactChannelLabels[channel] ?? channel,
+        text: requirementText ?? '',
+        reason: reason ?? '',
+        dueDate: next.requirementDueDate,
+        assignedToName: next.requirementAssignedToName ?? '',
+        created: DateTime.now(),
+      ),
+    );
     return next;
   }
 
@@ -879,7 +1187,7 @@ class FixtureCrmRepository extends CrmRepository {
       discountStatus: 'approved',
       total: 28600000,
       version: 2,
-      validUntil: '2026-12-15',
+      validUntil: '2035-12-31',
       opportunityId: 'opp-1',
       clientName: 'APR Valle del Itata',
       observation: 'Telemetría de pozo y puesta en marcha.',

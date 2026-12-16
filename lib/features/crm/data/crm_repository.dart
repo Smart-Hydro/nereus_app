@@ -6,7 +6,14 @@ import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/nubox_import.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/domain/lead_calendar.dart';
+import 'package:nereus_app/features/crm/domain/lead_funnel.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/domain/lead_pending.dart';
+import 'package:nereus_app/features/crm/domain/weekly_summary.dart';
+import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
+import 'package:nereus_app/features/crm/domain/lead_performance.dart';
+import 'package:nereus_app/features/crm/domain/lead_requirement.dart';
 
 /// Fecha civil de hoy en America/Santiago (YYYY-MM-DD).
 ///
@@ -94,23 +101,143 @@ class CrmRepository {
     }
   }
 
+  /// Edita una fuente: nombre, color o activo. Desactivar no borra la fuente.
+  Future<LeadSourceItem> updateLeadSource({
+    required String id,
+    String? name,
+    String? color,
+    bool? isActive,
+  }) async {
+    try {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        '/api/crm/lead-sources/$id/',
+        data: {
+          if (name != null) 'name': name,
+          if (color != null) 'color': color,
+          if (isActive != null) 'is_active': isActive,
+        },
+      );
+      return LeadSourceItem.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<List<LeadItem>> leads({
     String? status,
     String? search,
     String? sourceId,
+    String? createdFrom,
+    String? createdTo,
+  }) async {
+    try {
+      // Todas las páginas: el tablero no puede dejar prospectos fuera.
+      final items = <LeadItem>[];
+      for (var page = 1; ; page++) {
+        final response = await _dio.get<dynamic>(
+          '/api/crm/leads/',
+          queryParameters: {
+            'page': page,
+            'page_size': 100,
+            'ordering': '-created',
+            if (status != null && status.isNotEmpty) 'status': status,
+            if (search != null && search.isNotEmpty) 'search': search,
+            if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
+            if (createdFrom != null) 'created_from': createdFrom,
+            if (createdTo != null) 'created_to': createdTo,
+          },
+        );
+        final data = response.data;
+        final results = asResults(data);
+        items.addAll(results.map(LeadItem.fromJson));
+        if (results.isEmpty || data is! Map || data['next'] == null) break;
+      }
+      return items;
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Prospectos con requerimiento asignado a la persona que consulta.
+  Future<List<LeadPendingItem>> myPending() async {
+    try {
+      final items = <LeadPendingItem>[];
+      for (var page = 1; ; page++) {
+        final response = await _dio.get<dynamic>(
+          '/api/crm/leads/my_pending/',
+          queryParameters: {'page': page, 'page_size': 100},
+        );
+        final data = response.data;
+        final results = asResults(data);
+        items.addAll(results.map(LeadPendingItem.fromJson));
+        if (results.isEmpty || data is! Map || data['next'] == null) break;
+      }
+      return items;
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Embudo acumulado; `created_from`/`created_to` opcionales (YYYY-MM-DD).
+  Future<LeadFunnel> leadFunnel({
+    String? createdFrom,
+    String? createdTo,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/funnel/',
+        queryParameters: {
+          if (createdFrom != null) 'created_from': createdFrom,
+          if (createdTo != null) 'created_to': createdTo,
+        },
+      );
+      return LeadFunnel.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Eventos del calendario (máximo 62 días; `from` y `to` obligatorios).
+  Future<List<LeadCalendarEvent>> calendarEvents({
+    required String from,
+    required String to,
+    String? leadId,
   }) async {
     try {
       final response = await _dio.get<dynamic>(
-        '/api/crm/leads/',
+        '/api/crm/leads/calendar/',
         queryParameters: {
-          'page_size': 100,
-          'ordering': '-created',
-          if (status != null && status.isNotEmpty) 'status': status,
-          if (search != null && search.isNotEmpty) 'search': search,
-          if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
+          'from': from,
+          'to': to,
+          if (leadId != null) 'lead_id': leadId,
         },
       );
-      return asResults(response.data).map(LeadItem.fromJson).toList();
+      return asResults(response.data).map(LeadCalendarEvent.fromJson).toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Resumen de la semana (`days` = 7 o 30).
+  Future<WeeklySummary> weeklySummary({int days = 7}) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/weekly_summary/',
+        queryParameters: {'days': days},
+      );
+      return WeeklySummary.fromJson(response.data ?? const {}, days: days);
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Tiempo y esfuerzo del prospecto (sin costo monetario).
+  Future<LeadPerformance> leadPerformance(String id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/$id/performance/',
+      );
+      return LeadPerformance.fromJson(response.data ?? const {});
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
@@ -127,6 +254,25 @@ class CrmRepository {
     }
   }
 
+  Future<LeadRequirementPage> leadRequirements(
+    String id, {
+    int page = 1,
+  }) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/leads/$id/requirements/',
+        queryParameters: {'page': page},
+      );
+      final data = response.data;
+      return (
+        items: asResults(data).map(LeadRequirementItem.fromJson).toList(),
+        hasMore: data is Map && data['next'] != null,
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<LeadItem> createLead({
     required String firstName,
     String? lastName,
@@ -137,6 +283,8 @@ class CrmRepository {
     String? sourceId,
     int score = 0,
     LeadLinks? links,
+    String? region,
+    String? commune,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -150,6 +298,8 @@ class CrmRepository {
           'notes': notes ?? '',
           'status': 'NEW',
           'score': score,
+          if (region != null) 'region': region,
+          if (commune != null) 'commune': commune,
           if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
           ...?links?.toBody(),
         },
@@ -172,17 +322,23 @@ class CrmRepository {
     String? status,
     int? score,
     LeadLinks? links,
+    String? priority,
+    String? region,
+    String? commune,
   }) async {
     try {
       final response = await _dio.patch<Map<String, dynamic>>(
         '/api/crm/leads/$id/',
         data: {
           'first_name': firstName,
+          if (priority != null) 'priority': priority,
           if (lastName != null) 'last_name': lastName,
           if (email != null) 'email': email,
           if (phone != null) 'phone': phone,
           if (company != null) 'company': company,
           if (notes != null) 'notes': notes,
+          if (region != null) 'region': region,
+          if (commune != null) 'commune': commune,
           if (sourceId != null) 'source': sourceId.isEmpty ? null : sourceId,
           if (status != null) 'status': status,
           if (score != null) 'score': score,
@@ -593,6 +749,7 @@ class CrmRepository {
     String? reason,
     DateTime? requirementDueDate,
     String? requirementAssignedToId,
+    String? priority,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -600,6 +757,7 @@ class CrmRepository {
         data: {
           'channel': channel,
           'outcome': outcome,
+          if (priority != null) 'priority': priority,
           if (requirementText != null) 'requirement_text': requirementText,
           if (requirementDueDate != null)
             'requirement_due_date': _isoDate(requirementDueDate),

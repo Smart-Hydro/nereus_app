@@ -104,7 +104,7 @@ void main() {
     expect(diff.changed.first.after, '2');
     expect(
       '${quoteDiffFieldLabel(diff.changed.first.field)}: '
-      '${diff.changed.first.before} → ${diff.changed.first.after}',
+          '${diff.changed.first.before} → ${diff.changed.first.after}',
       'Cantidad: 1 → 2',
     );
     expect(diff.totalBefore, 1000);
@@ -292,7 +292,10 @@ void main() {
     expect(project.kildeHandoff!.equipment, isEmpty);
     expect(project.kildeHandoff!.surveyTitle, 'Ficha Itata');
     expect(project.kildeHandoff!.closedRfis.single.answer, 'Sí');
-    expect(OpsProject.fromJson(const {'id': 1, 'name': 'Solo'}).kildeHandoff, isNull);
+    expect(
+      OpsProject.fromJson(const {'id': 1, 'name': 'Solo'}).kildeHandoff,
+      isNull,
+    );
   });
 
   testWidgets('versiones muestra el cambio y la v1 tal como quedó', (
@@ -463,7 +466,10 @@ void main() {
     expect(find.textContaining('Hito Strøm: instalación'), findsOneWidget);
     expect(find.textContaining('Fecha 28-10-2026'), findsOneWidget);
     expect(find.textContaining('Responsable Héctor Muñoz'), findsWidgets);
-    expect(find.textContaining('Hito Strøm: capacitación Ikolu'), findsOneWidget);
+    expect(
+      find.textContaining('Hito Strøm: capacitación Ikolu'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Responsable Martín Soto'), findsOneWidget);
   });
 

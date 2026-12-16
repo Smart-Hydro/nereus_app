@@ -90,48 +90,51 @@ void main() {
     );
   });
 
-  testWidgets('cotizaciones muestra solo subir PDF y el enlace para compartir', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'cotizaciones muestra solo subir PDF y el enlace para compartir',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          dataModeProvider.overrideWithValue(NereusDataMode.fixture),
-          sessionProvider.overrideWith(_AdminSession.new),
-          customerClientsProvider.overrideWith(
-            (ref) async => const [
-              ClientItem(id: '1', name: 'Agrícola Santa Rosa SpA'),
-            ],
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+            sessionProvider.overrideWith(_AdminSession.new),
+            customerClientsProvider.overrideWith(
+              (ref) async => const [
+                ClientItem(id: '1', name: 'Agrícola Santa Rosa SpA'),
+              ],
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const KildeQuotesScreen(),
           ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.dark(),
-          home: const KildeQuotesScreen(),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Nueva cotización'), findsNothing);
-    expect(find.text('Subir cotización (PDF)'), findsOneWidget);
-    expect(find.byTooltip('Más acciones'), findsWidgets);
-    await tester.tap(find.byTooltip('Más acciones').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Copiar enlace'), findsOneWidget);
-    expect(find.text('Vista pública'), findsOneWidget);
-    expect(find.text('Descargar resumen'), findsOneWidget);
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('/cotizacion/q-1042?demo=1'),
-      findsOneWidget,
-    );
-  });
+      expect(find.text('Nueva cotización'), findsNothing);
+      expect(find.text('Subir cotización (PDF)'), findsOneWidget);
+      expect(find.byTooltip('Más acciones'), findsWidgets);
+      await tester.tap(find.byTooltip('Más acciones').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Copiar enlace'), findsOneWidget);
+      expect(find.text('Vista pública'), findsOneWidget);
+      expect(find.text('Descargar resumen'), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('/cotizacion/q-1042?demo=1'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('la vista pública descarga y aprueba la cotización', (
     tester,

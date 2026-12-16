@@ -41,9 +41,9 @@ void main() {
 class _SessionOverride extends Session {
   @override
   FutureOr<AuthSession> build() => const AuthSession(
-        token: 't',
-        branchId: '1',
-      );
+    token: 't',
+    branchId: '1',
+  );
 }
 
 class _DashboardOverride extends Dashboard {

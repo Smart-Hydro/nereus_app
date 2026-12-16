@@ -207,6 +207,8 @@ class _Crm extends CrmRepository {
     String? sourceId,
     int score = 0,
     LeadLinks? links,
+    String? region,
+    String? commune,
   }) async {
     final failure = error;
     if (failure != null) throw failure;

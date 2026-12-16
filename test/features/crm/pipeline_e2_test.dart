@@ -124,6 +124,11 @@ void main() {
     final repo = container.read(crmRepositoryProvider);
     final before = (await repo.opportunities()).length;
 
+    await tester.tap(find.text('Lista'));
+    await tester.pumpAndSettle();
+    // En la tabla la acción vive en el menú de la fila.
+    await tester.tap(find.byTooltip('Acciones del prospecto').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Crear oportunidad').first);
     await tester.pumpAndSettle();
     // El botón queda bajo el pliegue de la hoja.

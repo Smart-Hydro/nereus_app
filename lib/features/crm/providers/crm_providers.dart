@@ -4,6 +4,11 @@ import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/data/fixture_crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/lead_calendar.dart';
+import 'package:nereus_app/features/crm/domain/lead_funnel.dart';
+import 'package:nereus_app/features/crm/domain/lead_performance.dart';
+import 'package:nereus_app/features/crm/domain/lead_pending.dart';
+import 'package:nereus_app/features/crm/domain/weekly_summary.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'crm_providers.g.dart';
@@ -31,9 +36,53 @@ Future<List<FollowUpCategoryItem>> followUpCategories(Ref ref) {
   return ref.watch(crmRepositoryProvider).followUpCategories();
 }
 
+/// Rango `YYYY-MM-DD` de creación (nulo = sin límite).
+typedef LeadCreatedRange = ({String? from, String? to});
+
 @Riverpod(retry: nereusNoRetry)
-Future<List<LeadItem>> leads(Ref ref) {
-  return ref.watch(crmRepositoryProvider).leads();
+Future<List<LeadItem>> leads(Ref ref, LeadCreatedRange range) {
+  return ref
+      .watch(crmRepositoryProvider)
+      .leads(createdFrom: range.from, createdTo: range.to);
+}
+
+@Riverpod(retry: nereusNoRetry)
+Future<List<LeadPendingItem>> myPending(Ref ref) {
+  return ref.watch(crmRepositoryProvider).myPending();
+}
+
+@Riverpod(retry: nereusNoRetry)
+Future<WeeklySummary> weeklySummary(Ref ref, int days) {
+  return ref.watch(crmRepositoryProvider).weeklySummary(days: days);
+}
+
+@Riverpod(retry: nereusNoRetry)
+Future<LeadFunnel> leadFunnel(Ref ref, LeadCreatedRange range) {
+  return ref
+      .watch(crmRepositoryProvider)
+      .leadFunnel(createdFrom: range.from, createdTo: range.to);
+}
+
+/// Rango `from`/`to` en YYYY-MM-DD, más prospecto opcional.
+typedef LeadCalendarQuery = ({String from, String to, String? leadId});
+
+@Riverpod(retry: nereusNoRetry)
+Future<List<LeadCalendarEvent>> calendarEvents(
+  Ref ref,
+  LeadCalendarQuery query,
+) {
+  return ref
+      .watch(crmRepositoryProvider)
+      .calendarEvents(
+        from: query.from,
+        to: query.to,
+        leadId: query.leadId,
+      );
+}
+
+@Riverpod(retry: nereusNoRetry)
+Future<LeadPerformance> leadPerformance(Ref ref, String leadId) {
+  return ref.watch(crmRepositoryProvider).leadPerformance(leadId);
 }
 
 @Riverpod(retry: nereusNoRetry)

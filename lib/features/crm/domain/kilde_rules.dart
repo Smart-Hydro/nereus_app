@@ -44,8 +44,7 @@ KildeQuote? acceptedQuoteWithPo(
 bool showDiscountDecision({
   required String? roleCode,
   required String discountStatus,
-}) =>
-    kildeIsLead(roleCode) && discountStatus == 'pending';
+}) => kildeIsLead(roleCode) && discountStatus == 'pending';
 
 /// Texto que ve el vendedor mientras el Líder no decide el descuento.
 const pendingDiscountLabel = 'Descuento pendiente de aprobación';
@@ -54,19 +53,20 @@ const pendingDiscountLabel = 'Descuento pendiente de aprobación';
 bool quoteSendBlocked({
   required String discountStatus,
   required bool blockingRfiOpen,
-}) =>
-    discountStatus == 'pending' || blockingRfiOpen;
+}) => discountStatus == 'pending' || blockingRfiOpen;
 
 /// R-09: el botón existe solo para el Líder y se apaga sin ficha, cotización aceptada y OC.
 bool deriveEnabled({
   required String? roleCode,
   required bool hasSurvey,
   required bool hasAcceptedQuoteWithPo,
-}) =>
-    kildeIsLead(roleCode) && hasSurvey && hasAcceptedQuoteWithPo;
+}) => kildeIsLead(roleCode) && hasSurvey && hasAcceptedQuoteWithPo;
 
-bool stageIsLost({required bool isClosed, required bool isWon, required String name}) =>
-    (isClosed && !isWon) || name.toLowerCase().contains('perdid');
+bool stageIsLost({
+  required bool isClosed,
+  required bool isWon,
+  required String name,
+}) => (isClosed && !isWon) || name.toLowerCase().contains('perdid');
 
 /// Texto del botón Aceptar cuando la vigencia ya pasó.
 const expiredQuoteAcceptLabel = 'Vencida: crea una versión nueva';
@@ -103,8 +103,11 @@ bool quoteIsExpired(String? validUntil, {DateTime? today}) {
   return day.isBefore(todayDay);
 }
 
-bool quoteShowsExpired({required String status, required String? validUntil, DateTime? today}) =>
-    status == 'expired' || quoteIsExpired(validUntil, today: today);
+bool quoteShowsExpired({
+  required String status,
+  required String? validUntil,
+  DateTime? today,
+}) => status == 'expired' || quoteIsExpired(validUntil, today: today);
 
 /// R-07: la OC se registra sobre la cotización aceptada.
 bool canRegisterClientPo(String status) => status == 'accepted';

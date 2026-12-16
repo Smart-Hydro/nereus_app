@@ -215,9 +215,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Cierre esperado'),
           subtitle: Text(
-            close == null
-                ? 'Sin fecha'
-                : NereusFormat.dateOf(close),
+            close == null ? 'Sin fecha' : NereusFormat.dateOf(close),
           ),
           trailing: const Icon(Icons.event),
           onTap: _pickDate,

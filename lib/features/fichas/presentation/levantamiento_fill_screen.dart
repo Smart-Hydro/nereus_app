@@ -26,10 +26,18 @@ class LevantamientoFillScreen extends ConsumerStatefulWidget {
     super.key,
     required this.surveyId,
     this.clientId,
+    this.onSaved,
+    this.onDirtyChanged,
   });
 
   final String surveyId;
   final String? clientId;
+
+  /// Si se pasa, se llama en vez de navegar tras guardar (uso embebido).
+  final VoidCallback? onSaved;
+
+  /// Avisa cuando hay respuestas sin guardar (`true`) o cuando se guardan (`false`).
+  final ValueChanged<bool>? onDirtyChanged;
 
   @override
   ConsumerState<LevantamientoFillScreen> createState() =>
@@ -43,6 +51,13 @@ class _LevantamientoFillScreenState
   final _contact = TextEditingController();
   String? _clientId;
   bool _busy = false;
+  bool _dirty = false;
+
+  void _markDirty() {
+    if (_dirty) return;
+    _dirty = true;
+    widget.onDirtyChanged?.call(true);
+  }
 
   @override
   void initState() {
@@ -127,8 +142,10 @@ class _LevantamientoFillScreenState
                                 },
                                 onChanged: isReadOnly
                                     ? null
-                                    : (value) =>
-                                          setState(() => _clientId = value),
+                                    : (value) {
+                                        setState(() => _clientId = value);
+                                        _markDirty();
+                                      },
                               ),
                       ),
                       const SizedBox(height: 12),
@@ -136,6 +153,7 @@ class _LevantamientoFillScreenState
                         child: TextField(
                           controller: _contact,
                           enabled: !isReadOnly,
+                          onChanged: (_) => _markDirty(),
                           maxLength: 200,
                           decoration: const InputDecoration(
                             labelText: 'Contacto en terreno (opcional)',
@@ -236,6 +254,7 @@ class _LevantamientoFillScreenState
       _answers[question.id] = value;
       _errors[question.id] = validateAnswer(question, value);
     });
+    _markDirty();
   }
 
   bool _validateAll(List<LevantamientoQuestion> questions) {
@@ -287,12 +306,18 @@ class _LevantamientoFillScreenState
           );
       ref.invalidate(clientFichaValuesProvider(clientId));
       if (!mounted) return;
+      _dirty = false;
+      widget.onDirtyChanged?.call(false);
       showFriendlyOk(
         context,
         result.applied == 0
             ? 'Guardado. Completa al menos un campo para verlo en la ficha.'
             : 'Guardado. ${result.applied} dato${result.applied == 1 ? '' : 's'} en la ficha.',
       );
+      if (widget.onSaved != null) {
+        widget.onSaved!();
+        return;
+      }
       // Con empresa vuelve a la tabla, donde ya se puede cotizar.
       context.go(
         survey.clientId == null ? '/clients/$clientId' : '/levantamientos',

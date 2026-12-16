@@ -76,18 +76,19 @@ class _PipelineBody extends StatelessWidget {
 
     List<OpportunityItem> inStage(OpportunityStageItem stage) =>
         stage.id == '__orphan__'
-            ? orphans
-            : [
-                for (final item in items)
-                  if (item.stageId == stage.id) item,
-              ];
+        ? orphans
+        : [
+            for (final item in items)
+              if (item.stageId == stage.id) item,
+          ];
 
     if (wide) {
-      return _StageColumns(
+      return KanbanColumns(
         count: effectiveStages.length,
         builder: (context, index) {
           final stage = effectiveStages[index];
           return _Column(
+            scrollable: true,
             stage: stage,
             stages: stageList,
             items: inStage(stage),
@@ -169,8 +170,6 @@ class _EmptyStages extends StatelessWidget {
   }
 }
 
-/// Kanban column styled 1:1 after `nereus_smarthydro/src/routes/crm.tsx`
-/// (`rounded-2xl border border-line bg-surface-2/60 p-3`).
 class _Column extends StatelessWidget {
   const _Column({
     required this.stage,
@@ -178,6 +177,7 @@ class _Column extends StatelessWidget {
     required this.items,
     required this.onOpen,
     required this.onMove,
+    this.scrollable = false,
   });
 
   final OpportunityStageItem stage;
@@ -185,94 +185,34 @@ class _Column extends StatelessWidget {
   final List<OpportunityItem> items;
   final ValueChanged<String> onOpen;
   final void Function(String id, String stageId)? onMove;
+  final bool scrollable;
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final surface2 = dark ? NereusTokens.darkRaised : NereusTokens.surface2;
-    final line = dark ? NereusTokens.darkLine : NereusTokens.line;
-    final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
     final color = colorFromHex(stage.color);
     final total = items.fold<double>(0, (acc, e) => acc + e.estimatedValue);
     final canAcceptDrop = onMove != null && stage.id != '__orphan__';
 
-    return DragTarget<OpportunityItem>(
-      onWillAcceptWithDetails: (details) =>
-          canAcceptDrop && details.data.stageId != stage.id,
-      onAcceptWithDetails: (details) => onMove!(details.data.id, stage.id),
-      builder: (context, candidateData, _) {
-        final hovering = candidateData.isNotEmpty;
-        return AnimatedContainer(
-          duration: NereusTokens.fast,
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: hovering
-                ? color.withValues(alpha: 0.1)
-                : surface2.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(NereusTokens.radiusLg),
-            border: Border.all(
-              color: hovering ? color : line,
-              width: hovering ? 1.6 : 1,
-            ),
+    return KanbanColumn<OpportunityItem>(
+      title: stage.name,
+      color: color,
+      trailing: stage.id != '__orphan__' ? '${stage.probability}%' : null,
+      summary:
+          '${items.length} ${items.length == 1 ? 'negocio' : 'negocios'} · ${clp(total)}',
+      emptyText: 'Sin oportunidades',
+      scrollable: scrollable,
+      canAccept: (item) => canAcceptDrop && item.stageId != stage.id,
+      onAccept: (item) => onMove!(item.id, stage.id),
+      children: [
+        for (final item in items)
+          _DealCard(
+            item: item,
+            stages: stages,
+            stageColor: color,
+            onTap: () => onOpen(item.id),
+            onMove: onMove,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      stage.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  if (stage.id != '__orphan__')
-                    Text(
-                      '${stage.probability}%',
-                      style: TextStyle(fontSize: 11.5, color: muted),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${items.length} ${items.length == 1 ? 'negocio' : 'negocios'} · ${clp(total)}',
-                style: TextStyle(fontSize: 11.5, color: muted),
-              ),
-              const SizedBox(height: 10),
-              if (items.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'Sin oportunidades',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: muted),
-                  ),
-                )
-              else
-                for (final item in items) ...[
-                  _DealCard(
-                    item: item,
-                    stages: stages,
-                    stageColor: color,
-                    onTap: () => onOpen(item.id),
-                    onMove: onMove,
-                  ),
-                  const SizedBox(height: 8),
-                ],
-            ],
-          ),
-        );
-      },
+      ],
     );
   }
 }
@@ -404,6 +344,7 @@ class _DealCard extends StatelessWidget {
     if (onMove == null || context.screenWidth < 960) return card;
     return Draggable<OpportunityItem>(
       data: item,
+      affinity: Axis.horizontal,
       feedback: Material(
         color: Colors.transparent,
         child: SizedBox(width: 272, child: Opacity(opacity: 0.92, child: card)),

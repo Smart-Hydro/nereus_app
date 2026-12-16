@@ -1,41 +1,51 @@
-part of 'pipeline_screen.dart';
+import 'package:flutter/material.dart';
 
 const _columnGap = 12.0;
 const _columnMinWidth = 260.0;
 const _columnMaxWidth = 340.0;
 
 /// Columnas que caben enteras en [available] píxeles y el ancho de cada una.
-@visibleForTesting
 ({int perPage, double width}) pipelineColumnLayout(
   double available,
-  int count,
-) {
-  final fit = ((available + _columnGap) / (_columnMinWidth + _columnGap))
+  int count, {
+  double minWidth = _columnMinWidth,
+}) {
+  final fit = ((available + _columnGap) / (minWidth + _columnGap))
       .floor()
       .clamp(1, count);
   final width = ((available - (fit - 1) * _columnGap) / fit).clamp(
-    _columnMinWidth,
+    minWidth,
     _columnMaxWidth,
   );
   return (perPage: fit, width: width);
 }
 
-/// Etapas en columnas horizontales.
+/// Columnas de un tablero (Pipeline y Prospectos) en horizontal.
 ///
 /// El ancho se ajusta para que en pantalla quepa un número entero de columnas
 /// (nunca una cortada a la mitad). Si hay más etapas que las que caben, la
 /// barra de desplazamiento queda visible y las flechas mueven una página.
-class _StageColumns extends StatefulWidget {
-  const _StageColumns({required this.count, required this.builder});
+class KanbanColumns extends StatefulWidget {
+  const KanbanColumns({
+    super.key,
+    required this.count,
+    required this.builder,
+    this.noun = 'etapas',
+    this.minWidth = _columnMinWidth,
+  });
+
+  /// Plural femenino de las columnas: "etapas", "columnas".
+  final String noun;
+  final double minWidth;
 
   final int count;
   final Widget Function(BuildContext context, int index) builder;
 
   @override
-  State<_StageColumns> createState() => _StageColumnsState();
+  State<KanbanColumns> createState() => _KanbanColumnsState();
 }
 
-class _StageColumnsState extends State<_StageColumns> {
+class _KanbanColumnsState extends State<KanbanColumns> {
   final _controller = ScrollController();
 
   @override
@@ -64,6 +74,7 @@ class _StageColumnsState extends State<_StageColumns> {
         final (:perPage, :width) = pipelineColumnLayout(
           available,
           widget.count,
+          minWidth: widget.minWidth,
         );
         final overflow = widget.count > perPage;
         final pageExtent = perPage * (width + _columnGap);
@@ -76,17 +87,17 @@ class _StageColumnsState extends State<_StageColumns> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Text(
-                      '${widget.count} etapas',
+                      '${widget.count} ${widget.noun}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     IconButton(
-                      tooltip: 'Etapas anteriores',
+                      tooltip: '${_capital(widget.noun)} anteriores',
                       visualDensity: VisualDensity.compact,
                       onPressed: () => _page(-1, pageExtent),
                       icon: const Icon(Icons.chevron_left),
                     ),
                     IconButton(
-                      tooltip: 'Etapas siguientes',
+                      tooltip: '${_capital(widget.noun)} siguientes',
                       visualDensity: VisualDensity.compact,
                       onPressed: () => _page(1, pageExtent),
                       icon: const Icon(Icons.chevron_right),
@@ -117,3 +128,5 @@ class _StageColumnsState extends State<_StageColumns> {
     );
   }
 }
+
+String _capital(String text) => text[0].toUpperCase() + text.substring(1);

@@ -53,9 +53,9 @@ void main() {
 class _AdminSession extends Session {
   @override
   FutureOr<AuthSession> build() => const AuthSession(
-        token: 't',
-        branchId: '1',
-        enabledApps: ['customers'],
-        branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
-      );
+    token: 't',
+    branchId: '1',
+    enabledApps: ['customers'],
+    branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
+  );
 }

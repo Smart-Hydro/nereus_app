@@ -18,7 +18,8 @@ class HomeScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider).value;
     final overview = ref.watch(dashboardProvider);
     final isClient = session?.isClient ?? true;
-    final name = session?.currentBranch?.branchName ??
+    final name =
+        session?.currentBranch?.branchName ??
         session?.user?.fullName ??
         'Smart Hydro';
 
@@ -65,8 +66,8 @@ class HomeScreen extends ConsumerWidget {
                         final cols = constraints.maxWidth >= 900
                             ? 4
                             : constraints.maxWidth >= 560
-                                ? 2
-                                : 1;
+                            ? 2
+                            : 1;
                         const gap = 12.0;
                         final width =
                             (constraints.maxWidth - gap * (cols - 1)) / cols;
@@ -106,7 +107,8 @@ class HomeScreen extends ConsumerWidget {
                             _Kpi(
                               label: 'En línea',
                               value: '${data.online}',
-                              hint: '${data.total} registrados · ${data.offline} sin señal',
+                              hint:
+                                  '${data.total} registrados · ${data.offline} sin señal',
                               tone: NereusTokens.emerald,
                               onTap: () => context.go('/devices'),
                             ),
@@ -378,9 +380,9 @@ class _Kpi extends StatelessWidget {
           Text(
             value,
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: tone,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: tone,
+              fontWeight: FontWeight.w600,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

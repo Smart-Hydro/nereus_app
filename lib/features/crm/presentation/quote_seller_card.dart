@@ -90,12 +90,14 @@ class QuoteSellerCard extends StatelessWidget {
                 if (row.status.isNotEmpty) quoteStatusLabel(row.status),
                 if (expired) 'Vencida',
                 clp(row.total),
-                if (row.validUntil != null) 'vigente hasta ${NereusFormat.date(row.validUntil)}',
+                if (row.validUntil != null)
+                  'vigente hasta ${NereusFormat.date(row.validUntil)}',
                 if (pending) pendingDiscountLabel,
                 if (row.discountStatus == 'approved') 'descuento aprobado',
                 if (row.discountStatus == 'rejected') 'descuento rechazado',
                 if (row.receptionConfirmed) 'recepción confirmada',
-                if (row.responseOn != null) 'respuesta ${NereusFormat.date(row.responseOn)}',
+                if (row.responseOn != null)
+                  'respuesta ${NereusFormat.date(row.responseOn)}',
                 if (row.poNumber != null) 'OC ${row.poNumber}',
               ].join(' · '),
               style: TextStyle(color: ink, fontSize: 13.5, height: 1.4),

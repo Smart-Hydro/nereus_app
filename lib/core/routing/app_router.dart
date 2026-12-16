@@ -13,7 +13,9 @@ import 'package:nereus_app/features/crm/presentation/cotizacion_public_screen.da
 import 'package:nereus_app/features/crm/presentation/kilde_quotes_screen.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_screen.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_screen.dart';
+import 'package:nereus_app/features/crm/presentation/my_pending_screen.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
+import 'package:nereus_app/features/crm/presentation/weekly_summary_screen.dart';
 import 'package:nereus_app/features/customers/presentation/clients_screen.dart';
 import 'package:nereus_app/features/fichas/presentation/client_360_screen.dart';
 import 'package:nereus_app/features/fichas/presentation/ficha_admin_screen.dart';
@@ -178,11 +180,21 @@ GoRouter appRouter(Ref ref) {
               ),
               GoRoute(
                 path: '/prospectos',
-                builder: (_, __) => const ProspectosScreen(),
+                builder: (_, state) => ProspectosScreen(
+                  initialLeadId: state.uri.queryParameters['lead'],
+                ),
               ),
               GoRoute(
                 path: '/kilde/indicadores',
                 builder: (_, __) => const KildeIndicatorsScreen(),
+              ),
+              GoRoute(
+                path: '/kilde/pendientes',
+                builder: (_, __) => const MyPendingScreen(),
+              ),
+              GoRoute(
+                path: '/kilde/resumen-semanal',
+                builder: (_, __) => const WeeklySummaryScreen(),
               ),
               GoRoute(
                 path: '/kilde/equipo',
