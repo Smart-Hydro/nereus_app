@@ -1,8 +1,9 @@
 part of 'prospectos_screen.dart';
 
-/// Filtro por fecha de creación: presets, rango personalizado y limpiar.
-class _DateRangeBar extends StatelessWidget {
-  const _DateRangeBar({
+/// Rango por fecha de creación en un solo botón: presets, personalizado y
+/// "todas las fechas".
+class _DateRangeButton extends StatelessWidget {
+  const _DateRangeButton({
     required this.range,
     required this.today,
     required this.onChanged,
@@ -12,85 +13,65 @@ class _DateRangeBar extends StatelessWidget {
   final DateTime today;
   final ValueChanged<LeadDateRange> onChanged;
 
-  Future<void> _pick(BuildContext context, {required bool isFrom}) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: (isFrom ? range.from : range.to) ?? today,
-      firstDate: DateTime(2020),
-      lastDate: today.add(const Duration(days: 366)),
-      helpText: isFrom ? 'Creados desde' : 'Creados hasta',
-      confirmText: 'Aplicar',
-      cancelText: 'Cancelar',
-    );
-    if (picked == null) return;
-    var from = isFrom
-        ? DateTime(picked.year, picked.month, picked.day)
-        : range.from;
-    var to = isFrom
-        ? range.to
-        : DateTime(picked.year, picked.month, picked.day);
-    // Un extremo nunca queda después del otro.
-    if (from != null && to != null && from.isAfter(to)) {
-      if (isFrom) {
-        to = from;
-      } else {
-        from = to;
-      }
-    }
-    onChanged(LeadDateRange(from: from, to: to));
+  Future<DateTime?> _pick(
+    BuildContext context,
+    DateTime? initial,
+    String help,
+  ) => showDatePicker(
+    context: context,
+    initialDate: initial ?? today,
+    firstDate: DateTime(2020),
+    lastDate: today.add(const Duration(days: 366)),
+    helpText: help,
+    confirmText: 'Aplicar',
+    cancelText: 'Cancelar',
+  );
+
+  Future<void> _custom(BuildContext context) async {
+    final from = await _pick(context, range.from, 'Creados desde');
+    if (from == null || !context.mounted) return;
+    final to = await _pick(context, range.to ?? from, 'Creados hasta');
+    if (to == null) return;
+    var a = DateTime(from.year, from.month, from.day);
+    var b = DateTime(to.year, to.month, to.day);
+    if (a.isAfter(b)) (a, b) = (b, a);
+    onChanged(LeadDateRange(from: a, to: b));
   }
 
   @override
   Widget build(BuildContext context) {
     final selected = range.matchingPreset(today);
-    final from = range.from;
-    final to = range.to;
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
+    return MenuAnchor(
+      menuChildren: [
         for (final preset in LeadDatePreset.values)
-          Tooltip(
-            message: 'Creados en los últimos ${preset.label.toLowerCase()}',
-            child: FilterPill(
-              label: preset.label,
-              selected: selected == preset,
-              onTap: () => onChanged(LeadDateRange.preset(preset, today)),
+          MenuItemButton(
+            leadingIcon: Icon(
+              selected == preset ? Icons.check : null,
+              size: 16,
+            ),
+            onPressed: () => onChanged(LeadDateRange.preset(preset, today)),
+            child: Text(
+              preset == LeadDatePreset.all ? 'Todas las fechas' : preset.label,
             ),
           ),
-        OutlinedButton.icon(
-          onPressed: () => _pick(context, isFrom: true),
-          icon: const Icon(Icons.calendar_today_outlined, size: 14),
-          style: _compactButton,
-          label: Text(
-            from == null ? 'Desde' : 'Desde ${NereusFormat.dateOf(from)}',
-          ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.date_range_outlined, size: 16),
+          onPressed: () => _custom(context),
+          child: const Text('Personalizado…'),
         ),
-        OutlinedButton.icon(
-          onPressed: () => _pick(context, isFrom: false),
-          icon: const Icon(Icons.event_outlined, size: 14),
-          style: _compactButton,
-          label: Text(
-            to == null ? 'Hasta' : 'Hasta ${NereusFormat.dateOf(to)}',
-          ),
-        ),
-        if (!range.isAll)
-          TextButton.icon(
-            onPressed: () => onChanged(LeadDateRange.all),
-            icon: const Icon(Icons.close_rounded, size: 14),
-            style: _compactButton,
-            label: const Text('Limpiar'),
-          ),
       ],
+      builder: (context, controller, _) => OutlinedButton.icon(
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+        icon: const Icon(Icons.calendar_today_outlined, size: 14),
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(0, 40)),
+        ),
+        label: Text(range.isAll ? 'Fechas' : range.label),
+      ),
     );
   }
 }
-
-const _compactButton = ButtonStyle(
-  minimumSize: WidgetStatePropertyAll(Size(0, 32)),
-  visualDensity: VisualDensity.compact,
-);
 
 /// Estado vacío cuando ningún prospecto cae dentro del rango elegido.
 class _RangeEmpty extends StatelessWidget {

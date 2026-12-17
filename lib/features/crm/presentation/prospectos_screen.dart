@@ -10,7 +10,12 @@ import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/theme/breakpoints.dart';
 import 'package:nereus_app/core/theme/glass.dart';
+import 'package:nereus_app/core/theme/kilde_icons.dart';
+import 'package:nereus_app/core/theme/motion.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/core/widgets/skeleton.dart';
+import 'package:nereus_app/core/widgets/water_effects.dart';
+import 'package:nereus_app/core/widgets/water_tabs.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
@@ -28,13 +33,17 @@ import 'package:nereus_app/features/crm/domain/lead_effort.dart';
 import 'package:nereus_app/features/crm/domain/lead_indicators.dart';
 import 'package:nereus_app/features/crm/domain/lead_funnel.dart';
 import 'package:nereus_app/features/crm/domain/weekly_summary.dart';
-import 'package:nereus_app/features/crm/domain/lead_csv.dart';
 import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
 import 'package:nereus_app/features/crm/domain/lead_next_step.dart';
 import 'package:nereus_app/features/crm/domain/lead_performance.dart';
 import 'package:nereus_app/features/crm/domain/lead_requirement.dart';
 import 'package:nereus_app/features/crm/domain/quote_file.dart';
+import 'package:nereus_app/features/crm/domain/lead_filter.dart';
+import 'package:nereus_app/features/crm/domain/report.dart';
+import 'package:nereus_app/features/crm/domain/report_pdf.dart';
+import 'package:nereus_app/features/crm/domain/report_xlsx.dart';
 import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
+import 'package:nereus_app/features/crm/presentation/lead_filter_bar.dart';
 import 'package:nereus_app/features/crm/presentation/kpi_widgets.dart';
 import 'package:nereus_app/features/crm/presentation/lead_priority_chip.dart';
 import 'package:nereus_app/features/crm/domain/lead_priority.dart';
@@ -79,7 +88,11 @@ part 'prospectos_tools.dart';
 part 'prospectos_widgets.dart';
 
 class ProspectosScreen extends ConsumerStatefulWidget {
-  const ProspectosScreen({super.key, this.initialLeadId});
+  const ProspectosScreen({super.key, this.initialLeadId, this.vista});
+
+  /// Vista activa según `?vista=` (kanban, lista, indicadores, calendario,
+  /// mapa, agenda).
+  final String? vista;
 
   /// Abre directamente la ficha de este prospecto (desde Mis pendientes).
   final String? initialLeadId;
@@ -91,7 +104,7 @@ class ProspectosScreen extends ConsumerStatefulWidget {
 class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
   final _searchCtrl = TextEditingController();
   var _query = '';
-  var _view = _ProspectosView.kanban;
+  late _ProspectosView _view = _ProspectosViewUrl.parse(widget.vista);
 
   bool get _kanban => _view == _ProspectosView.kanban;
 
@@ -101,13 +114,8 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
       _view == _ProspectosView.list ||
       _view == _ProspectosView.directory;
 
-  /// Desde Indicadores: filtra la lista por la etapa tocada.
-  String? _picked;
+  var _filterState = LeadFilter.none;
   var _range = LeadDateRange.all;
-
-  /// Sin filtro elegido: el tablero muestra todas sus columnas y la lista
-  /// solo lo que sigue en gestión.
-  String get _filter => _picked ?? (_kanban ? 'ALL' : 'ACTIVE');
 
   @override
   void initState() {
@@ -128,6 +136,28 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
       await _openDetail(lead, _LeadActions(context, ref, _reload), canWrite);
     } on Object catch (error) {
       if (mounted) showFriendlyError(context, error);
+    }
+  }
+
+  @override
+  void didUpdateWidget(ProspectosScreen old) {
+    super.didUpdateWidget(old);
+    if (old.vista != widget.vista) {
+      _view = _ProspectosViewUrl.parse(widget.vista);
+      _filterState = LeadFilter.none;
+    }
+  }
+
+  void _goView(_ProspectosView view) {
+    // La vista vive en la URL: enlace directo y botón atrás.
+    setState(() {
+      _view = view;
+      _filterState = LeadFilter.none;
+    });
+    final router = GoRouter.maybeOf(context);
+    if (router != null &&
+        router.routeInformationProvider.value.uri.path == '/prospectos') {
+      context.go('/prospectos?vista=${view.slug}');
     }
   }
 
@@ -167,26 +197,6 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
     );
   }
 
-  bool _matchesFilter(LeadItem lead) {
-    return switch (_filter) {
-      'ACTIVE' =>
-        lead.status != 'CONVERTED' &&
-            lead.status != 'ARCHIVED' &&
-            lead.status != 'LOST',
-      'ALL' => true,
-      'NOT_CONTACTED' => lead.notContacted,
-      'CONTACTED_ONLY' => !lead.notContacted,
-      'WITH_OPPORTUNITY' => lead.hasOpportunity,
-      'WITH_REQUIREMENT' => lead.requirementOutcome == 'with_requirement',
-      'WITHOUT_REQUIREMENT' => lead.requirementOutcome == 'without_requirement',
-      'PRIO_URGENT' ||
-      'PRIO_HIGH' ||
-      'PRIO_NORMAL' ||
-      'PRIO_LOW' => lead.priority == _filter.substring(5),
-      _ => lead.status == _filter,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final access = Access(ref.watch(sessionProvider).value);
@@ -208,7 +218,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
     final needle = _query.trim().toLowerCase();
     final items = [
       for (final lead in inScope)
-        if (_matchesFilter(lead))
+        if (_filterState.matches(lead, kanban: _kanban))
           if (needle.isEmpty ||
               lead.name.toLowerCase().contains(needle) ||
               (lead.company?.toLowerCase().contains(needle) ?? false) ||
@@ -222,20 +232,14 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
       body: Column(
         children: [
           PageHeader(
-            title: 'Bitácora de prospectos',
+            kicker: 'Venta / Prospectos / ${_view.label}',
+            title: 'Prospectos',
             subtitle: 'Quién es cada contacto y qué se ha hecho con él',
             actions: [
               IconButton(
                 tooltip: 'Ayuda: columnas, estados y fechas',
                 onPressed: () => _showProspectosHelp(context),
                 icon: const Icon(Icons.help_outline_rounded),
-              ),
-              OutlinedButton.icon(
-                onPressed: items.isEmpty
-                    ? null
-                    : () => _exportLeads(context, items),
-                icon: const Icon(Icons.file_download_outlined, size: 16),
-                label: const Text('Exportar'),
               ),
               if (canWrite)
                 FilledButton.icon(
@@ -245,9 +249,9 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                 ),
             ],
           ),
-          _ViewPills(
+          _ViewTabs(
             view: _view,
-            onChanged: (view) => setState(() => _view = view),
+            onChanged: _goView,
             onSearchFiles: () =>
                 showLeadFileSearch(context, onOpenLead: _openById),
           ),
@@ -257,133 +261,151 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _DateRangeBar(
-                    range: _range,
-                    today: DateTime.now(),
-                    onChanged: (range) => setState(() => _range = range),
-                  ),
-                  if (_showsLeadFilters) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 36,
-                            child: TextField(
-                              controller: _searchCtrl,
-                              onChanged: (v) => setState(() => _query = v),
-                              style: const TextStyle(fontSize: 13),
-                              decoration: InputDecoration(
-                                hintText: context.isCompact
-                                    ? 'Buscar...'
-                                    : 'Buscar por nombre, empresa o correo...',
-                                prefixIcon: const Icon(Icons.search, size: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (_showsLeadFilters)
+                        SizedBox(
+                          width: context.isCompact ? double.infinity : 340,
+                          height: 40,
+                          child: TextField(
+                            controller: _searchCtrl,
+                            onChanged: (v) => setState(() => _query = v),
+                            style: const TextStyle(fontSize: 13),
+                            decoration: InputDecoration(
+                              hintText: context.isCompact
+                                  ? 'Buscar...'
+                                  : 'Buscar por nombre, empresa o correo...',
+                              prefixIcon: const Icon(
+                                KildeIcons.search,
+                                size: 16,
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final entry in [
-                            ('ACTIVE', 'En gestión'),
-                            ('NEW', 'Nuevos'),
-                            ('CONTACTED', 'Contactados'),
-                            ('QUALIFIED', 'Calificados'),
-                            ('NOT_CONTACTED', 'No contactados'),
-                            for (final level in LeadPriority.all)
-                              ('PRIO_${level.code}', level.label),
-                            ('WITH_REQUIREMENT', 'Con requerimiento'),
-                            ('WITHOUT_REQUIREMENT', 'Sin requerimiento'),
-                            ('CONVERTED', 'Clientes'),
-                            ('LOST', 'Perdidos'),
-                            ('ALL', 'Todos'),
-                          ]) ...[
-                            FilterPill(
-                              label: entry.$2,
-                              selected: _filter == entry.$1,
-                              onTap: () => setState(() => _picked = entry.$1),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                        ],
+                      if (_showsLeadFilters)
+                        LeadFilterButton(
+                          filter: _filterState,
+                          kanban: _kanban,
+                          onChanged: (f) => setState(() => _filterState = f),
+                        ),
+                      _DateRangeButton(
+                        range: _range,
+                        today: DateTime.now(),
+                        onChanged: (range) => setState(() => _range = range),
                       ),
+                      _ExportButton(
+                        enabled: _view == _ProspectosView.indicators
+                            ? inScope.isNotEmpty
+                            : items.isNotEmpty,
+                        onExport: (format) {
+                          final now = DateTime.now();
+                          final label = _range.isAll
+                              ? 'Todas las fechas'
+                              : _range.label;
+                          final report = _view == _ProspectosView.indicators
+                              ? indicatorsReport(
+                                  LeadIndicators(inScope, now: now),
+                                  rangeLabel: label,
+                                  now: now,
+                                )
+                              : leadsReport(
+                                  items,
+                                  rangeLabel: label,
+                                  now: now,
+                                );
+                          return _saveReport(context, report, format);
+                        },
+                      ),
+                    ],
+                  ),
+                  if (_showsLeadFilters)
+                    LeadActiveFilters(
+                      filter: _filterState,
+                      kanban: _kanban,
+                      onChanged: (f) => setState(() => _filterState = f),
                     ),
-                  ],
                 ],
               ),
             ),
           Expanded(
-            child: _view == _ProspectosView.indicators
-                ? _IndicatorsView(
-                    range: _range,
-                    leads: inScope,
-                    onOpenLead: _openById,
-                  )
-                : _view == _ProspectosView.map
-                ? ProspectosMapView(
-                    range: (
-                      from: _range.createdFromParam,
-                      to: _range.createdToParam,
+            child: TideReveal(
+              trigger: _view,
+              child: _view == _ProspectosView.indicators
+                  ? _IndicatorsView(
+                      range: _range,
+                      leads: inScope,
+                      onOpenLead: _openById,
+                    )
+                  : _view == _ProspectosView.map
+                  ? ProspectosMapView(
+                      range: (
+                        from: _range.createdFromParam,
+                        to: _range.createdToParam,
+                      ),
+                      leads: inScope,
+                      onOpenLead: _openById,
+                    )
+                  : _view == _ProspectosView.calendar
+                  ? _CalendarView(onOpenLead: _openById, leads: allLeads)
+                  : leads.isLoading && allLeads.isEmpty
+                  ? AsyncBody(
+                      isLoading: true,
+                      hasError: false,
+                      isEmpty: true,
+                      onRetry: _reload,
+                      skeleton: switch (_view) {
+                        _ProspectosView.kanban => KildeSkeletons.kanban(),
+                        _ProspectosView.indicators =>
+                          KildeSkeletons.indicators(),
+                        _ => KildeSkeletons.rows(),
+                      },
+                      child: const SizedBox.shrink(),
+                    )
+                  : leads.hasError && allLeads.isEmpty
+                  ? AsyncBody(
+                      isLoading: false,
+                      hasError: true,
+                      isEmpty: true,
+                      errorMessage: userFacingErrorMessage(
+                        leads.error ?? 'Error',
+                      ),
+                      isNetworkError: isNetworkFailure(leads.error ?? 'Error'),
+                      onRetry: _reload,
+                      child: const SizedBox.shrink(),
+                    )
+                  : !_range.isAll && inScope.isEmpty
+                  ? _RangeEmpty(
+                      range: _range,
+                      onClear: () => setState(() => _range = LeadDateRange.all),
+                    )
+                  : allLeads.isEmpty || (!_kanban && items.isEmpty)
+                  ? _EmptyProspectos(
+                      onCreate: canWrite ? _openForm : null,
+                    )
+                  : _view == _ProspectosView.directory
+                  ? _Directory(
+                      leads: items,
+                      onOpen: (lead) => _openDetail(lead, actions, canWrite),
+                    )
+                  : _kanban
+                  ? _LeadBoard(
+                      items: items,
+                      canWrite: canWrite,
+                      actions: actions,
+                      onEdit: _openForm,
+                      onOpen: (lead) => _openDetail(lead, actions, canWrite),
+                    )
+                  : _LeadListView(
+                      items: items,
+                      canWrite: canWrite,
+                      actions: actions,
+                      onEdit: _openForm,
+                      onOpen: (lead) => _openDetail(lead, actions, canWrite),
                     ),
-                    leads: inScope,
-                    onOpenLead: _openById,
-                  )
-                : _view == _ProspectosView.calendar
-                ? _CalendarView(onOpenLead: _openById, leads: allLeads)
-                : leads.isLoading && allLeads.isEmpty
-                ? AsyncBody(
-                    isLoading: true,
-                    hasError: false,
-                    isEmpty: true,
-                    onRetry: _reload,
-                    child: const SizedBox.shrink(),
-                  )
-                : leads.hasError && allLeads.isEmpty
-                ? AsyncBody(
-                    isLoading: false,
-                    hasError: true,
-                    isEmpty: true,
-                    errorMessage: userFacingErrorMessage(
-                      leads.error ?? 'Error',
-                    ),
-                    isNetworkError: isNetworkFailure(leads.error ?? 'Error'),
-                    onRetry: _reload,
-                    child: const SizedBox.shrink(),
-                  )
-                : !_range.isAll && inScope.isEmpty
-                ? _RangeEmpty(
-                    range: _range,
-                    onClear: () => setState(() => _range = LeadDateRange.all),
-                  )
-                : allLeads.isEmpty || (!_kanban && items.isEmpty)
-                ? _EmptyProspectos(
-                    onCreate: canWrite ? _openForm : null,
-                  )
-                : _view == _ProspectosView.directory
-                ? _Directory(
-                    leads: items,
-                    onOpen: (lead) => _openDetail(lead, actions, canWrite),
-                  )
-                : _kanban
-                ? _LeadBoard(
-                    items: items,
-                    canWrite: canWrite,
-                    actions: actions,
-                    onEdit: _openForm,
-                    onOpen: (lead) => _openDetail(lead, actions, canWrite),
-                  )
-                : _LeadListView(
-                    items: items,
-                    canWrite: canWrite,
-                    actions: actions,
-                    onEdit: _openForm,
-                    onOpen: (lead) => _openDetail(lead, actions, canWrite),
-                  ),
+            ),
           ),
         ],
       ),

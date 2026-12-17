@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
-import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/core/widgets/chart_motion.dart';
 import 'package:nereus_app/features/crm/domain/lead_indicators.dart';
 import 'package:nereus_app/features/crm/presentation/kpi_widgets.dart';
-
-const _animDuration = Duration(milliseconds: 450);
 
 /// Tarjeta de un indicador: título, nota opcional y contenido.
 class IndicatorCard extends StatelessWidget {
@@ -23,22 +21,31 @@ class IndicatorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = inkOf(context);
-    return GlassCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
-          if (note != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(note!, style: TextStyle(fontSize: 11, color: muted)),
-            ),
-          const SizedBox(height: 10),
-          child,
-        ],
-      ),
+    final line =
+        (Theme.of(context).brightness == Brightness.dark
+                ? NereusTokens.darkLine
+                : NereusTokens.line)
+            .withValues(alpha: 0.6);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(note!, style: TextStyle(fontSize: 11, color: muted)),
+          ),
+        const SizedBox(height: 8),
+        Divider(height: 1, thickness: 1, color: line),
+        const SizedBox(height: 12),
+        child,
+      ],
     );
   }
 }
@@ -103,7 +110,7 @@ class IndicatorBarList extends StatelessWidget {
       final rest = bars.skip(maxRows - 1).toList();
       final restCount = rest.fold<int>(0, (sum, b) => sum + b.count);
       for (final bar in head) {
-        rows.add(_row(context, bar));
+        rows.add(_row(context, bar, rows.length));
       }
       rows.add(
         _row(
@@ -115,12 +122,13 @@ class IndicatorBarList extends StatelessWidget {
             count: restCount,
             total: total,
           ),
+          rows.length,
           tappable: false,
         ),
       );
     } else {
       for (final bar in bars) {
-        rows.add(_row(context, bar));
+        rows.add(_row(context, bar, rows.length));
       }
     }
     return Column(
@@ -132,7 +140,8 @@ class IndicatorBarList extends StatelessWidget {
 
   Widget _row(
     BuildContext context,
-    IndicatorBar bar, {
+    IndicatorBar bar,
+    int index, {
     bool tappable = true,
   }) {
     final muted = inkOf(context);
@@ -168,16 +177,40 @@ class IndicatorBarList extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: bar.fraction),
-                duration: animate ? _animDuration : Duration.zero,
-                curve: Curves.easeOutCubic,
-                builder: (context, value, _) => ClipRRect(
+              ChartReveal(
+                index: index,
+                animate: animate,
+                builder: (context, t) => ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: value,
-                    minHeight: 8,
-                    color: selected ? NereusTokens.hydroBlue : null,
+                  child: SizedBox(
+                    height: 8,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? NereusTokens.darkLine
+                                : NereusTokens.surface2,
+                          ),
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: (bar.fraction * t).clamp(0.0, 1.0),
+                          child: DecoratedBox(
+                            decoration: waterFill(
+                              from: selected
+                                  ? NereusTokens.navy
+                                  : NereusTokens.hydroBlue,
+                              to: selected
+                                  ? NereusTokens.hydroBlue
+                                  : NereusTokens.mint,
+                              radius: 4,
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

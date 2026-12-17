@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:nereus_app/core/theme/motion.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/core/widgets/chart_motion.dart';
 import 'package:nereus_app/features/crm/domain/lead_funnel.dart';
 
 /// Lenguaje visual compartido de indicadores: trazos finos, sin cajas,
@@ -39,19 +41,31 @@ class KpiRing extends StatelessWidget {
           SizedBox(
             width: size,
             height: size,
-            child: CustomPaint(
-              painter: _RingPainter(
-                fraction: value == null ? 0 : (value / 100).clamp(0, 1),
-                track: Theme.of(context).brightness == Brightness.dark
-                    ? NereusTokens.darkLine
-                    : NereusTokens.line,
-                color: NereusTokens.hydroBlue,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(
+                begin: 0,
+                end: value == null ? 0 : (value / 100).clamp(0, 1),
+              ),
+              duration: Motion.of(context, Motion.slow),
+              curve: Curves.easeOutCubic,
+              builder: (context, fraction, child) => CustomPaint(
+                painter: _RingPainter(
+                  fraction: fraction,
+                  track: Theme.of(context).brightness == Brightness.dark
+                      ? NereusTokens.darkLine
+                      : NereusTokens.line,
+                  color: NereusTokens.hydroBlue,
+                ),
+                child: child,
               ),
               child: Center(
-                child: Text(
-                  value == null ? '—' : '${value.round()} %',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                child: value == null
+                    ? Text('—', style: Theme.of(context).textTheme.titleMedium)
+                    : CountUp(
+                        value: value,
+                        suffix: ' %',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
               ),
             ),
           ),
@@ -160,11 +174,16 @@ class KpiFigure extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: alert ? red : null,
-            ),
+          Builder(
+            builder: (context) {
+              final style = Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(color: alert ? red : null);
+              final n = int.tryParse(value);
+              return n == null
+                  ? Text(value, style: style)
+                  : CountUp(value: n, style: style);
+            },
           ),
           const SizedBox(height: 2),
           Text(label, style: const TextStyle(fontSize: 13)),

@@ -1,7 +1,7 @@
 part of 'prospectos_screen.dart';
 
-/// Superficie de la tarjeta: degradado suave del color de la etapa y realce al
-/// pasar el puntero. Sin desenfoque ni franja lateral.
+/// Superficie de la tarjeta: plana, borde fino que toma el color de la etapa
+/// al pasar el puntero. Sin sombra, degradado ni franja lateral.
 class _LeadCardSurface extends StatefulWidget {
   const _LeadCardSurface({
     super.key,
@@ -28,7 +28,7 @@ class _LeadCardSurfaceState extends State<_LeadCardSurface> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final panel = dark ? NereusTokens.darkPanel : NereusTokens.surface;
     final line = dark ? NereusTokens.darkLine : NereusTokens.line;
-    final animate = !MediaQuery.disableAnimationsOf(context);
+    final animate = Motion.effectsEnabled(context);
     final radius = BorderRadius.circular(NereusTokens.radiusMd);
     final stage = NereusTokens.readable(context, widget.stageColor);
     return Semantics(
@@ -38,7 +38,7 @@ class _LeadCardSurfaceState extends State<_LeadCardSurface> {
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: AnimatedContainer(
-          duration: animate ? NereusTokens.fast : Duration.zero,
+          duration: Motion.of(context, Motion.fast),
           transform: Matrix4.translationValues(
             0,
             _hover && animate ? -2 : 0,
@@ -46,23 +46,11 @@ class _LeadCardSurfaceState extends State<_LeadCardSurface> {
           ),
           decoration: BoxDecoration(
             borderRadius: radius,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(stage.withValues(alpha: 0.09), panel),
-                panel,
-                Color.alphaBlend(stage.withValues(alpha: 0.03), panel),
-              ],
-              stops: const [0, 0.55, 1],
-            ),
+            color: panel,
             border: Border.all(
               color: _hover ? stage.withValues(alpha: 0.55) : line,
               width: 0.8,
             ),
-            boxShadow: _hover
-                ? NereusTokens.elevation2
-                : NereusTokens.elevation1,
           ),
           child: Material(
             color: Colors.transparent,
@@ -97,7 +85,7 @@ class _DragFeedback extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: animate ? NereusTokens.fast : Duration.zero,
+      duration: Motion.of(context, Motion.fast),
       builder: (context, t, card) => Transform.rotate(
         angle: animate ? 0.025 * t : 0,
         child: card,

@@ -10,18 +10,28 @@ class _EmptyProspectos extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: GlassCard(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Icon(
+                KildeIcons.requirement,
+                size: 40,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? NereusTokens.darkMuted
+                    : NereusTokens.inkMuted,
+              ),
+              const SizedBox(height: 12),
               Text(
                 'Sin prospectos',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
               const Text(
-                'Un prospecto es un contacto que todavía no es cliente. Después se califica y se pasa a la ficha.',
+                'Un prospecto es un contacto que todavía no es cliente. '
+                'Después se califica y se pasa a la ficha.',
+                textAlign: TextAlign.center,
               ),
               if (onCreate != null) ...[
                 const SizedBox(height: 16),

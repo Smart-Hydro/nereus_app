@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:nereus_app/core/theme/motion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
@@ -31,9 +32,14 @@ Future<void> _openIndicators(WidgetTester tester, List<LeadItem> leads) async {
           }),
         ),
       ],
-      child: MaterialApp(
-        theme: AppTheme.light(),
-        home: const ProspectosScreen(),
+      // Las olas de la cabecera corren en bucle; sin efectos, el árbol
+      // se asienta y pumpAndSettle termina.
+      child: MotionScope(
+        mode: EffectsMode.off,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ProspectosScreen(),
+        ),
       ),
     ),
   );

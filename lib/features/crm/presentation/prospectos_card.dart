@@ -160,16 +160,21 @@ class _BoardCard extends StatelessWidget {
             style: small,
           ),
           if (due != null)
-            Text(
-              '${overdue ? 'Vencida' : 'Vence'}: ${NereusFormat.dateOf(due)}',
+            _IconLine(
+              icon: overdue ? KildeIcons.overdue : null,
+              text:
+                  '${overdue ? 'Vencida' : 'Vence'}: ${NereusFormat.dateOf(due)}',
               style: small.copyWith(
                 color: overdue ? danger : null,
                 fontWeight: overdue ? FontWeight.w700 : null,
               ),
             ),
           if (days > 0)
-            Text(
-              days == 1 ? '1 día sin contacto' : '$days días sin contacto',
+            _IconLine(
+              icon: days >= leadStaleDays ? KildeIcons.noContact : null,
+              text: days == 1
+                  ? '1 día sin contacto'
+                  : '$days días sin contacto',
               style: small.copyWith(
                 color: days >= leadStaleDays ? danger : null,
               ),
@@ -179,10 +184,38 @@ class _BoardCard extends StatelessWidget {
               lead.status == 'ARCHIVED' ||
               lead.status == 'CONVERTED') ...[
             const SizedBox(height: 6),
-            StatusChip(label: leadStatusLabel(lead.status), tone: tone),
+            StatusChip(
+              label: leadStatusLabel(lead.status),
+              tone: tone,
+              icon: lead.status == 'CONVERTED'
+                  ? KildeIcons.converted
+                  : (lead.status == 'NEW' ? null : KildeIcons.lost),
+            ),
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Línea de texto con icono opcional delante (alerta: icono + color + texto).
+class _IconLine extends StatelessWidget {
+  const _IconLine({required this.text, required this.style, this.icon});
+
+  final String text;
+  final TextStyle style;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    if (icon == null) return Text(text, style: style);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: style.color),
+        const SizedBox(width: 4),
+        Flexible(child: Text(text, style: style)),
+      ],
     );
   }
 }

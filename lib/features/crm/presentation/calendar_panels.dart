@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nereus_app/core/theme/glass.dart';
+import 'package:nereus_app/core/widgets/section_block.dart';
 
 /// Layout del Calendario de Prospectos. En escritorio (>=1100 px) calendario a
 /// la izquierda y agenda + esfuerzo a la derecha, cada cuadro con scroll propio.
@@ -70,7 +70,7 @@ class CalendarPanels extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
-            GlassCard(padding: const EdgeInsets.all(12), child: calendar),
+            FlatPanel(padding: const EdgeInsets.all(12), child: calendar),
             const SizedBox(height: 12),
             CalendarFoldSection(
               title: 'Agenda del día',
@@ -103,7 +103,7 @@ class CalendarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
+    return FlatPanel(
       padding: const EdgeInsets.all(12),
       child: Column(
         // Ancho fijo del panel aunque la agenda esté vacía.
@@ -135,7 +135,7 @@ class CalendarFoldSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
+    return FlatPanel(
       padding: EdgeInsets.zero,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),

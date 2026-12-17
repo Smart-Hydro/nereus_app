@@ -79,6 +79,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Fechas'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Hoy'));
     await tester.pumpAndSettle();
     expect(

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:nereus_app/core/theme/motion.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/core/widgets/water_effects.dart';
 
 /// Columna de un tablero: encabezado, tarjetas y destino de arrastre.
 ///
 /// Con [scrollable] la columna usa el alto disponible y las tarjetas se
 /// desplazan dentro; sin él crece con su contenido (vista apilada en móvil).
-class KanbanColumn<T extends Object> extends StatelessWidget {
+class KanbanColumn<T extends Object> extends StatefulWidget {
   const KanbanColumn({
     super.key,
     required this.title,
@@ -34,10 +36,34 @@ class KanbanColumn<T extends Object> extends StatelessWidget {
   final IconData? icon;
 
   @override
+  State<KanbanColumn<T>> createState() => _KanbanColumnState<T>();
+}
+
+class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
+  final _ripple = GlobalKey<WaterRippleState>();
+  var _bump = 0;
+
+  void _dropped(DragTargetDetails<T> details) {
+    final box = context.findRenderObject();
+    if (box is RenderBox && Motion.effectsEnabled(context)) {
+      // Punto de soltado: el centro del arrastre, en coordenadas de la columna.
+      _ripple.currentState?.splash(box.globalToLocal(details.offset));
+      setState(() => _bump++);
+    }
+    widget.onAccept(details.data);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final title = widget.title;
+    final color = widget.color;
+    final summary = widget.summary;
+    final emptyText = widget.emptyText;
+    final children = widget.children;
+    final scrollable = widget.scrollable;
+    final icon = widget.icon;
+    final trailing = widget.trailing;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final surface2 = dark ? NereusTokens.darkRaised : NereusTokens.surface2;
-    final line = dark ? NereusTokens.darkLine : NereusTokens.line;
     final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
     final cards = [
       if (children.isEmpty)
@@ -54,64 +80,88 @@ class KanbanColumn<T extends Object> extends StatelessWidget {
     ];
 
     return DragTarget<T>(
-      onWillAcceptWithDetails: (details) => canAccept(details.data),
-      onAcceptWithDetails: (details) => onAccept(details.data),
+      onWillAcceptWithDetails: (details) => widget.canAccept(details.data),
+      onAcceptWithDetails: _dropped,
       builder: (context, candidateData, _) {
         final hovering = candidateData.isNotEmpty;
-        return AnimatedContainer(
-          duration: NereusTokens.fast,
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: hovering
-                ? color.withValues(alpha: 0.1)
-                : surface2.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(NereusTokens.radiusLg),
-            border: Border.all(
-              color: hovering ? color : line,
-              width: hovering ? 1.6 : 1,
+        return WaterRipple(
+          key: _ripple,
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.fast),
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            decoration: BoxDecoration(
+              color: hovering ? color.withValues(alpha: 0.08) : null,
+              borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  if (icon != null)
-                    Icon(icon, size: 16, color: color)
-                  else
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    if (icon != null)
+                      Icon(icon, size: 16, color: color)
+                    else
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    if (trailing != null)
+                      Text(
+                        trailing,
+                        style: TextStyle(fontSize: 11.5, color: muted),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                TweenAnimationBuilder<double>(
+                  key: ValueKey(_bump),
+                  tween: Tween(begin: _bump == 0 ? 1 : 1.18, end: 1),
+                  duration: Motion.of(context, Motion.base),
+                  curve: Curves.elasticOut,
+                  builder: (_, scale, child) => Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.centerLeft,
+                    child: child,
                   ),
-                  if (trailing != null)
-                    Text(
-                      trailing!,
-                      style: TextStyle(fontSize: 11.5, color: muted),
+                  child: Text(
+                    summary,
+                    style: TextStyle(fontSize: 11.5, color: muted),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(height: 2, color: color.withValues(alpha: 0.7)),
+                const SizedBox(height: 10),
+                if (scrollable)
+                  Expanded(
+                    // Margen para que el borde y el realce al pasar el puntero
+                    // no queden recortados por el área de desplazamiento, y sin
+                    // barra visible: se sigue desplazando con rueda o arrastre.
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(
+                        context,
+                      ).copyWith(scrollbars: false),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
+                        children: cards,
+                      ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(summary, style: TextStyle(fontSize: 11.5, color: muted)),
-              const SizedBox(height: 10),
-              if (scrollable)
-                Expanded(
-                  child: ListView(padding: EdgeInsets.zero, children: cards),
-                )
-              else
-                ...cards,
-            ],
+                  )
+                else
+                  ...cards,
+              ],
+            ),
           ),
         );
       },

@@ -373,9 +373,11 @@ void main() {
     await _pump(tester, repository: _LeadsRepo('ARCHIVED'));
     await tester.tap(find.text('Lista'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Todos'));
+    await tester.tap(find.text('Filtros'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Todos'));
+    await tester.tap(find.text('Incluir cerrados'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
 
     expect(find.text('Ana'), findsOneWidget);

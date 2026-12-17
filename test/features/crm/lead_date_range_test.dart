@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
-import 'package:nereus_app/features/crm/domain/lead_csv.dart';
 import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
 
 void main() {
@@ -50,39 +49,6 @@ void main() {
         to: DateTime(2026, 12, 3),
       );
       expect(custom.matchingPreset(today), isNull);
-    });
-  });
-
-  group('leadsToCsv', () {
-    test('escribe encabezados con BOM y escapa separadores y comillas', () {
-      final csv = leadsToCsv([
-        LeadItem(
-          id: '1',
-          firstName: 'Ana',
-          lastName: 'Pérez',
-          company: 'Agrícola "Los; Aromos"',
-          status: 'CONTACTED',
-          requirementOutcome: 'with_requirement',
-          requirementDueDate: DateTime(2026, 12, 20, 12),
-          requirementAssignedToName: 'Martín Soto',
-          createdAt: DateTime(2026, 11, 2, 12),
-        ),
-        const LeadItem(id: '2', firstName: 'Carlos'),
-      ]);
-
-      final lines = csv.substring(1).split('\n');
-      expect(csv.startsWith('﻿'), isTrue);
-      expect(
-        lines[0],
-        'Nombre;Empresa;Estado;Requerimiento;Fecha del requerimiento;'
-        'Responsable;Último requerimiento;Fecha de creación',
-      );
-      expect(
-        lines[1],
-        'Ana Pérez;"Agrícola ""Los; Aromos""";Contactado;Con requerimiento;'
-        '20-12-2026;Martín Soto;;02-11-2026',
-      );
-      expect(lines[2], 'Carlos;;Nuevo;No contactado;;;;');
     });
   });
 }

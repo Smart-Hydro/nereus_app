@@ -182,6 +182,7 @@ GoRouter appRouter(Ref ref) {
                 path: '/prospectos',
                 builder: (_, state) => ProspectosScreen(
                   initialLeadId: state.uri.queryParameters['lead'],
+                  vista: state.uri.queryParameters['vista'],
                 ),
               ),
               GoRoute(

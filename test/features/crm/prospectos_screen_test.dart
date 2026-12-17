@@ -26,6 +26,29 @@ void main() {
     expect(find.text('Nombre'), findsOneWidget);
   });
 
+  testWidgets('la vista sale de la URL y la miga de pan la nombra', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          leadsProvider.overrideWith((ref, range) async => const []),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ProspectosScreen(vista: 'agenda'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('VENTA / PROSPECTOS / AGENDA'), findsOneWidget);
+
+    await tester.tap(find.text('Calendario'));
+    await tester.pumpAndSettle();
+    expect(find.text('VENTA / PROSPECTOS / CALENDARIO'), findsOneWidget);
+  });
+
   testWidgets('a reloaded session without a role still offers create', (
     tester,
   ) async {

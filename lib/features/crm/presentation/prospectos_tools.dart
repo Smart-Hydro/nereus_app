@@ -32,10 +32,6 @@ Future<void> _showProspectosHelp(BuildContext context) {
                   'Filtra por la fecha de creación del prospecto. Hoy, 7 días '
                   'y 30 días cuentan desde hoy. Limpiar vuelve a mostrar todas las fechas.',
             ),
-            const _HelpItem(
-              title: 'Exportar',
-              body: 'Descarga un CSV con los prospectos visibles después de los filtros y del rango.',
-            ),
           ],
         ),
       ),
@@ -71,37 +67,94 @@ class _HelpItem extends StatelessWidget {
   }
 }
 
-/// Descarga el CSV en web. En otras plataformas (o si el navegador bloquea
-/// la descarga) copia el texto al portapapeles y lo avisa.
-Future<void> _exportLeads(BuildContext context, List<LeadItem> leads) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final csv = leadsToCsv(leads);
-  final stamp = LeadDateRange.isoDay(DateTime.now());
-  var downloaded = false;
-  if (kIsWeb) {
-    try {
-      saveQuoteBytes(
-        filename: 'prospectos-$stamp.csv',
-        bytes: utf8.encode(csv),
-        mime: 'text/csv;charset=utf-8',
-      );
-      downloaded = true;
-    } on Object {
-      downloaded = false;
-    }
-  }
-  if (downloaded) {
-    messenger.showSnackBar(
-      SnackBar(content: Text('CSV descargado (${leads.length} prospectos).')),
-    );
-    return;
-  }
-  await Clipboard.setData(ClipboardData(text: csv));
-  messenger.showSnackBar(
-    const SnackBar(
-      content: Text(
-        'No se pudo descargar el archivo. El CSV quedó copiado al portapapeles.',
+enum _ExportFormat { xlsx, pdf }
+
+/// Menú "Exportar" con Excel y PDF. Exporta lo que se ve: el rango, la
+/// búsqueda y los filtros activos.
+class _ExportButton extends StatelessWidget {
+  const _ExportButton({required this.enabled, required this.onExport});
+
+  final bool enabled;
+  final Future<void> Function(_ExportFormat format) onExport;
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.table_chart_outlined, size: 16),
+          onPressed: enabled ? () => onExport(_ExportFormat.xlsx) : null,
+          child: const Text('Excel (.xlsx)'),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
+          onPressed: enabled ? () => onExport(_ExportFormat.pdf) : null,
+          child: const Text('PDF'),
+        ),
+      ],
+      builder: (context, controller, _) => OutlinedButton.icon(
+        onPressed: enabled
+            ? () => controller.isOpen ? controller.close() : controller.open()
+            : null,
+        icon: const Icon(KildeIcons.export, size: 16),
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(0, 40)),
+        ),
+        label: const Text('Exportar'),
       ),
-    ),
+    );
+  }
+}
+
+/// Genera el archivo y lo descarga. En web baja directo; en otras
+/// plataformas avisa, porque aún no se guarda en disco.
+Future<void> _saveReport(
+  BuildContext context,
+  Report report,
+  _ExportFormat format,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+    SnackBar(content: Text('Generando ${report.title.toLowerCase()}...')),
   );
+  try {
+    final (bytes, ext, mime) = switch (format) {
+      _ExportFormat.xlsx => (
+        reportToXlsx(report),
+        'xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ),
+      _ExportFormat.pdf => (
+        await reportToPdf(report),
+        'pdf',
+        'application/pdf',
+      ),
+    };
+    if (!kIsWeb) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('La descarga de archivos está disponible en la web.'),
+          ),
+        );
+      return;
+    }
+    saveQuoteBytes(
+      filename: '${report.filename}.$ext',
+      bytes: bytes,
+      mime: mime,
+    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('${report.filename}.$ext descargado.')),
+      );
+  } on Object {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('No se pudo generar el archivo.')),
+      );
+  }
 }

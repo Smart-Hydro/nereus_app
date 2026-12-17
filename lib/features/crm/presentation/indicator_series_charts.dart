@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/core/widgets/chart_motion.dart';
 import 'package:nereus_app/features/crm/domain/lead_indicators.dart';
 import 'package:nereus_app/features/crm/presentation/kpi_widgets.dart';
-
-const _animDuration = Duration(milliseconds: 450);
 
 /// Embudo horizontal animado: cada etapa se mide contra los prospectos.
 class FunnelBars extends StatelessWidget {
@@ -33,12 +32,18 @@ class FunnelBars extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final stage in stages) _stageRow(context, stage, top),
+        for (var i = 0; i < stages.length; i++)
+          _stageRow(context, stages[i], top, i),
       ],
     );
   }
 
-  Widget _stageRow(BuildContext context, IndicatorStage stage, int top) {
+  Widget _stageRow(
+    BuildContext context,
+    IndicatorStage stage,
+    int top,
+    int index,
+  ) {
     final fraction = stage.count / top;
     final pct = (fraction * 100).round();
     final selected =
@@ -76,22 +81,21 @@ class FunnelBars extends StatelessWidget {
                     color: track,
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: fraction),
-                    duration: animate ? _animDuration : Duration.zero,
-                    curve: Curves.easeOutCubic,
-                    builder: (context, value, _) => Align(
+                  child: ChartReveal(
+                    index: index,
+                    animate: animate,
+                    builder: (context, t) => Align(
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(
-                        widthFactor: value.clamp(0.0, 1.0),
+                        widthFactor: (fraction * t).clamp(0.0, 1.0),
                         child: Container(
-                          decoration: BoxDecoration(
-                            color: selected
+                          decoration: waterFill(
+                            from: selected
                                 ? NereusTokens.navy
-                                : NereusTokens.hydroBlue.withValues(
-                                    alpha: 0.85,
-                                  ),
-                            borderRadius: BorderRadius.circular(6),
+                                : NereusTokens.hydroBlue,
+                            to: selected
+                                ? NereusTokens.hydroBlue
+                                : NereusTokens.mint,
                           ),
                           alignment: Alignment.centerRight,
                           padding: const EdgeInsets.only(right: 6),
@@ -173,7 +177,7 @@ class WeeklyColumns extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              for (final week in weeks)
+              for (final (wi, week) in weeks.indexed)
                 Expanded(
                   child: Tooltip(
                     message:
@@ -191,11 +195,15 @@ class WeeklyColumns extends StatelessWidget {
                               _column(
                                 week.created / max,
                                 NereusTokens.hydroBlue,
+                                NereusTokens.mint,
+                                wi,
                               ),
                               const SizedBox(width: 2),
                               _column(
                                 week.contacted / max,
                                 NereusTokens.emerald,
+                                NereusTokens.hydroOlive,
+                                wi,
                               ),
                             ],
                           ),
@@ -216,19 +224,18 @@ class WeeklyColumns extends StatelessWidget {
     );
   }
 
-  Widget _column(double fraction, Color color) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: fraction),
-      duration: animate ? _animDuration : Duration.zero,
-      curve: Curves.easeOutCubic,
-      builder: (context, value, _) => Container(
-        width: 9,
-        height: value <= 0 ? 0 : 3 + value * (_chartHeight - 3),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
+  Widget _column(double fraction, Color base, Color top, int index) {
+    return ChartReveal(
+      index: index,
+      animate: animate,
+      builder: (context, t) {
+        final value = fraction * t;
+        return Container(
+          width: 9,
+          height: value <= 0 ? 0 : 3 + value * (_chartHeight - 3),
+          decoration: waterFill(from: base, to: top, radius: 3, vertical: true),
+        );
+      },
     );
   }
 
