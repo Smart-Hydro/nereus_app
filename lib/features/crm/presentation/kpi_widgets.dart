@@ -21,6 +21,7 @@ class KpiRing extends StatelessWidget {
     required this.label,
     this.caption,
     this.size = 92,
+    this.onTap,
   });
 
   final double? percent;
@@ -28,52 +29,100 @@ class KpiRing extends StatelessWidget {
   final String? caption;
   final double size;
 
+  /// Si se entrega, el indicador se puede tocar para ver los prospectos que
+  /// lo componen.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final muted = inkOf(context);
     final value = percent;
-    return Semantics(
-      label: '$label: ${value == null ? 'sin dato' : '${value.round()} %'}',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: size,
-            height: size,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(
-                begin: 0,
-                end: value == null ? 0 : (value / 100).clamp(0, 1),
-              ),
-              duration: Motion.of(context, Motion.slow),
-              curve: Curves.easeOutCubic,
-              builder: (context, fraction, child) => CustomPaint(
-                painter: _RingPainter(
-                  fraction: fraction,
-                  track: Theme.of(context).brightness == Brightness.dark
-                      ? NereusTokens.darkLine
-                      : NereusTokens.line,
-                  color: NereusTokens.hydroBlue,
+    return _Tappable(
+      onTap: value == null ? null : onTap,
+      child: Semantics(
+        label: '$label: ${value == null ? 'sin dato' : '${value.round()} %'}',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: size,
+              height: size,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(
+                  begin: 0,
+                  end: value == null ? 0 : (value / 100).clamp(0, 1),
                 ),
-                child: child,
-              ),
-              child: Center(
-                child: value == null
-                    ? Text('—', style: Theme.of(context).textTheme.titleMedium)
-                    : CountUp(
-                        value: value,
-                        suffix: ' %',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+                duration: Motion.of(context, Motion.slow),
+                curve: Curves.easeOutCubic,
+                builder: (context, fraction, child) => CustomPaint(
+                  painter: _RingPainter(
+                    fraction: fraction,
+                    track: Theme.of(context).brightness == Brightness.dark
+                        ? NereusTokens.darkLine
+                        : NereusTokens.line,
+                    color: NereusTokens.hydroBlue,
+                  ),
+                  child: child,
+                ),
+                child: Center(
+                  child: value == null
+                      ? Text(
+                          '—',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        )
+                      : CountUp(
+                          value: value,
+                          suffix: ' %',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontSize: 13)),
-          if (caption != null)
-            Text(caption!, style: TextStyle(fontSize: 11.5, color: muted)),
-        ],
+            const SizedBox(height: 8),
+            Text(label, style: const TextStyle(fontSize: 13)),
+            if (caption != null)
+              Text(caption!, style: TextStyle(fontSize: 11.5, color: muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Zona tocable de un indicador: realce al pasar el puntero y una pista
+/// "Ver detalle" al pie. Sin [onTap] se dibuja el contenido tal cual.
+class _Tappable extends StatelessWidget {
+  const _Tappable({required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTap == null) return child;
+    final hint = NereusTokens.readable(context, NereusTokens.hydroBlue);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            child,
+            const SizedBox(height: 4),
+            Text(
+              'Ver detalle ›',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: hint,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -158,6 +207,7 @@ class KpiFigure extends StatelessWidget {
     required this.label,
     required this.help,
     this.alert = false,
+    this.onTap,
   });
 
   final String value;
@@ -165,31 +215,37 @@ class KpiFigure extends StatelessWidget {
   final String help;
   final bool alert;
 
+  /// Si se entrega, se puede tocar para ver los prospectos que lo componen.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final muted = inkOf(context);
     final red = NereusTokens.readable(context, NereusTokens.danger);
-    return Semantics(
-      label: '$label: $value. $help',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Builder(
-            builder: (context) {
-              final style = Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(color: alert ? red : null);
-              final n = int.tryParse(value);
-              return n == null
-                  ? Text(value, style: style)
-                  : CountUp(value: n, style: style);
-            },
-          ),
-          const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 13)),
-          const SizedBox(height: 2),
-          Text(help, style: TextStyle(fontSize: 11.5, color: muted)),
-        ],
+    return _Tappable(
+      onTap: onTap,
+      child: Semantics(
+        label: '$label: $value. $help',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Builder(
+              builder: (context) {
+                final style = Theme.of(
+                  context,
+                ).textTheme.headlineSmall?.copyWith(color: alert ? red : null);
+                final n = int.tryParse(value);
+                return n == null
+                    ? Text(value, style: style)
+                    : CountUp(value: n, style: style);
+              },
+            ),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 2),
+            Text(help, style: TextStyle(fontSize: 11.5, color: muted)),
+          ],
+        ),
       ),
     );
   }

@@ -99,14 +99,18 @@ class FunnelBars extends StatelessWidget {
                           ),
                           alignment: Alignment.centerRight,
                           padding: const EdgeInsets.only(right: 6),
-                          child: Text(
-                            '${stage.count}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                          // Con 0 la barra no tiene ancho: el número ya está
+                          // en el porcentaje de la derecha.
+                          child: stage.count == 0
+                              ? null
+                              : Text(
+                                  '${stage.count}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                         ),
                       ),
                     ),

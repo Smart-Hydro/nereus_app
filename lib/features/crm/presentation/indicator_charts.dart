@@ -12,10 +12,14 @@ class IndicatorCard extends StatelessWidget {
     required this.title,
     required this.child,
     this.note,
+    this.help,
   });
 
   final String title;
   final String? note;
+
+  /// Qué mide y cómo se calcula; se ve al tocar el icono de ayuda.
+  final String? help;
   final Widget child;
 
   @override
@@ -30,11 +34,31 @@ class IndicatorCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (help != null)
+              Tooltip(
+                message: help,
+                triggerMode: TooltipTriggerMode.tap,
+                showDuration: const Duration(seconds: 6),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: muted,
+                  ),
+                ),
+              ),
+          ],
         ),
         if (note != null)
           Padding(

@@ -81,29 +81,52 @@ void main() {
     expect(find.text('Por origen'), findsOneWidget);
     expect(find.text('Por urgencia'), findsOneWidget);
     expect(
-      find.text('Antigüedad de requerimientos abiertos'),
+      find.text('Antigüedad de abiertos'),
       findsOneWidget,
     );
     expect(find.text('Vencidos'), findsWidgets);
   });
 
-  testWidgets('tocar una barra filtra los demás y el chip lo limpia', (
+  testWidgets(
+    'tocar una barra abre el detalle y no cambia los demás gráficos',
+    (
+      tester,
+    ) async {
+      _size(tester, 1440);
+      await _openIndicators(tester, leads);
+      final before = find.text('Feria').evaluate().length;
+
+      await tester.tap(find.text('Web').first);
+      await tester.pumpAndSettle();
+      // El panel explica el indicador y lista sus prospectos con el porcentaje.
+      expect(find.text('Ana'), findsOneWidget);
+      expect(find.textContaining('50 % de los 2 del rango'), findsOneWidget);
+      expect(
+        find.textContaining('agrupados por cómo llegaron'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+
+      // Ya no existe el filtro cruzado: nada de chip ni "Limpiar filtro", y los
+      // demás gráficos siguen mostrando todos sus grupos.
+      expect(find.text('Limpiar filtro'), findsNothing);
+      expect(find.text('Filtrando por '), findsNothing);
+      expect(find.text('Feria').evaluate().length, before);
+    },
+  );
+
+  testWidgets('tocar una cifra clave muestra los prospectos que la componen', (
     tester,
   ) async {
     _size(tester, 1440);
     await _openIndicators(tester, leads);
 
-    await tester.tap(find.text('Web').first);
+    await tester.tap(find.text('Ver detalle ›').first);
     await tester.pumpAndSettle();
-    // El panel del grupo se abre con sus prospectos.
+    expect(find.text('Prospectos del rango'), findsOneWidget);
     expect(find.text('Ana'), findsOneWidget);
-    await tester.tap(find.byTooltip('Cerrar'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Limpiar filtro'), findsOneWidget);
-    await tester.tap(find.text('Limpiar filtro'));
-    await tester.pumpAndSettle();
-    expect(find.text('Limpiar filtro'), findsNothing);
+    expect(find.text('Beto'), findsOneWidget);
   });
 
   testWidgets('en móvil las tarjetas quedan apiladas sin desbordes', (
@@ -112,7 +135,14 @@ void main() {
     _size(tester, 390);
     await _openIndicators(tester, leads);
     expect(find.text('Embudo'), findsOneWidget);
+    // La lista construye bajo demanda: se baja hasta la última tarjeta.
+    await tester.dragUntilVisible(
+      find.text('Por etapa'),
+      find.byType(ListView).first,
+      const Offset(0, -300),
+    );
     expect(find.text('Por etapa'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 

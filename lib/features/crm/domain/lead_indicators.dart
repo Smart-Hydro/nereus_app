@@ -96,6 +96,12 @@ class LeadIndicators {
 
   int get convertedCount => leads.where(_isWon).length;
 
+  /// Prospectos convertidos en cliente (detalle de la tasa de conversión).
+  List<LeadItem> get convertedLeads => [
+    for (final l in leads)
+      if (_isWon(l)) l,
+  ];
+
   /// Conversión sobre el rango: ganados / total. Null sin prospectos.
   double? get conversionPct => total == 0 ? null : convertedCount * 100 / total;
 

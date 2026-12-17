@@ -4,6 +4,7 @@ import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/lead_board.dart';
 import 'package:nereus_app/features/crm/domain/lead_performance.dart';
+import 'package:nereus_app/features/crm/domain/lead_priority.dart';
 import 'package:nereus_app/features/crm/presentation/kpi_widgets.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
@@ -17,11 +18,15 @@ Future<void> showIndicatorGroupPanel(
   required String title,
   required List<LeadItem> leads,
   required ValueChanged<String> onOpenLead,
+  String? definition,
+  int? total,
 }) {
   final body = _GroupPanel(
     title: title,
     leads: leads,
     onOpenLead: onOpenLead,
+    definition: definition,
+    total: total,
   );
   if (MediaQuery.sizeOf(context).width >= 960) {
     return showDialog<void>(
@@ -52,16 +57,32 @@ class _GroupPanel extends StatelessWidget {
     required this.title,
     required this.leads,
     required this.onOpenLead,
+    this.definition,
+    this.total,
   });
 
   final String title;
   final List<LeadItem> leads;
   final ValueChanged<String> onOpenLead;
 
+  /// Qué mide el indicador y cómo se calcula.
+  final String? definition;
+
+  /// Total de prospectos del rango, para mostrar el porcentaje.
+  final int? total;
+
+  String _summaryLine() {
+    final n = leads.length;
+    final count = '$n prospecto${n == 1 ? '' : 's'}';
+    final t = total;
+    if (t == null || t == 0) return count;
+    final pct = (n * 100 / t).round();
+    return '$count · $pct % de los $t del rango';
+  }
+
   @override
   Widget build(BuildContext context) {
     final muted = inkOf(context);
-    final shown = leads.take(indicatorPanelPerformanceLimit).toList();
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,38 +106,44 @@ class _GroupPanel extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              leads.isEmpty
-                  ? 'Sin prospectos en este grupo dentro del rango.'
-                  : '${leads.length} prospecto${leads.length == 1 ? '' : 's'}'
-                        '${leads.length > shown.length ? ' · se muestran los primeros ${shown.length} con rendimiento' : ''}',
-              style: TextStyle(fontSize: 12, color: muted),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  leads.isEmpty
+                      ? 'Sin prospectos en este grupo dentro del rango.'
+                      : _summaryLine(),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                if (definition != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    definition!,
+                    style: TextStyle(fontSize: 12, height: 1.35, color: muted),
+                  ),
+                ],
+              ],
             ),
           ),
           const Divider(height: 1),
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(vertical: 4),
-              itemCount: shown.length,
+              itemCount: leads.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, i) => _PanelRow(
-                lead: shown[i],
+                lead: leads[i],
+                // El rendimiento se pide solo para los primeros (evita N
+                // peticiones); el resto muestra estado y prioridad.
+                withPerformance: i < indicatorPanelPerformanceLimit,
                 onOpen: () {
                   Navigator.of(context).pop();
-                  onOpenLead(shown[i].id);
+                  onOpenLead(leads[i].id);
                 },
               ),
             ),
           ),
-          if (leads.length > shown.length)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                'Los demás se ven en la lista de Prospectos con este mismo filtro.',
-                style: TextStyle(fontSize: 12, color: muted),
-              ),
-            ),
         ],
       ),
     );
@@ -124,15 +151,22 @@ class _GroupPanel extends StatelessWidget {
 }
 
 class _PanelRow extends ConsumerWidget {
-  const _PanelRow({required this.lead, required this.onOpen});
+  const _PanelRow({
+    required this.lead,
+    required this.onOpen,
+    required this.withPerformance,
+  });
 
   final LeadItem lead;
   final VoidCallback onOpen;
+  final bool withPerformance;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final muted = inkOf(context);
-    final perf = ref.watch(leadPerformanceProvider(lead.id));
+    final perf = withPerformance
+        ? ref.watch(leadPerformanceProvider(lead.id))
+        : null;
     final company = (lead.company ?? '').trim();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -156,7 +190,7 @@ class _PanelRow extends ConsumerWidget {
                     style: TextStyle(fontSize: 12, color: muted),
                   ),
                 Text(
-                  _performanceLine(perf),
+                  perf == null ? _statusLine(lead) : _performanceLine(perf),
                   style: TextStyle(fontSize: 12, color: muted),
                 ),
               ],
@@ -167,6 +201,11 @@ class _PanelRow extends ConsumerWidget {
       ),
     );
   }
+
+  static String _statusLine(LeadItem lead) => [
+    leadStatusLabel(lead.status),
+    LeadPriority.of(lead.priority).label,
+  ].join(' · ');
 
   static String _performanceLine(AsyncValue<LeadPerformance> perf) {
     if (perf.isLoading && !perf.hasValue) return 'Cargando rendimiento…';
