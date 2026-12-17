@@ -15,6 +15,7 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/presentation/catalog_names_tab.dart';
 import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_sources_tab.dart';
+import 'package:nereus_app/features/crm/presentation/kilde_indicators_view.dart';
 import 'package:nereus_app/features/crm/presentation/my_day_section.dart';
 import 'package:nereus_app/features/crm/presentation/rfi_actions.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
@@ -39,13 +40,6 @@ TextStyle _kildeLabel(BuildContext context) => TextStyle(
   fontSize: 14,
   fontWeight: FontWeight.w700,
   height: 1.3,
-);
-
-TextStyle _kildeValue(BuildContext context) => TextStyle(
-  color: NereusTokens.text(context),
-  fontSize: 22,
-  fontWeight: FontWeight.w700,
-  height: 1.2,
 );
 
 TextStyle _kildeMeta(BuildContext context) => TextStyle(
@@ -98,106 +92,13 @@ class KildeIndicatorsScreen extends ConsumerWidget {
                   : 'No pudimos cargar esta vista.',
               isNetworkError: isNetworkFailure(snap.error ?? 'Error'),
               onRetry: () => ref.invalidate(kildeIndicatorsProvider),
-              child: _IndicatorGrid(
+              child: KildeIndicatorsBody(
                 data: snap.value ?? const KildeIndicators(),
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _IndicatorGrid extends StatelessWidget {
-  const _IndicatorGrid({required this.data});
-
-  final KildeIndicators data;
-
-  @override
-  Widget build(BuildContext context) {
-    final tiles = [
-      ('Contactados', '${data.contacted}'),
-      ('Con requerimiento', '${data.withRequirement}'),
-      ('Sin requerimiento', '${data.withoutRequirement}'),
-      ('No contactados', '${data.notContacted}'),
-      ('Cotizaciones con respuesta', '${data.quotesWithResponse}'),
-      ('Sin respuesta', '${data.quotesWithoutResponse}'),
-      ('Aceptadas', '${data.quotesAccepted}'),
-      ('Objetadas', '${data.quotesObjected}'),
-      ('Rechazadas', '${data.quotesRejected}'),
-      ('Ventas con OC', '${data.salesCount}'),
-      ('Venta neta', clp(data.salesNet)),
-      ('Embudo ponderado', clp(data.weighted)),
-      ('Sin próxima acción', '${data.missingNext}'),
-      ('Actividades atrasadas', '${data.overdue}'),
-      ('Consultas pendientes', '${data.openRfis}'),
-    ];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: [
-        if (data.periodLabel != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              'Período ${data.periodLabel}',
-              style: TextStyle(
-                color: NereusTokens.text(context),
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        if (data.openRfiPeople.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              'Consultas pendientes por persona',
-              style: _kildeLabel(context),
-            ),
-          ),
-          for (final person in data.openRfiPeople)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                [
-                  person.name,
-                  '${person.count}',
-                  if ((person.since ?? '').isNotEmpty)
-                    'desde ${formatKildeStamp(person.since!)}',
-                  if (person.opportunities.isNotEmpty)
-                    person.opportunities.join(', '),
-                ].join(' · '),
-                style: _kildeMeta(context),
-              ),
-            ),
-          const SizedBox(height: 12),
-        ],
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final tile in tiles)
-              SizedBox(
-                width: 220,
-                child: _panel(
-                  context,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(tile.$1, style: _kildeLabel(context)),
-                        const SizedBox(height: 8),
-                        Text(tile.$2, style: _kildeValue(context)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }
