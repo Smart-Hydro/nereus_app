@@ -37,11 +37,17 @@ import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 part 'opportunity_header_actions.dart';
 part 'opportunity_panels.dart';
 
-/// La oportunidad está en la etapa de Levantamiento.
-bool _inSurveyStage(List<OpportunityStageItem> stages, OpportunityItem deal) =>
-    stages
-        .where((s) => s.id == deal.stageId)
-        .any((s) => s.name.toLowerCase().contains('levantamiento'));
+/// El levantamiento se ve desde la etapa de Levantamiento en adelante
+/// (Cotización, Negociación, etc.), para revisarlo o corregirlo.
+bool _inSurveyStage(List<OpportunityStageItem> stages, OpportunityItem deal) {
+  final current = stages.where((s) => s.id == deal.stageId).firstOrNull;
+  if (current == null) return false;
+  final survey = stages
+      .where((s) => s.name.toLowerCase().contains('levantamiento'))
+      .firstOrNull;
+  if (survey == null) return current.name.toLowerCase().contains('cotiz');
+  return current.order >= survey.order;
+}
 
 class OpportunityScreen extends ConsumerWidget {
   const OpportunityScreen({super.key, required this.opportunityId});

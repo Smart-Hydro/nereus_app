@@ -170,6 +170,55 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('la vista pública muestra una cotización real en borrador', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(3828, 1924);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final quote = KildeQuote.fromJson(const {
+      'id': '9015145d',
+      'order_number': 'B2-261215-0005',
+      'status': 'DRAFT',
+      'kilde_quote_status': 'rejected',
+      'rejection_reason': 'Presupuesto 2027 aún no aprobado',
+      'client_po_number': '',
+      'external_number': '',
+      'discount_approval_status': '',
+      'client': {'id': 16, 'name': 'Agrícola Valle del Itata SpA'},
+      'total_amount': 2100000.0,
+      'net_amount': 1764705.88,
+      'tax_amount': 335294.12,
+      'tax_rate': 19.0,
+      'observation': 'Ampliación de sensores',
+      'opportunity': '183f0ba2',
+      'valid_until': '2026-12-30',
+      'products': [
+        {
+          'product_name': 'Nereus MQTT',
+          'quantity': 1,
+          'unit_price': 2100000,
+          'final_price': 2100000,
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          publicQuoteProvider('9015145d').overrideWith((ref) async => quote),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const CotizacionPublicScreen(id: '9015145d'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Nereus MQTT'), findsOneWidget);
+    expect(find.text('Agrícola Valle del Itata SpA'), findsOneWidget);
+  });
 }
 
 class _AdminSession extends Session {
