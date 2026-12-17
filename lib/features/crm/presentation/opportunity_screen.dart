@@ -223,17 +223,19 @@ class OpportunityScreen extends ConsumerWidget {
                   if (deal != null)
                     OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
                   const SizedBox(height: 16),
-                  _Proposals(
-                    items: proposals.value ?? const [],
-                    loading: proposals.isLoading,
-                    onAdd: canWrite
-                        ? () => _addProposal(context, ref, reload)
-                        : null,
-                    onDelete: canWrite
-                        ? (id) => _deleteProposal(context, ref, id, reload)
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
+                  // Detalle de ítems: ya no se usa (la cotización es el bloque
+                  // Cotización). Solo se muestra si la oportunidad ya tiene.
+                  if ((proposals.value ?? const []).isNotEmpty) ...[
+                    _Proposals(
+                      items: proposals.value ?? const [],
+                      loading: false,
+                      onAdd: null,
+                      onDelete: canWrite
+                          ? (id) => _deleteProposal(context, ref, id, reload)
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   FollowUpsPanel(
                     items: activities.value ?? const [],
                     loading: activities.isLoading,
@@ -436,29 +438,6 @@ class OpportunityScreen extends ConsumerWidget {
     } on Object catch (error) {
       if (context.mounted) showFriendlyError(context, error);
     }
-  }
-
-  Future<void> _addProposal(
-    BuildContext context,
-    WidgetRef ref,
-    Future<void> Function() reload,
-  ) async {
-    var products = const <ProductItem>[];
-    try {
-      products = await ref.read(productsProvider().future);
-    } on Object {
-      products = const [];
-    }
-    if (!context.mounted) return;
-    final saved = await showEntitySheet<bool>(
-      context: context,
-      title: 'Agregar a la propuesta',
-      child: ProposalForm(
-        opportunityId: opportunityId,
-        products: products,
-      ),
-    );
-    if (saved ?? false) await reload();
   }
 
   Future<void> _deleteProposal(
