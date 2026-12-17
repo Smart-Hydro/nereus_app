@@ -492,17 +492,20 @@ class _Summary extends StatelessWidget {
     ];
     return LayoutBuilder(
       builder: (context, box) {
-        final columns = box.maxWidth >= 640 ? 3 : 1;
-        final width = (box.maxWidth - 12 * (columns - 1)) / columns;
+        // En celular van los tres en una fila, compactos: la lista es lo importante.
+        final compact = box.maxWidth < 640;
+        const columns = 3;
+        final gap = compact ? 8.0 : 12.0;
+        final width = (box.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: gap,
+          runSpacing: gap,
           children: [
             for (final tile in tiles)
               SizedBox(
                 width: width,
                 child: Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.all(compact ? 10 : 14),
                   decoration: BoxDecoration(
                     color: NereusTokens.panel(context),
                     borderRadius: BorderRadius.circular(12),
@@ -523,23 +526,28 @@ class _Summary extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        tile.$2,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: NereusTokens.readable(context, tile.$4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          tile.$2,
+                          style: TextStyle(
+                            fontSize: compact ? 15 : 22,
+                            fontWeight: FontWeight.w800,
+                            color: NereusTokens.readable(context, tile.$4),
+                          ),
                         ),
                       ),
-                      Text(
-                        tile.$3,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: NereusTokens.text(
-                            context,
-                          ).withValues(alpha: 0.65),
+                      if (!compact)
+                        Text(
+                          tile.$3,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: NereusTokens.text(
+                              context,
+                            ).withValues(alpha: 0.65),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),

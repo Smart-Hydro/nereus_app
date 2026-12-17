@@ -48,23 +48,34 @@ class _StagePicker extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (var i = 0; i < shown.length; i++)
-                _StageStep(
-                  stage: shown[i],
-                  index: i + 1,
-                  passed: currentIndex >= 0 && i < currentIndex,
-                  current: i == currentIndex,
-                  tone: tone,
-                  muted: muted,
-                  onTap: enabled && i != currentIndex
-                      ? () => onMove(shown[i].id)
-                      : null,
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, box) {
+              final steps = [
+                for (var i = 0; i < shown.length; i++)
+                  _StageStep(
+                    stage: shown[i],
+                    index: i + 1,
+                    passed: currentIndex >= 0 && i < currentIndex,
+                    current: i == currentIndex,
+                    tone: tone,
+                    muted: muted,
+                    onTap: enabled && i != currentIndex
+                        ? () => onMove(shown[i].id)
+                        : null,
+                  ),
+              ];
+              // En celular las etapas van en una sola fila que se desliza.
+              if (box.maxWidth < 560) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: 8,
+                    children: steps,
+                  ),
+                );
+              }
+              return Wrap(spacing: 8, runSpacing: 8, children: steps);
+            },
           ),
           if (notes != null && notes!.isNotEmpty) ...[
             const SizedBox(height: 12),

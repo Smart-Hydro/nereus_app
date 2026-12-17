@@ -156,6 +156,51 @@ class _QuoteRow extends StatelessWidget {
             '${NereusFormat.date(quote.validUntil)}',
       if (quote.poNumber != null) 'OC ${quote.poNumber}',
     ];
+    final amount = Text(
+      clp(quote.total),
+      style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800),
+    );
+    final actions = [
+      if (onNubox != null)
+        IconButton(
+          tooltip: 'PDF de Nubox',
+          icon: const Icon(KildeIcons.pdf, size: 18),
+          onPressed: onNubox,
+        ),
+      IconButton(
+        tooltip: 'Copiar enlace',
+        icon: const Icon(KildeIcons.link, size: 18),
+        onPressed: onCopy,
+      ),
+      IconButton(
+        tooltip: 'Ver cotización',
+        icon: const Icon(Icons.open_in_new, size: 18),
+        onPressed: onOpen,
+      ),
+    ];
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              quote.number,
+              style: TextStyle(
+                color: ink,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            QuoteStatusChip(status: quote.status, expired: expired),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(facts.join(' · '), style: TextStyle(color: muted, fontSize: 12.5)),
+      ],
+    );
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
@@ -163,62 +208,34 @@ class _QuoteRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: NereusTokens.hairline(context)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // En celular el monto y las acciones bajan: el número no se parte.
+          if (box.maxWidth < 520) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                info,
+                const SizedBox(height: 6),
+                Row(
                   children: [
-                    Text(
-                      quote.number,
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    QuoteStatusChip(status: quote.status, expired: expired),
+                    amount,
+                    const Spacer(),
+                    ...actions,
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  facts.join(' · '),
-                  style: TextStyle(color: muted, fontSize: 12.5),
-                ),
               ],
-            ),
-          ),
-          Text(
-            clp(quote.total),
-            style: TextStyle(
-              color: ink,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(width: 4),
-          if (onNubox != null)
-            IconButton(
-              tooltip: 'PDF de Nubox',
-              icon: const Icon(KildeIcons.pdf, size: 18),
-              onPressed: onNubox,
-            ),
-          IconButton(
-            tooltip: 'Copiar enlace',
-            icon: const Icon(KildeIcons.link, size: 18),
-            onPressed: onCopy,
-          ),
-          IconButton(
-            tooltip: 'Ver cotización',
-            icon: const Icon(Icons.open_in_new, size: 18),
-            onPressed: onOpen,
-          ),
-        ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: info),
+              amount,
+              const SizedBox(width: 4),
+              ...actions,
+            ],
+          );
+        },
       ),
     );
   }

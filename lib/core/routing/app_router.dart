@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nereus_app/core/routing/not_found_screen.dart';
 import 'package:nereus_app/features/alerts/presentation/alerts_screen.dart';
 import 'package:nereus_app/features/auth/presentation/branch_picker_screen.dart';
 import 'package:nereus_app/features/auth/presentation/forgot_password_screen.dart';
@@ -77,6 +78,7 @@ GoRouter appRouter(Ref ref) {
 
   return GoRouter(
     initialLocation: '/login',
+    errorBuilder: (_, __) => const NotFoundScreen(),
     refreshListenable: refresh,
     redirect: (context, state) {
       final session = ref.read(sessionProvider).value;
