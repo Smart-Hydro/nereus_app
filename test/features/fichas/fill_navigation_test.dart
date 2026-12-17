@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nereus_app/core/config/app_config.dart';
+import 'package:nereus_app/core/providers.dart';
+import 'package:nereus_app/core/theme/app_theme.dart';
+import 'package:nereus_app/features/fichas/data/fixture_levantamiento_repository.dart';
+import 'package:nereus_app/features/fichas/data/fixture_store.dart';
+import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
+import 'package:nereus_app/features/fichas/presentation/levantamiento_fill_screen.dart';
+
+void main() {
+  testWidgets('el formulario muestra el avance, las secciones y guardar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = FixtureStore.seeded();
+    final repo = FixtureLevantamientoRepository(store);
+    final survey = await repo.publish(
+      title: 'Levantamiento Kilde',
+      questions: kildeFormQuestions,
+      clientId: '2',
+      plantId: 'p',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+          fixtureStoreProvider.overrideWithValue(store),
+          levantamientoRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => LevantamientoFillScreen(surveyId: survey.id),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Avance siempre a la vista y guardar sin buscarlo al final.
+    expect(find.text('0 de 5 obligatorias'), findsOneWidget);
+    expect(find.text('Guardar en la ficha'), findsOneWidget);
+    // Una ficha por sección, con salto directo.
+    expect(find.text('1. Información del levantamiento'), findsWidgets);
+    final chip = find.widgetWithText(
+      ActionChip,
+      '5. Instalación',
+    );
+    expect(chip, findsOneWidget);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

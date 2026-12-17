@@ -75,24 +75,21 @@ class _LevantamientoFillScreenState
   Widget build(BuildContext context) {
     final detail = ref.watch(levantamientoDetailProvider(widget.surveyId));
     final clients = ref.watch(customerClientsProvider);
-    final wide = context.screenWidth >= 960;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
         children: [
           PageHeader(
+            // Embebido (hoja de la oportunidad) no hay a dónde volver.
+            onBack: widget.onSaved == null
+                ? () => context.go('/levantamientos')
+                : null,
+            backTooltip: 'Volver a levantamientos',
             title: detail.value?.title ?? 'Levantamiento',
-            subtitle: 'Completa los datos. Se guardan en la ficha del cliente.',
-            actions: [
-              if (wide)
-                FilledButton(
-                  onPressed: _busy || detail.value == null
-                      ? null
-                      : () => _submit(detail.value!),
-                  child: const Text('Guardar en la ficha'),
-                ),
-            ],
+            subtitle:
+                'Llénalo en terreno. Lo que respondas se guarda en la ficha '
+                'del cliente.',
           ),
           Expanded(
             child: AsyncBody(
@@ -107,108 +104,152 @@ class _LevantamientoFillScreenState
                   final survey = detail.value!;
                   final isReadOnly = survey.status.toUpperCase() != 'ACTIVE';
                   final questions = survey.questions;
-                  final progress = _progressFor(questions);
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      NereusTokens.spaceMd,
-                      0,
-                      NereusTokens.spaceMd,
-                      NereusTokens.spaceLg,
-                    ),
+                  final groups = _groups(questions);
+                  final keys = [for (final _ in groups) GlobalKey()];
+                  final stats = _stats(questions);
+                  return Column(
                     children: [
-                      if (isReadOnly) _ReadOnlyBanner(status: survey.status),
-                      GlassCard(
-                        child: survey.clientId != null
-                            ? _SurveyCompany(survey: survey)
-                            : SelectField<String>(
-                                label: 'Cliente *',
-                                value: _clientId,
-                                items: [
-                                  for (final client
-                                      in clients.value ?? const <ClientItem>[])
-                                    client.id,
-                                ],
-                                itemLabel: (id) {
-                                  final match =
-                                      (clients.value ?? const <ClientItem>[])
-                                          .where((c) => c.id == id);
-                                  if (match.isEmpty) return 'Cliente';
-                                  final client = match.first;
-                                  final code = client.clientCode;
-                                  return code == null || code.isEmpty
-                                      ? client.name
-                                      : '${client.name} · $code';
-                                },
-                                onChanged: isReadOnly
-                                    ? null
-                                    : (value) {
-                                        setState(() => _clientId = value);
-                                        _markDirty();
-                                      },
-                              ),
-                      ),
-                      const SizedBox(height: 12),
-                      GlassCard(
-                        child: TextField(
-                          controller: _contact,
-                          enabled: !isReadOnly,
-                          onChanged: (_) => _markDirty(),
-                          maxLength: 200,
-                          decoration: const InputDecoration(
-                            labelText: 'Contacto en terreno (opcional)',
-                            counterText: '',
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(
+                            NereusTokens.spaceMd,
+                            0,
+                            NereusTokens.spaceMd,
+                            NereusTokens.spaceLg,
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _ProgressBar(progress: progress),
-                      const SizedBox(height: 12),
-                      for (final (title, items) in _groups(questions)) ...[
-                        if (title != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8, bottom: 8),
-                            child: Text(
-                              title,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                        GlassCard(
-                          child: FichaGrid(
-                            maxColumns: context.isCompact ? 1 : 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (final question in items)
-                                _QuestionField(
-                                  key: ValueKey(question.id),
-                                  question: question,
-                                  enabled: !isReadOnly,
-                                  error: _errors[question.id],
-                                  onChanged: (value) => _setAnswer(
-                                    question: question,
-                                    value: value,
+                              if (isReadOnly)
+                                _ReadOnlyBanner(status: survey.status),
+                              GlassCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    survey.clientId != null
+                                        ? _SurveyCompany(survey: survey)
+                                        : SelectField<String>(
+                                            label: 'Cliente *',
+                                            value: _clientId,
+                                            items: [
+                                              for (final client
+                                                  in clients.value ??
+                                                      const <ClientItem>[])
+                                                client.id,
+                                            ],
+                                            itemLabel: (id) {
+                                              final match =
+                                                  (clients.value ??
+                                                          const <ClientItem>[])
+                                                      .where((c) => c.id == id);
+                                              if (match.isEmpty) {
+                                                return 'Cliente';
+                                              }
+                                              final client = match.first;
+                                              final code = client.clientCode;
+                                              return code == null ||
+                                                      code.isEmpty
+                                                  ? client.name
+                                                  : '${client.name} · $code';
+                                            },
+                                            onChanged: isReadOnly
+                                                ? null
+                                                : (value) {
+                                                    setState(
+                                                      () => _clientId = value,
+                                                    );
+                                                    _markDirty();
+                                                  },
+                                          ),
+                                    const SizedBox(height: 12),
+                                    TextField(
+                                      controller: _contact,
+                                      enabled: !isReadOnly,
+                                      onChanged: (_) => _markDirty(),
+                                      maxLength: 200,
+                                      decoration: const InputDecoration(
+                                        labelText:
+                                            'Contacto en terreno (opcional)',
+                                        counterText: '',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (groups.length > 1) ...[
+                                const SizedBox(height: 12),
+                                _SectionNav(
+                                  titles: [
+                                    for (final (title, _) in groups)
+                                      title ?? 'General',
+                                  ],
+                                  done: [
+                                    for (final (_, items) in groups)
+                                      _groupDone(items),
+                                  ],
+                                  onTap: (i) => Scrollable.ensureVisible(
+                                    keys[i].currentContext!,
+                                    duration: const Duration(
+                                      milliseconds: 250,
+                                    ),
+                                    alignment: 0.02,
                                   ),
                                 ),
+                              ],
+                              const SizedBox(height: 12),
+                              for (var i = 0; i < groups.length; i++) ...[
+                                KeyedSubtree(
+                                  key: keys[i],
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: 8,
+                                      bottom: 8,
+                                    ),
+                                    child: Text(
+                                      groups[i].$1 ?? 'Preguntas',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                    ),
+                                  ),
+                                ),
+                                GlassCard(
+                                  // Material propio: sin él, los ListTile de
+                                  // las opciones no muestran el toque.
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: FichaGrid(
+                                      maxColumns: context.isCompact ? 1 : 2,
+                                      children: [
+                                        for (final question in groups[i].$2)
+                                          _QuestionField(
+                                            key: ValueKey(question.id),
+                                            question: question,
+                                            enabled: !isReadOnly,
+                                            error: _errors[question.id],
+                                            onChanged: (value) => _setAnswer(
+                                              question: question,
+                                              value: value,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
                             ],
                           ),
                         ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (!wide) ...[
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: _busy || isReadOnly
-                              ? null
-                              : () => _submit(survey),
-                          child: _busy
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Text('Guardar en la ficha'),
-                        ),
-                      ],
+                      ),
+                      _SaveBar(
+                        filled: stats.$1,
+                        total: stats.$2,
+                        requiredOnly: stats.$3,
+                        busy: _busy,
+                        enabled: !isReadOnly,
+                        onSave: () => _submit(survey),
+                      ),
                     ],
                   );
                 },
@@ -234,15 +275,22 @@ class _LevantamientoFillScreenState
     return groups;
   }
 
-  double _progressFor(List<LevantamientoQuestion> questions) {
-    if (questions.isEmpty) return 1;
-    final requiredOnly = questions.where((q) => q.required);
+  /// (respondidas, total, solo obligatorias) de lo que cuenta para el avance.
+  (int, int, bool) _stats(List<LevantamientoQuestion> questions) {
+    final requiredOnly = questions.where((q) => q.required).toList();
     final target = requiredOnly.isEmpty ? questions : requiredOnly;
-    var filled = 0;
-    for (final question in target) {
-      if (!isBlank(_answers[question.id])) filled++;
+    final filled = target.where((q) => !isBlank(_answers[q.id])).length;
+    return (filled, target.length, requiredOnly.isNotEmpty);
+  }
+
+  /// La sección está lista cuando respondió todas sus obligatorias; si no
+  /// tiene obligatorias, cuando respondió alguna.
+  bool _groupDone(List<LevantamientoQuestion> items) {
+    final required = items.where((q) => q.required);
+    if (required.isNotEmpty) {
+      return required.every((q) => !isBlank(_answers[q.id]));
     }
-    return filled / target.length;
+    return items.any((q) => !isBlank(_answers[q.id]));
   }
 
   void _setAnswer({

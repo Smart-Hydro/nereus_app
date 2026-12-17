@@ -51,33 +51,107 @@ class _ReadOnlyBanner extends StatelessWidget {
   }
 }
 
-class _ProgressBar extends StatelessWidget {
-  const _ProgressBar({required this.progress});
+/// Navegación por secciones: salta a una y marca las que ya están listas.
+class _SectionNav extends StatelessWidget {
+  const _SectionNav({
+    required this.titles,
+    required this.done,
+    required this.onTap,
+  });
 
-  final double progress;
+  final List<String> titles;
+  final List<bool> done;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = NereusTokens.readable(context, NereusTokens.emerald);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: 8,
+        children: [
+          for (var i = 0; i < titles.length; i++)
+            ActionChip(
+              avatar: Icon(
+                done[i]
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked,
+                size: 16,
+                color: done[i] ? ok : null,
+              ),
+              label: Text(titles[i]),
+              onPressed: () => onTap(i),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra fija abajo: avance y guardar, siempre a la vista.
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({
+    required this.filled,
+    required this.total,
+    required this.requiredOnly,
+    required this.busy,
+    required this.enabled,
+    required this.onSave,
+  });
+
+  final int filled;
+  final int total;
+  final bool requiredOnly;
+  final bool busy;
+  final bool enabled;
+  final VoidCallback onSave;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final clamped = progress.clamp(0.0, 1.0);
-    return GlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final fraction = total == 0 ? 1.0 : (filled / total).clamp(0.0, 1.0);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      decoration: BoxDecoration(
+        color: NereusTokens.panel(context),
+        border: Border(top: BorderSide(color: NereusTokens.hairline(context))),
+      ),
+      child: Row(
         children: [
-          Text(
-            'Progreso: ${(clamped * 100).round()}%',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(NereusTokens.radiusPill),
-            child: LinearProgressIndicator(
-              value: clamped,
-              minHeight: 6,
-              backgroundColor: scheme.surfaceContainerHighest,
-              valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$filled de $total ${requiredOnly ? 'obligatorias' : 'preguntas'}',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(NereusTokens.radiusPill),
+                  child: LinearProgressIndicator(
+                    value: fraction,
+                    minHeight: 6,
+                    backgroundColor: scheme.surfaceContainerHighest,
+                    valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+                  ),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(width: 16),
+          FilledButton.icon(
+            onPressed: busy || !enabled ? null : onSave,
+            icon: busy
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_outlined, size: 18),
+            label: const Text('Guardar en la ficha'),
           ),
         ],
       ),
