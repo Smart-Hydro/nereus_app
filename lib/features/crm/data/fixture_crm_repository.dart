@@ -1831,6 +1831,20 @@ class FixtureCrmRepository extends CrmRepository {
   }
 
   @override
+  Future<void> linkLevantamiento({
+    required String surveyId,
+    required String opportunityId,
+  }) async {
+    final index = _opportunities.indexWhere((item) => item.id == opportunityId);
+    if (index >= 0) {
+      _opportunities[index] = _touch(
+        _opportunities[index],
+        surveyId: surveyId,
+      );
+    }
+  }
+
+  @override
   Future<String> openLevantamiento({
     required String opportunityId,
     required String title,

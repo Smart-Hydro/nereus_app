@@ -1084,6 +1084,21 @@ class CrmRepository {
     }
   }
 
+  /// Vincula un levantamiento que ya existe (sin oportunidad) a la oportunidad.
+  Future<void> linkLevantamiento({
+    required String surveyId,
+    required String opportunityId,
+  }) async {
+    try {
+      await _dio.patch<dynamic>(
+        '/api/surveys/surveys/$surveyId/',
+        data: {'opportunity_id': opportunityId},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<String> openLevantamiento({
     required String opportunityId,
     required String title,

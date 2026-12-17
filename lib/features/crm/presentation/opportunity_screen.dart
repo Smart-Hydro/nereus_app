@@ -17,6 +17,7 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
+import 'package:nereus_app/features/crm/presentation/deal_survey_panel.dart';
 import 'package:nereus_app/features/crm/presentation/deal_tasks_board.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_client_card.dart';
@@ -34,6 +35,12 @@ import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 
 part 'opportunity_header_actions.dart';
 part 'opportunity_panels.dart';
+
+/// La oportunidad está en la etapa de Levantamiento.
+bool _inSurveyStage(List<OpportunityStageItem> stages, OpportunityItem deal) =>
+    stages
+        .where((s) => s.id == deal.stageId)
+        .any((s) => s.name.toLowerCase().contains('levantamiento'));
 
 class OpportunityScreen extends ConsumerWidget {
   const OpportunityScreen({super.key, required this.opportunityId});
@@ -240,6 +247,16 @@ class OpportunityScreen extends ConsumerWidget {
                       onChanged: reload,
                     ),
                   const SizedBox(height: 16),
+                  if (deal != null &&
+                      ((deal.surveyId ?? '').isNotEmpty ||
+                          _inSurveyStage(stages.value ?? const [], deal))) ...[
+                    DealSurveyPanel(
+                      deal: deal,
+                      canWrite: canWrite,
+                      onChanged: reload,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (deal != null)
                     OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
                   const SizedBox(height: 16),

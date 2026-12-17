@@ -185,7 +185,7 @@ void main() {
 
   testWidgets('la ficha no ofrece mover a una etapa oculta', (tester) async {
     await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
-    expect(find.text('Levantamiento'), findsOneWidget);
+    expect(find.text('Levantamiento'), findsWidgets);
     expect(find.text('Captación'), findsNothing);
   });
 
@@ -243,6 +243,16 @@ void main() {
     // La oportunidad ya está en Levantamiento y tiene la visita como tarea.
     expect(find.textContaining('95%'), findsNothing);
     expect(find.text('Levantamiento en terreno'), findsOneWidget);
+  });
+
+  testWidgets('en Levantamiento sin ficha se ofrece registrarlo o elegirlo', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
+    expect(find.text('Registrar levantamiento'), findsOneWidget);
+    await tester.tap(find.text('Elegir uno existente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Elegir un levantamiento existente'), findsOneWidget);
   });
 
   testWidgets('los hitos de Strøm no aparecen como tareas', (tester) async {
