@@ -108,12 +108,13 @@ class _LeadActions {
     });
   }
 
-  /// La oportunidad nace en la primera etapa (Prospección) con lo que el
-  /// prospecto ya tiene. El resto se completa en el Pipeline.
+  /// Con el formulario completo, pero la oportunidad solo puede nacer en la
+  /// primera etapa (Prospección): después avanza en el Pipeline.
   Future<void> createDeal(LeadItem lead) async {
     await _run(() async {
       final links = (await _repo.lead(lead.id)).links;
       final stages = await ref.read(opportunityStagesProvider.future);
+      final clients = await ref.read(customerClientsProvider.future);
       if (!context.mounted) return;
       final open = [
         for (final stage in stages)
@@ -126,24 +127,22 @@ class _LeadActions {
         return;
       }
       final company = links.clientName ?? lead.company ?? '';
-      final deal = await _repo.createOpportunity(
-        title: company.isNotEmpty ? company : lead.name,
-        stageId: open.first.id,
-        clientId: links.clientId ?? lead.convertedClientId,
-        leadId: lead.id,
-      );
-      if (!context.mounted) return;
-      final router = GoRouter.maybeOf(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Oportunidad creada en ${open.first.name}.'),
-          action: router == null
-              ? null
-              : SnackBarAction(
-                  label: 'Ver en Pipeline',
-                  onPressed: () => router.go('/pipeline/${deal.id}'),
-                ),
+      final created = await showEntitySheet<bool>(
+        context: context,
+        title: 'Nueva oportunidad',
+        child: OpportunityForm(
+          stages: [open.first],
+          lockStage: true,
+          clients: clients,
+          initialClientId: links.clientId ?? lead.convertedClientId,
+          initialClientName: company,
+          initialLeadId: lead.id,
+          initialTitle: company.isNotEmpty ? company : lead.firstName,
         ),
+      );
+      if (created != true || !context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Oportunidad creada en ${open.first.name}.')),
       );
     });
   }

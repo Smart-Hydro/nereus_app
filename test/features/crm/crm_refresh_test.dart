@@ -135,11 +135,7 @@ class _Watchers extends ConsumerWidget {
     ref.watch(leadSourcesProvider);
     ref.watch(leadPerformanceProvider('x'));
     ref.watch(
-      calendarEventsProvider((
-        from: '2026-01-01',
-        to: '2026-12-31',
-        leadId: null,
-      )),
+      calendarEventsProvider((from: '2026-01-01', to: '2026-12-31', leadId: null)),
     );
     ref.watch(crmSummaryProvider);
     ref.watch(kildeIndicatorsProvider);
@@ -317,7 +313,7 @@ void main() {
     final repo = await _pump(tester);
     await _expectRefresh(repo, () async {
       await _menu(tester, _andres, 'Crear oportunidad');
-      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Crear'));
     });
     expect(
       find.descendant(

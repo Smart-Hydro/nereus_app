@@ -20,6 +20,7 @@ class OpportunityForm extends ConsumerStatefulWidget {
     this.initialClientName,
     this.initialLeadId,
     this.initialTitle,
+    this.lockStage = false,
   });
 
   final List<OpportunityStageItem> stages;
@@ -29,6 +30,9 @@ class OpportunityForm extends ConsumerStatefulWidget {
   final String? initialClientName;
   final String? initialLeadId;
   final String? initialTitle;
+
+  /// La etapa viene dada (Prospección al crear desde un prospecto).
+  final bool lockStage;
 
   @override
   ConsumerState<OpportunityForm> createState() => _OpportunityFormState();
@@ -176,12 +180,19 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           // This Flutter SDK still reads `value` on DropdownButtonFormField.
           // ignore: deprecated_member_use
           value: validStageId,
-          decoration: const InputDecoration(labelText: 'Etapa'),
+          decoration: InputDecoration(
+            labelText: 'Etapa',
+            helperText: widget.lockStage
+                ? 'Nace en esta etapa; después avanza en el Pipeline.'
+                : null,
+          ),
           items: [
             for (final stage in _stages)
               DropdownMenuItem(value: stage.id, child: Text(stage.name)),
           ],
-          onChanged: (value) => setState(() => _stageId = value),
+          onChanged: widget.lockStage
+              ? null
+              : (value) => setState(() => _stageId = value),
         ),
         DropdownButtonFormField<String?>(
           isExpanded: true,
