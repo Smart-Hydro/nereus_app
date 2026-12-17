@@ -172,6 +172,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Embudo por etapa'), findsOneWidget);
   });
+
+  testWidgets('Indicadores no muestra la etapa oculta Captación', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          customerClientsProvider.overrideWith((ref) async => const []),
+          opportunityStagesProvider.overrideWith(
+            (ref) async => const [
+              OpportunityStageItem(
+                id: 's0',
+                name: 'Captación',
+                order: 1,
+                isVisible: false,
+              ),
+              OpportunityStageItem(id: 's1', name: 'Levantamiento', order: 2),
+            ],
+          ),
+          opportunitiesProvider().overrideWith(
+            (ref) async => const [
+              OpportunityItem(
+                id: 'a',
+                title: 'Oculta',
+                stageId: 's0',
+                estimatedValue: 100,
+              ),
+              OpportunityItem(
+                id: 'b',
+                title: 'Visible',
+                stageId: 's1',
+                estimatedValue: 200,
+              ),
+            ],
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const PipelineScreen(vista: 'indicadores'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Captación'), findsNothing);
+    expect(find.text('Levantamiento'), findsOneWidget);
+    expect(find.textContaining('1 abiertas'), findsOneWidget);
+  });
 }
 
 class _AdminSession extends Session {

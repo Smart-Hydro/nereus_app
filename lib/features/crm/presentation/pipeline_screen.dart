@@ -349,8 +349,12 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
           Expanded(
             child: !kanban && stageList.isNotEmpty
                 ? PipelineIndicatorsView(
-                    items: _filter.apply(inRange),
-                    stages: stageList,
+                    // Igual que el Kanban: sin las etapas ocultas (Captación).
+                    items: [
+                      for (final item in _filter.apply(inRange))
+                        if (_showHidden || !hidden.contains(item.stageId)) item,
+                    ],
+                    stages: shownStages,
                     onOpen: (id) => context.go('/pipeline/$id'),
                   )
                 : _PipelineBody(
