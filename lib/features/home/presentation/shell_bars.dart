@@ -179,7 +179,7 @@ class ShellMobileDrawer extends StatelessWidget {
               child: Row(
                 children: [
                   const Expanded(
-                    child: NereusBrandLockup(markSize: 26, showBrandLogo: true),
+                    child: NereusBrandLockup(markSize: 26),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),

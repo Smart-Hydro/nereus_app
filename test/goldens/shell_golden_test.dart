@@ -28,15 +28,28 @@ import '../features/devices/device_detail_fixtures.dart';
 void main() {
   testGoldens('desktop 1440 and mobile 390 chrome', (tester) async {
     final home = _frame(const HomeScreen(), wide: false, crumb: 'Inicio');
-    final catalog = _frame(const CatalogScreen(), wide: false, crumb: 'Catálogo');
+    final catalog = _frame(
+      const CatalogScreen(),
+      wide: false,
+      crumb: 'Catálogo',
+    );
     final tour = _frame(const TourScreen(), wide: false, crumb: 'Recorrido');
     final homeWide = _frame(const HomeScreen(), wide: true, crumb: 'Inicio');
-    final catalogWide =
-        _frame(const CatalogScreen(), wide: true, crumb: 'Catálogo');
-    final devicesWide =
-        _frame(const DevicesScreen(), wide: true, crumb: 'Operación');
-    final clientsWide =
-        _frame(const ClientsScreen(), wide: true, crumb: 'Clientes');
+    final catalogWide = _frame(
+      const CatalogScreen(),
+      wide: true,
+      crumb: 'Catálogo',
+    );
+    final devicesWide = _frame(
+      const DevicesScreen(),
+      wide: true,
+      crumb: 'Operación',
+    );
+    final clientsWide = _frame(
+      const ClientsScreen(),
+      wide: true,
+      crumb: 'Clientes',
+    );
 
     await tester.pumpWidgetBuilder(
       home,
@@ -140,7 +153,9 @@ Widget _frame(Widget child, {required bool wide, required String crumb}) {
           ),
         ],
       ),
-      deviceConfigsProvider.overrideWith((ref, id) async => const <DeviceConfigItem>[]),
+      deviceConfigsProvider.overrideWith(
+        (ref, id) async => const <DeviceConfigItem>[],
+      ),
       deviceComplianceProvider.overrideWith(
         (ref, id) async => const <ComplianceSnapshot>[],
       ),
@@ -224,7 +239,11 @@ class _Shell extends StatelessWidget {
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.water_drop, color: Color(0xFF5EEAD4), size: 20),
+                            Icon(
+                              Icons.water_drop,
+                              color: Color(0xFF5EEAD4),
+                              size: 20,
+                            ),
                             SizedBox(width: 10),
                             Text(
                               'Nereus',
@@ -341,7 +360,10 @@ class _Shell extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const Icon(Icons.notifications_outlined, size: 20),
+                                const Icon(
+                                  Icons.notifications_outlined,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 8),
                                 const Icon(Icons.route_outlined, size: 20),
                                 const SizedBox(width: 8),
@@ -403,18 +425,18 @@ class _Shell extends StatelessWidget {
 class _SessionOverride extends Session {
   @override
   FutureOr<AuthSession> build() => const AuthSession(
-        token: 't',
-        branchId: '1',
-        enabledApps: ['inventory', 'iot_telemetry', 'customers', 'equipment'],
-        user: SessionUser(id: 1, email: 'ana@nahuen.cl', fullName: 'Ana Ríos'),
-        branches: [
-          BranchAssignment(
-            branchId: 1,
-            roleCode: 'ADM',
-            branchName: 'Agricola Nahuen',
-          ),
-        ],
-      );
+    token: 't',
+    branchId: '1',
+    enabledApps: ['inventory', 'iot_telemetry', 'customers', 'equipment'],
+    user: SessionUser(id: 1, email: 'ana@nahuen.cl', fullName: 'Ana Ríos'),
+    branches: [
+      BranchAssignment(
+        branchId: 1,
+        roleCode: 'ADM',
+        branchName: 'Agricola Nahuen',
+      ),
+    ],
+  );
 }
 
 class _DashboardOverride extends Dashboard {

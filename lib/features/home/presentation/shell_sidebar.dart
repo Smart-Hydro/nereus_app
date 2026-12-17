@@ -163,7 +163,6 @@ class _ShellDesktopSidebarState extends State<ShellDesktopSidebar> {
                   const Expanded(
                     child: NereusBrandLockup(
                       markSize: 24,
-                      showBrandLogo: true,
                     ),
                   ),
                 if (_collapsed) const Spacer(),
