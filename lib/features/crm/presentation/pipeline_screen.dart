@@ -32,10 +32,13 @@ import 'package:nereus_app/features/crm/domain/lead_board.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_indicators.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_actions.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
+import 'package:nereus_app/features/crm/presentation/report_export.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_report.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_new_deal.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
+import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 
 export 'pipeline_columns.dart' show pipelineColumnLayout;
 
@@ -405,6 +408,36 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
                         today: DateTime.now(),
                         onChanged: (range) => setState(() => _range = range),
                       ),
+                      if (_view == PipelineView.indicators)
+                        ExportButton(
+                          enabled: inRange.isNotEmpty,
+                          onExport: (format) {
+                            final now = DateTime.now();
+                            final sectors =
+                                ref.read(sectorsProvider).value ??
+                                const <Sector>[];
+                            final report = pipelineReport(
+                              PipelineIndicators(
+                                [
+                                  for (final item in _filter.apply(inRange))
+                                    if (_showHidden ||
+                                        !hidden.contains(item.stageId))
+                                      item,
+                                ],
+                                shownStages,
+                                now: now,
+                                sectorNames: {
+                                  for (final s in sectors) s.id: s.name,
+                                },
+                              ),
+                              rangeLabel: _range.isAll
+                                  ? 'Todas las fechas'
+                                  : _range.label,
+                              now: now,
+                            );
+                            return saveReport(context, report, format);
+                          },
+                        ),
                     ],
                   ),
                   PipelineActiveFilters(

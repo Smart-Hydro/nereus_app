@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_report.dart';
+import 'package:nereus_app/features/crm/domain/report_xlsx.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_indicators.dart';
 
 OpportunityItem deal({
@@ -214,5 +216,38 @@ void main() {
     expect(events.first.isOverdue, isTrue);
     expect(events.last.isOverdue, isFalse);
     expect(events.first.leadId, 'x');
+  });
+
+  test('informe del pipeline: hojas, números y Excel', () {
+    final ind = PipelineIndicators(
+      [
+        deal(value: 1000, type: 'CALL', at: '2026-12-30T10:00:00'),
+        deal(value: 500, stage: 'Ganada'),
+      ],
+      const [
+        OpportunityStageItem(
+          id: 's1',
+          name: 'Cotización',
+          order: 1,
+          probability: 50,
+        ),
+      ],
+      now: now,
+    );
+    final report = pipelineReport(
+      ind,
+      rangeLabel: 'Todas las fechas',
+      now: now,
+    );
+    expect(report.filename, 'indicadores-pipeline-2026-12-17');
+    expect(
+      report.sheets.map((s) => s.name),
+      containsAll(['Resumen', 'Embudo', 'Oportunidades']),
+    );
+    final summary = report.sheets.first.rows.firstWhere(
+      (r) => r.first == 'En juego (CLP)',
+    );
+    expect(summary.last, isA<int>());
+    expect(reportToXlsx(report), isNotEmpty);
   });
 }

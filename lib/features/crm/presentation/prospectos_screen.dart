@@ -45,6 +45,7 @@ import 'package:nereus_app/features/crm/domain/lead_filter.dart';
 import 'package:nereus_app/features/crm/domain/report.dart';
 import 'package:nereus_app/features/crm/domain/report_pdf.dart';
 import 'package:nereus_app/features/crm/domain/report_xlsx.dart';
+import 'package:nereus_app/features/crm/presentation/report_export.dart';
 import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
 import 'package:nereus_app/features/crm/presentation/lead_filter_bar.dart';
 import 'package:nereus_app/features/crm/presentation/kpi_widgets.dart';
@@ -303,7 +304,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                       ),
                       if (_view == _ProspectosView.indicators ||
                           _view == _ProspectosView.directory)
-                        _ExportButton(
+                        ExportButton(
                           enabled: _view == _ProspectosView.indicators
                               ? inScope.isNotEmpty
                               : items.isNotEmpty,
@@ -323,7 +324,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                                     rangeLabel: label,
                                     now: now,
                                   );
-                            return _saveReport(context, report, format);
+                            return saveReport(context, report, format);
                           },
                         ),
                     ],

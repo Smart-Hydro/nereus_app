@@ -268,8 +268,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(appMap(const PipelineScreen(vista: 'mapa')));
-    await tester.pumpAndSettle();
+    // La burbuja líder pulsa sin parar: no se puede esperar a que se asiente.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Ranking de regiones'), findsOneWidget);
+    expect(find.text('Ñuble'), findsWidgets);
+    expect(find.textContaining('sin región'), findsNothing);
     expect(find.textContaining('oportunidades'), findsWidgets);
     expect(find.textContaining('1 abiertas'), findsWidgets);
   });
@@ -302,6 +306,18 @@ void main() {
     await tester.pumpWidget(appMap(const PipelineScreen()));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Buscar archivos'), findsOneWidget);
+  });
+
+  testWidgets('Indicadores ofrece Exportar a Excel y PDF', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(const PipelineScreen(vista: 'indicadores')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exportar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Excel (.xlsx)'), findsOneWidget);
+    expect(find.text('PDF'), findsOneWidget);
   });
 }
 
