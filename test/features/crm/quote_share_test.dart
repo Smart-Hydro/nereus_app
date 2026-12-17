@@ -165,7 +165,10 @@ void main() {
     expect(approve.onPressed, isNotNull);
     await tester.tap(find.widgetWithText(FilledButton, 'Aprobar'));
     await tester.pumpAndSettle();
-    expect(find.text('El cliente ya aprobó esta cotización.'), findsOneWidget);
+    expect(
+      find.textContaining('ya fue aprobada'),
+      findsOneWidget,
+    );
   });
 }
 
