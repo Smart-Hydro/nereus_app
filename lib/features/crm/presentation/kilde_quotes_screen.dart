@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/config/app_config.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/providers.dart';
+import 'package:nereus_app/core/theme/kilde_icons.dart';
+import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/features/crm/domain/quote_summary.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
@@ -41,11 +44,12 @@ class KildeQuotesScreen extends ConsumerWidget {
         children: [
           PageHeader(
             title: 'Cotizaciones',
-            subtitle: 'Cotizaciones creadas desde el pipeline; sube PDFs y comparte el enlace.',
+            subtitle:
+                'Cotizaciones del pipeline: estado, vigencia y siguiente paso.',
             actions: [
               OutlinedButton.icon(
                 onPressed: () => startNuboxImport(context, ref),
-                icon: const Icon(Icons.upload_file, size: 18),
+                icon: const Icon(KildeIcons.pdf, size: 18),
                 label: const Text('Subir cotización (PDF)'),
               ),
             ],
@@ -61,12 +65,9 @@ class KildeQuotesScreen extends ConsumerWidget {
                   : 'No pudimos cargar las cotizaciones.',
               isNetworkError: isNetworkFailure(snap.error ?? 'Error'),
               onRetry: () => ref.invalidate(kildeQuotesProvider),
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                itemCount: rows.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final row = rows[index];
+              child: _QuotesBoard(
+                rows: rows,
+                cardOf: (row) {
                   final blocking = rfis.any(
                     (rfi) =>
                         rfi.isOpen &&
@@ -76,6 +77,7 @@ class KildeQuotesScreen extends ConsumerWidget {
                                 rfi.opportunityId == row.opportunityId)),
                   );
                   return QuoteSellerCard(
+                    key: ValueKey('quote-${row.id}'),
                     quote: row,
                     demo: demo,
                     roleCode: role,
@@ -371,5 +373,180 @@ class KildeQuotesScreen extends ConsumerWidget {
     } on Object catch (error) {
       if (context.mounted) showFriendlyError(context, error);
     }
+  }
+}
+
+/// Resumen, búsqueda y filtros arriba; tarjetas abajo (dos columnas en ancho).
+class _QuotesBoard extends StatefulWidget {
+  const _QuotesBoard({required this.rows, required this.cardOf});
+
+  final List<KildeQuote> rows;
+  final Widget Function(KildeQuote quote) cardOf;
+
+  @override
+  State<_QuotesBoard> createState() => _QuotesBoardState();
+}
+
+class _QuotesBoardState extends State<_QuotesBoard> {
+  QuoteFilter _filter = QuoteFilter.all;
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = quoteTotals(widget.rows);
+    final shown = [
+      for (final row in widget.rows)
+        if (quoteMatches(row, _filter, _query)) row,
+    ];
+    final wide = MediaQuery.sizeOf(context).width >= 1100;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+      children: [
+        _Summary(totals: totals),
+        const SizedBox(height: 14),
+        TextField(
+          onChanged: (value) => setState(() => _query = value),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(KildeIcons.search, size: 18),
+            hintText: 'Buscar por número, cliente u OC…',
+            isDense: true,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final filter in QuoteFilter.values)
+              ChoiceChip(
+                label: Text('${filter.label} (${totals.counts[filter]})'),
+                selected: _filter == filter,
+                onSelected: (_) => setState(() => _filter = filter),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (shown.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Center(
+              child: Text(
+                'Ninguna cotización coincide con el filtro.',
+                style: TextStyle(
+                  color: NereusTokens.text(context).withValues(alpha: 0.7),
+                ),
+              ),
+            ),
+          )
+        else if (wide)
+          LayoutBuilder(
+            builder: (context, box) {
+              final width = (box.maxWidth - 12) / 2;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final row in shown)
+                    SizedBox(width: width, child: widget.cardOf(row)),
+                ],
+              );
+            },
+          )
+        else
+          for (final row in shown)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: widget.cardOf(row),
+            ),
+      ],
+    );
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.totals});
+
+  final QuoteTotals totals;
+
+  @override
+  Widget build(BuildContext context) {
+    final tiles = [
+      (
+        'EN CURSO',
+        clp(totals.openAmount),
+        '${totals.counts[QuoteFilter.open]} cotizaciones',
+        NereusTokens.hydroBlue,
+      ),
+      (
+        'ACEPTADO',
+        clp(totals.acceptedAmount),
+        '${totals.counts[QuoteFilter.accepted]} cotizaciones',
+        NereusTokens.emerald,
+      ),
+      (
+        'VENCIDAS',
+        '${totals.counts[QuoteFilter.expired]}',
+        'crea una versión nueva',
+        NereusTokens.danger,
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = box.maxWidth >= 640 ? 3 : 1;
+        final width = (box.maxWidth - 12 * (columns - 1)) / columns;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final tile in tiles)
+              SizedBox(
+                width: width,
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: NereusTokens.panel(context),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: NereusTokens.hairline(context)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tile.$1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          letterSpacing: 0.8,
+                          fontWeight: FontWeight.w700,
+                          color: NereusTokens.text(
+                            context,
+                          ).withValues(alpha: 0.65),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tile.$2,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: NereusTokens.readable(context, tile.$4),
+                        ),
+                      ),
+                      Text(
+                        tile.$3,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: NereusTokens.text(
+                            context,
+                          ).withValues(alpha: 0.65),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }

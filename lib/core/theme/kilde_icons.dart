@@ -31,4 +31,16 @@ abstract final class KildeIcons {
   static const IconData deal = LucideIcons.trendingUp;
   static const IconData copy = LucideIcons.copy;
   static const IconData effects = LucideIcons.waves;
+  static const IconData quote = LucideIcons.fileText;
+  static const IconData link = LucideIcons.link;
+  static const IconData expires = LucideIcons.hourglass;
+  static const IconData received = LucideIcons.mailCheck;
+  static const IconData answered = LucideIcons.reply;
+  static const IconData purchaseOrder = LucideIcons.receipt;
+  static const IconData discount = LucideIcons.percent;
+  static const IconData alert = LucideIcons.triangleAlert;
+  static const IconData survey = LucideIcons.clipboardCheck;
+  static const IconData pdf = LucideIcons.fileUp;
+  static const IconData newQuote = LucideIcons.filePlus;
+  static const IconData version = LucideIcons.gitBranch;
 }

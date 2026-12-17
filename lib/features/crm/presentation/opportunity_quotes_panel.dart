@@ -5,12 +5,17 @@ import 'package:go_router/go_router.dart';
 import 'package:nereus_app/core/config/app_config.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/providers.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/core/theme/glass.dart';
+import 'package:nereus_app/core/theme/kilde_icons.dart';
+import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
+import 'package:nereus_app/features/crm/domain/quote_summary.dart';
+import 'package:nereus_app/features/crm/presentation/quote_status_chip.dart';
 import 'package:nereus_app/features/crm/domain/quote_file.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/nubox_import_dialog.dart';
@@ -33,6 +38,8 @@ class OpportunityQuotesPanel extends ConsumerWidget {
     final demo = ref.watch(dataModeProvider) == NereusDataMode.fixture;
     final rows = quotes.value ?? const <KildeQuote>[];
     final text = Theme.of(context).textTheme;
+    final ink = NereusTokens.text(context);
+    final muted = ink.withValues(alpha: 0.7);
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,76 +48,176 @@ class OpportunityQuotesPanel extends ConsumerWidget {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
+            runSpacing: 8,
             children: [
-              Text('Cotización', style: text.titleLarge),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(KildeIcons.quote, size: 20, color: ink),
+                  const SizedBox(width: 8),
+                  Text('Cotización', style: text.titleLarge),
+                  if (rows.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '${rows.length}',
+                      style: TextStyle(
+                        color: muted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               Wrap(
-                spacing: 4,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   if (canWrite)
-                    TextButton(
+                    FilledButton.tonalIcon(
                       onPressed: () =>
                           showQuoteCreateDialog(context, ref, deal: deal),
-                      child: const Text('Crear cotización'),
+                      icon: const Icon(KildeIcons.newQuote, size: 16),
+                      label: const Text('Crear cotización'),
                     ),
                   // Sin restricción de rol por ahora: todos pueden subir el PDF.
-                  TextButton.icon(
+                  OutlinedButton.icon(
                     onPressed: () => startNuboxImport(context, ref, deal: deal),
-                    icon: const Icon(Icons.upload_file, size: 18),
+                    icon: const Icon(KildeIcons.pdf, size: 16),
                     label: const Text('Subir cotización (PDF)'),
                   ),
                 ],
               ),
             ],
           ),
+          const SizedBox(height: 12),
           if (quotes.isLoading) const LinearProgressIndicator(),
           if (quotes.hasError)
             Text(userFacingErrorMessage(quotes.error ?? 'Error'))
           else if (!quotes.isLoading && rows.isEmpty)
-            const Text('Todavía no hay cotizaciones de esta oportunidad.'),
-          for (final quote in rows)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(quote.number),
-              subtitle: Text(
-                [
-                  if (quote.isNubox) 'Nubox N° ${quote.externalNumber ?? '—'}',
-                  'v${quote.version}',
-                  if (quote.status.isNotEmpty) quoteStatusLabel(quote.status),
-                  clp(quote.total),
-                ].join(' · '),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: NereusTokens.hairline(context)),
               ),
-              trailing: Wrap(
-                children: [
-                  if (quote.isNubox)
-                    IconButton(
-                      tooltip: 'PDF de Nubox',
-                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                      onPressed: () => _downloadNubox(context, ref, quote),
-                    ),
-                  IconButton(
-                    tooltip: 'Copiar enlace',
-                    icon: const Icon(Icons.link, size: 18),
-                    onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(
-                          text: quoteShareUrl(quote.id, demo: demo),
-                        ),
-                      );
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Enlace copiado')),
-                      );
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'Ver cotización',
-                    icon: const Icon(Icons.open_in_new, size: 18),
-                    onPressed: () =>
-                        context.go(quoteSharePath(quote.id, demo: demo)),
-                  ),
-                ],
+              child: Text(
+                'Todavía no hay cotizaciones de esta oportunidad. '
+                'Crea una o sube el PDF que ya tengas.',
+                style: TextStyle(color: muted, height: 1.4),
               ),
             ),
+          for (final quote in rows)
+            _QuoteRow(
+              quote: quote,
+              onNubox: quote.isNubox
+                  ? () => _downloadNubox(context, ref, quote)
+                  : null,
+              onCopy: () async {
+                await Clipboard.setData(
+                  ClipboardData(text: quoteShareUrl(quote.id, demo: demo)),
+                );
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Enlace copiado')),
+                );
+              },
+              onOpen: () => context.go(quoteSharePath(quote.id, demo: demo)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuoteRow extends StatelessWidget {
+  const _QuoteRow({
+    required this.quote,
+    required this.onCopy,
+    required this.onOpen,
+    this.onNubox,
+  });
+
+  final KildeQuote quote;
+  final VoidCallback onCopy;
+  final VoidCallback onOpen;
+  final VoidCallback? onNubox;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = NereusTokens.text(context);
+    final muted = ink.withValues(alpha: 0.7);
+    final expired = quoteExpiredNow(quote);
+    final facts = [
+      if (quote.isNubox) 'Nubox N° ${quote.externalNumber ?? '—'}',
+      'v${quote.version}',
+      if (quote.validUntil != null)
+        '${expired ? 'venció' : 'vigente hasta'} '
+            '${NereusFormat.date(quote.validUntil)}',
+      if (quote.poNumber != null) 'OC ${quote.poNumber}',
+    ];
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: NereusTokens.hairline(context)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      quote.number,
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    QuoteStatusChip(status: quote.status, expired: expired),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  facts.join(' · '),
+                  style: TextStyle(color: muted, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            clp(quote.total),
+            style: TextStyle(
+              color: ink,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 4),
+          if (onNubox != null)
+            IconButton(
+              tooltip: 'PDF de Nubox',
+              icon: const Icon(KildeIcons.pdf, size: 18),
+              onPressed: onNubox,
+            ),
+          IconButton(
+            tooltip: 'Copiar enlace',
+            icon: const Icon(KildeIcons.link, size: 18),
+            onPressed: onCopy,
+          ),
+          IconButton(
+            tooltip: 'Ver cotización',
+            icon: const Icon(Icons.open_in_new, size: 18),
+            onPressed: onOpen,
+          ),
         ],
       ),
     );

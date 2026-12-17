@@ -341,7 +341,7 @@ void main() {
     );
     // La demo tiene fechas fijas: con el tiempo vencen más cotizaciones.
     // Una vencida no se puede aceptar: su acción principal es Nueva versión.
-    expect(find.textContaining('· Vencida'), findsWidgets);
+    expect(find.text('Vencida'), findsWidgets);
     expect(find.widgetWithText(FilledButton, 'Nueva versión'), findsWidgets);
   });
 

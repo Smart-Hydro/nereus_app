@@ -129,10 +129,8 @@ void main() {
       expect(find.text('Descargar resumen'), findsOneWidget);
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('/cotizacion/q-1042?demo=1'),
-        findsOneWidget,
-      );
+      // El enlace ya no se muestra crudo: se copia desde el menú.
+      expect(find.textContaining('/cotizacion/q-1042?demo=1'), findsNothing);
     },
   );
 

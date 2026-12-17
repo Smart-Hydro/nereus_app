@@ -201,16 +201,14 @@ class OpportunityScreen extends ConsumerWidget {
                   if (kildeIsLead(role) && deal != null && !canDerive)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'Derivar a Strøm se habilita con la ficha de '
-                        'levantamiento y una cotización aceptada que tenga '
-                        'orden de compra.',
-                        style: TextStyle(
-                          color: NereusTokens.text(context),
-                          fontSize: 13,
-                          height: 1.4,
-                          fontWeight: FontWeight.w400,
+                      child: _DeriveChecklist(
+                        hasSurvey: (deal.surveyId ?? '').isNotEmpty,
+                        hasAccepted: (quotes.value ?? const <KildeQuote>[]).any(
+                          (q) =>
+                              q.opportunityId == deal.id &&
+                              q.status == 'accepted',
                         ),
+                        hasPo: hasPo,
                       ),
                     ),
                   if (deal != null)
@@ -222,6 +220,9 @@ class OpportunityScreen extends ConsumerWidget {
                       onMove: move,
                     ),
                   const SizedBox(height: 16),
+                  if (deal != null)
+                    OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
+                  const SizedBox(height: 16),
                   _Proposals(
                     items: proposals.value ?? const [],
                     loading: proposals.isLoading,
@@ -232,9 +233,6 @@ class OpportunityScreen extends ConsumerWidget {
                         ? (id) => _deleteProposal(context, ref, id, reload)
                         : null,
                   ),
-                  const SizedBox(height: 16),
-                  if (deal != null)
-                    OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
                   const SizedBox(height: 16),
                   FollowUpsPanel(
                     items: activities.value ?? const [],
