@@ -373,6 +373,8 @@ class LeadItem {
     this.requirementAssignedToName,
     this.lastContactChannel,
     this.lastContactChannelName,
+    this.openRequirements,
+    this.closedRequirements,
     this.hasOpportunity = false,
     this.links = const LeadLinks(),
     this.createdAt,
@@ -412,6 +414,11 @@ class LeadItem {
 
   /// Nombre legible del canal (incluye los creados por la sucursal).
   final String? lastContactChannelName;
+
+  /// Requerimientos con necesidad, abiertos y cerrados. Null si la API no los
+  /// informa (versión anterior): ahí manda `requirementOutcome`.
+  final int? openRequirements;
+  final int? closedRequirements;
   final bool hasOpportunity;
   final LeadLinks links;
   final DateTime? createdAt;
@@ -460,6 +467,8 @@ class LeadItem {
     requirementAssignedToName: requirementAssignedToName,
     lastContactChannel: lastContactChannel,
     lastContactChannelName: lastContactChannelName,
+    openRequirements: openRequirements,
+    closedRequirements: closedRequirements,
     hasOpportunity: true,
     links: links,
     createdAt: createdAt,
@@ -530,6 +539,8 @@ class LeadItem {
       lastContactChannelName: asStringOrNull(
         json['last_contact_channel_display'],
       ),
+      openRequirements: asIntOrNull(json['open_requirements_count']),
+      closedRequirements: asIntOrNull(json['closed_requirements_count']),
       hasOpportunity: json['has_opportunity'] == true,
       links: LeadLinks.fromJson(json),
       createdAt: DateTime.tryParse(asString(json['created'])),

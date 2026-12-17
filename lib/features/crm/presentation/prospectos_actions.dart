@@ -26,7 +26,7 @@ class _LeadActions {
     switch (target) {
       case LeadColumn.notContacted:
         return;
-      case LeadColumn.withRequirement:
+      case LeadColumn.withRequirement || LeadColumn.closedRequirement:
         await register(lead);
       case LeadColumn.withoutRequirement:
         await register(lead, withRequirement: false);

@@ -74,6 +74,44 @@ const _andres = 'Andrés Valenzuela';
 const _carmen = 'Carmen Sepúlveda';
 
 void main() {
+  test('los requerimientos cerrados tienen su propia columna', () {
+    LeadItem lead({int? open, int? closed, String? outcome}) => LeadItem(
+      id: 'l',
+      firstName: 'Ana',
+      status: 'CONTACTED',
+      requirementOutcome: outcome ?? 'with_requirement',
+      openRequirements: open,
+      closedRequirements: closed,
+    );
+    expect(leadColumnOf(lead(open: 1, closed: 2)), LeadColumn.withRequirement);
+    expect(
+      leadColumnOf(lead(open: 0, closed: 2)),
+      LeadColumn.closedRequirement,
+    );
+    // Su último contacto fue "sin requerimiento", pero tuvo y cerró: está al día.
+    expect(
+      leadColumnOf(lead(open: 0, closed: 1, outcome: 'without_requirement')),
+      LeadColumn.closedRequirement,
+    );
+    // Sin requerimiento es solo el que nunca tuvo uno.
+    expect(
+      leadColumnOf(lead(open: 0, closed: 0, outcome: 'without_requirement')),
+      LeadColumn.withoutRequirement,
+    );
+    // API sin conteos: manda el resultado del último contacto.
+    expect(leadColumnOf(lead()), LeadColumn.withRequirement);
+
+    final closed = lead(open: 0, closed: 1);
+    final targets = leadMoveTargets(closed, LeadColumn.closedRequirement);
+    expect(targets, contains(LeadColumn.withRequirement));
+    expect(targets, isNot(contains(LeadColumn.withoutRequirement)));
+    expect(
+      leadMoveTargets(lead(open: 1), LeadColumn.withRequirement),
+      isNot(contains(LeadColumn.closedRequirement)),
+    );
+    expect(leadRequirementOverdue(closed), isFalse);
+  });
+
   test('la columna sale del estado, las oportunidades y el resultado', () {
     LeadItem lead(String status, [String? outcome, bool deal = false]) =>
         LeadItem(
@@ -188,12 +226,12 @@ void main() {
     );
   });
 
-  testWidgets('kanban por defecto con sus cinco columnas y la tarjeta', (
+  testWidgets('kanban por defecto con sus seis columnas y la tarjeta', (
     tester,
   ) async {
     await _pump(tester);
 
-    expect(find.byType(KanbanColumn<LeadItem>), findsNWidgets(5));
+    expect(find.byType(KanbanColumn<LeadItem>), findsNWidgets(6));
     expect(_inColumn(LeadColumn.notContacted, _andres), findsOneWidget);
     expect(_inColumn(LeadColumn.withoutRequirement, _carmen), findsOneWidget);
     expect(

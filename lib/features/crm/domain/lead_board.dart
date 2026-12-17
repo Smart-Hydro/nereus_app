@@ -5,7 +5,8 @@ import 'package:nereus_app/features/crm/domain/crm_models.dart';
 /// Columnas del tablero de prospectos.
 enum LeadColumn {
   notContacted('No contactado'),
-  withRequirement('Con requerimiento'),
+  withRequirement('Requerimiento activo'),
+  closedRequirement('Requerimientos cerrados'),
   withoutRequirement('Sin requerimiento'),
   converted('Convertido a oportunidad'),
   lost('Perdido/Archivado');
@@ -15,8 +16,10 @@ enum LeadColumn {
   final String label;
 }
 
-/// El cierre del prospecto manda; después, tener oportunidad; y al final el
-/// resultado del último contacto (`requirement_outcome`).
+/// El cierre del prospecto manda; después, tener oportunidad. Luego los
+/// requerimientos: alguno abierto es "activo"; si tuvo y todos están cerrados,
+/// espera retroalimentación; "sin requerimiento" es solo el que nunca tuvo uno.
+/// Si la API no informa los conteos, manda el resultado del último contacto.
 LeadColumn leadColumnOf(LeadItem lead) {
   if (lead.status == 'LOST' || lead.status == 'ARCHIVED') {
     return LeadColumn.lost;
@@ -24,6 +27,8 @@ LeadColumn leadColumnOf(LeadItem lead) {
   if (lead.status == 'CONVERTED' || lead.hasOpportunity) {
     return LeadColumn.converted;
   }
+  if ((lead.openRequirements ?? 0) > 0) return LeadColumn.withRequirement;
+  if ((lead.closedRequirements ?? 0) > 0) return LeadColumn.closedRequirement;
   return switch (lead.requirementOutcome) {
     'with_requirement' => LeadColumn.withRequirement,
     'without_requirement' => LeadColumn.withoutRequirement,
@@ -31,7 +36,8 @@ LeadColumn leadColumnOf(LeadItem lead) {
   };
 }
 
-/// Destinos permitidos desde [from]. Nunca se vuelve a "No contactado", lo
+/// Destinos permitidos desde [from]. Nunca se vuelve a "No contactado", los
+/// requerimientos cerrados no son destino (se llega al cerrarlos), lo
 /// cerrado no se reabre y lo que ya tiene oportunidad se gestiona en Pipeline.
 List<LeadColumn> leadMoveTargets(LeadItem lead, LeadColumn from) {
   if (from == LeadColumn.lost || from == LeadColumn.converted) return const [];
@@ -42,14 +48,18 @@ List<LeadColumn> leadMoveTargets(LeadItem lead, LeadColumn from) {
       LeadColumn.converted,
       LeadColumn.lost,
     ])
-      if (column != from) column,
+      // Quien ya tuvo requerimientos no vuelve a "sin requerimiento".
+      if (column != from &&
+          !(column == LeadColumn.withoutRequirement &&
+              from == LeadColumn.closedRequirement))
+        column,
   ];
 }
 
 /// Fecha del requerimiento ya pasada en un prospecto que sigue en gestión.
 bool leadRequirementOverdue(LeadItem lead, {DateTime? now}) {
   final due = lead.requirementDueDate;
-  if (due == null || lead.requirementOutcome != 'with_requirement') {
+  if (due == null || leadColumnOf(lead) != LeadColumn.withRequirement) {
     return false;
   }
   if (lead.isClosed) {

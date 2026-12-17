@@ -3,6 +3,7 @@ part of 'prospectos_screen.dart';
 const _columnColors = {
   LeadColumn.notContacted: NereusTokens.slateMuted,
   LeadColumn.withRequirement: NereusTokens.hydroBlue,
+  LeadColumn.closedRequirement: NereusTokens.mint,
   LeadColumn.withoutRequirement: NereusTokens.amber,
   LeadColumn.converted: NereusTokens.emerald,
   LeadColumn.lost: NereusTokens.danger,
@@ -11,6 +12,7 @@ const _columnColors = {
 const _columnIcons = {
   LeadColumn.notContacted: Icons.hourglass_empty_rounded,
   LeadColumn.withRequirement: Icons.assignment_outlined,
+  LeadColumn.closedRequirement: Icons.assignment_turned_in_outlined,
   LeadColumn.withoutRequirement: Icons.do_not_disturb_alt_outlined,
   LeadColumn.converted: Icons.trending_up_rounded,
   LeadColumn.lost: Icons.archive_outlined,
