@@ -319,6 +319,59 @@ void main() {
     expect(find.text('Excel (.xlsx)'), findsOneWidget);
     expect(find.text('PDF'), findsOneWidget);
   });
+
+  testWidgets('al volver de otra pantalla, el Pipeline queda como estaba', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final show = ValueNotifier(true);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          customerClientsProvider.overrideWith((ref) async => const []),
+          opportunityStagesProvider.overrideWith(
+            (ref) async => const [
+              OpportunityStageItem(id: 's1', name: 'Propuesta', order: 2),
+            ],
+          ),
+          opportunitiesProvider().overrideWith(
+            (ref) async => const [
+              OpportunityItem(id: 'a', title: 'Pozo Nahuen', stageId: 's1'),
+              OpportunityItem(id: 'b', title: 'Riego Sur', stageId: 's1'),
+            ],
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: ValueListenableBuilder<bool>(
+            valueListenable: show,
+            builder: (_, visible, _) =>
+                visible ? const PipelineScreen() : const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Riego');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Indicadores'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kanban'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pozo Nahuen'), findsNothing);
+
+    // Se abre una oportunidad (la pantalla se va) y se vuelve.
+    show.value = false;
+    await tester.pumpAndSettle();
+    show.value = true;
+    await tester.pumpAndSettle();
+    expect(find.text('Riego Sur'), findsOneWidget);
+    expect(find.text('Pozo Nahuen'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Riego'), findsOneWidget);
+  });
 }
 
 class _AdminSession extends Session {

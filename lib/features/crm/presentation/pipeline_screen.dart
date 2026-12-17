@@ -38,6 +38,7 @@ import 'package:nereus_app/features/crm/presentation/pipeline_new_deal.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
+import 'package:nereus_app/features/crm/providers/pipeline_ui_state.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 
 export 'pipeline_columns.dart' show pipelineColumnLayout;
@@ -64,7 +65,53 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
   var _showHidden = false;
   var _filter = const PipelineFilter();
   var _range = LeadDateRange.all;
+  var _kanbanOffset = 0.0;
   late var _view = PipelineView.parse(widget.vista);
+
+  @override
+  void initState() {
+    super.initState();
+    // Al volver de una oportunidad, el Pipeline queda como estaba. Filtrado
+    // por cliente es otra vista: parte limpia.
+    if (widget.clientId != null) return;
+    final saved = ref.read(pipelineUiProvider);
+    _query = saved.query;
+    _searchCtrl.text = saved.query;
+    _filter = saved.filter;
+    _range = saved.range;
+    _hideClosed = saved.hideClosed;
+    _showHidden = saved.showHidden;
+    _kanbanOffset = saved.kanbanOffset;
+    if (widget.vista == null) _view = PipelineView.parse(saved.view);
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _remember();
+  }
+
+  void _remember() {
+    if (widget.clientId != null) return;
+    // En un microtask: el tablero avisa su posición también mientras se
+    // construye, y ahí no se puede tocar un provider.
+    Future.microtask(() {
+      if (!mounted) return;
+      ref
+          .read(pipelineUiProvider.notifier)
+          .save(
+            PipelineUiState(
+              view: _view.slug,
+              query: _query,
+              filter: _filter,
+              range: _range,
+              hideClosed: _hideClosed,
+              showHidden: _showHidden,
+              kanbanOffset: _kanbanOffset,
+            ),
+          );
+    });
+  }
 
   @override
   void didUpdateWidget(PipelineScreen old) {
@@ -471,6 +518,11 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
                     hidden: hidden,
                   )
                 : _PipelineBody(
+                    kanbanOffset: _kanbanOffset,
+                    onKanbanOffset: (v) {
+                      _kanbanOffset = v;
+                      _remember();
+                    },
                     wide: wide,
                     loading: loading,
                     failed: failed,

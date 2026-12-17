@@ -19,8 +19,12 @@ class _PipelineBody extends StatelessWidget {
     required this.onOpen,
     required this.onMove,
     required this.onChanged,
+    this.kanbanOffset = 0,
+    this.onKanbanOffset,
   });
 
+  final double kanbanOffset;
+  final ValueChanged<double>? onKanbanOffset;
   final bool wide;
   final bool loading;
   final bool failed;
@@ -90,6 +94,8 @@ class _PipelineBody extends StatelessWidget {
 
     if (wide) {
       return KanbanColumns(
+        initialOffset: kanbanOffset,
+        onOffset: onKanbanOffset,
         count: effectiveStages.length,
         builder: (context, index) {
           final stage = effectiveStages[index];

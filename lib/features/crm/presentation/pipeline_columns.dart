@@ -32,7 +32,14 @@ class KanbanColumns extends StatefulWidget {
     required this.builder,
     this.noun = 'etapas',
     this.minWidth = _columnMinWidth,
+    this.initialOffset = 0,
+    this.onOffset,
   });
+
+  /// Posición horizontal con la que arranca y aviso al desplazarse; así el
+  /// tablero puede volver donde estaba.
+  final double initialOffset;
+  final ValueChanged<double>? onOffset;
 
   /// Plural femenino de las columnas: "etapas", "columnas".
   final String noun;
@@ -46,7 +53,15 @@ class KanbanColumns extends StatefulWidget {
 }
 
 class _KanbanColumnsState extends State<KanbanColumns> {
-  final _controller = ScrollController();
+  late final _controller = ScrollController(
+    initialScrollOffset: widget.initialOffset,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() => widget.onOffset?.call(_controller.offset));
+  }
 
   @override
   void dispose() {
