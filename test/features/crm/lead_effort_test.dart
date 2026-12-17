@@ -82,6 +82,25 @@ void main() {
       expect(least.map((c) => c.label), ['Pedro', 'Agro SpA']);
     });
 
+    test('el detalle lista exactamente las acciones que se cuentan', () {
+      final leads = [
+        _lead({'id': 'a', 'company': 'Agro SpA'}),
+      ];
+      final events = [
+        _event(id: '1', type: 'requirement', leadId: 'a'),
+        _event(id: '2', type: 'contact', leadId: 'a'),
+        _event(id: '3', type: 'activity', leadId: 'a', done: true),
+        _event(id: '4', type: 'activity', leadId: 'a'), // pendiente: no cuenta
+        _event(id: '5', type: 'survey', leadId: 'a'), // encuesta: no cuenta
+      ];
+      final column = effortColumns(events: events, leads: leads).single;
+      expect(column.effort, 3);
+      expect(column.actions.map((e) => e.id), ['1', '2', '3']);
+      expect(column.countOf('requirement'), 1);
+      expect(column.countOf('contact'), 1);
+      expect(column.countOf('activity'), 1);
+    });
+
     test('sin eventos no hay columnas', () {
       expect(effortColumns(events: const [], leads: const []), isEmpty);
     });

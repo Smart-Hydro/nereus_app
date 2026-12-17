@@ -96,15 +96,22 @@ class _EffortClientTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = inkOf(context);
     final ratio = max == 0 ? 0.0 : column.effort / max;
-    final requirements =
-        [
-          for (final e in column.events)
-            if (e.type == 'requirement') e,
-        ]..sort(
-          (a, b) => (_dayOf(a) ?? DateTime(0)).compareTo(
-            _dayOf(b) ?? DateTime(0),
-          ),
-        );
+    // Se listan exactamente las acciones que suman al conteo, la más
+    // reciente primero.
+    final actions = [...column.actions]
+      ..sort(
+        (a, b) =>
+            (_dayOf(b) ?? DateTime(0)).compareTo(_dayOf(a) ?? DateTime(0)),
+      );
+    final summary = [
+      for (final (type, one, many) in const [
+        ('requirement', 'requerimiento', 'requerimientos'),
+        ('contact', 'contacto', 'contactos'),
+        ('activity', 'actividad', 'actividades'),
+      ])
+        if (column.countOf(type) > 0)
+          '${column.countOf(type)} ${column.countOf(type) == 1 ? one : many}',
+    ].join(' · ');
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
@@ -142,17 +149,28 @@ class _EffortClientTile extends StatelessWidget {
           ),
         ),
         children: [
-          if (requirements.isEmpty)
+          if (actions.isEmpty)
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Sin requerimientos en el período.',
+                'Sin acciones en el período.',
                 style: TextStyle(fontSize: 12, color: muted),
               ),
             )
-          else
-            for (final event in requirements)
+          else ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  summary,
+                  style: TextStyle(fontSize: 11.5, color: muted),
+                ),
+              ),
+            ),
+            for (final event in actions)
               _EffortEventTile(event: event, onOpen: onOpenLead),
+          ],
         ],
       ),
     );
@@ -170,6 +188,12 @@ class _EffortEventTile extends StatelessWidget {
     final muted = inkOf(context);
     final overdue = event.isOverdue && !event.done;
     final day = _dayOf(event);
+    final who = (event.assignedToName ?? '').trim();
+    final typeLabel = switch (event.type) {
+      'requirement' => 'Requerimiento',
+      'contact' => 'Contacto',
+      _ => 'Actividad',
+    };
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: event.leadId == null ? null : () => onOpen(event.leadId!),
@@ -191,15 +215,17 @@ class _EffortEventTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    event.title.isEmpty ? 'Requerimiento' : event.title,
-                    maxLines: 1,
+                    event.title.isEmpty ? typeLabel : event.title,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13),
                   ),
                   Text(
                     [
+                      typeLabel,
                       if (day != null) NereusFormat.dateOf(day),
                       if (overdue) 'Vencido',
+                      if (who.isNotEmpty) who,
                     ].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

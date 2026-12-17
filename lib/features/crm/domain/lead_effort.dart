@@ -27,16 +27,26 @@ class EffortColumn {
   final String leadId;
   final List<LeadCalendarEvent> events = [];
 
-  /// Requerimientos, contactos y actividades realizadas (cantidad de acciones).
-  int get effort => events
-      .where(
-        (e) =>
-            e.type == 'requirement' ||
-            e.type == 'contact' ||
-            (e.type == 'activity' && e.done),
-      )
-      .length;
+  /// Acciones que cuentan como esfuerzo: requerimientos, contactos y
+  /// actividades realizadas. El detalle de la fila lista exactamente estas.
+  List<LeadCalendarEvent> get actions => [
+    for (final e in events)
+      if (countsAsEffort(e)) e,
+  ];
+
+  /// Cantidad de acciones.
+  int get effort => actions.length;
+
+  /// Acciones por tipo, para el resumen de la fila ("1 requerimiento · 2 contactos").
+  int countOf(String type) => actions.where((e) => e.type == type).length;
 }
+
+/// Un evento cuenta como acción si es requerimiento, contacto o una actividad
+/// ya realizada. Las encuestas no cuentan.
+bool countsAsEffort(LeadCalendarEvent e) =>
+    e.type == 'requirement' ||
+    e.type == 'contact' ||
+    (e.type == 'activity' && e.done);
 
 /// Agrupa eventos por empresa (si existe) o nombre del prospecto, ordenados
 /// por esfuerzo. [most] = true: de mayor a menor; false: de menor a mayor.
