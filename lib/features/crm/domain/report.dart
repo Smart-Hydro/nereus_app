@@ -12,7 +12,16 @@ class ReportSheet {
     required this.title,
     required this.headers,
     required this.rows,
+    this.widths,
+    this.kpis = false,
   });
+
+  /// Anchos relativos de las columnas en el PDF (por defecto: la primera más
+  /// ancha y el resto iguales).
+  final List<double>? widths;
+
+  /// En el PDF se dibuja como recuadros de cifras en vez de tabla.
+  final bool kpis;
 
   /// Nombre de la hoja en el Excel (máx. 31 caracteres).
   final String name;
@@ -63,6 +72,21 @@ ReportSheet leadsSheet(List<LeadItem> leads) => ReportSheet(
     'Último requerimiento',
     'Último contacto',
     'Fecha de creación',
+  ],
+  widths: const [
+    2.0,
+    2.2,
+    1.3,
+    2.9,
+    1.6,
+    1.2,
+    1.3,
+    1.7,
+    1.6,
+    1.8,
+    2.4,
+    1.6,
+    1.6,
   ],
   rows: [
     for (final l in leads)
@@ -126,6 +150,7 @@ Report indicatorsReport(
       ReportSheet(
         name: 'Resumen',
         title: 'Resumen',
+        kpis: true,
         headers: const ['Indicador', 'Valor'],
         rows: [
           ['Prospectos', indicators.total],
