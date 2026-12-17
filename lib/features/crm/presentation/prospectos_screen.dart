@@ -298,29 +298,31 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                         today: DateTime.now(),
                         onChanged: (range) => setState(() => _range = range),
                       ),
-                      _ExportButton(
-                        enabled: _view == _ProspectosView.indicators
-                            ? inScope.isNotEmpty
-                            : items.isNotEmpty,
-                        onExport: (format) {
-                          final now = DateTime.now();
-                          final label = _range.isAll
-                              ? 'Todas las fechas'
-                              : _range.label;
-                          final report = _view == _ProspectosView.indicators
-                              ? indicatorsReport(
-                                  LeadIndicators(inScope, now: now),
-                                  rangeLabel: label,
-                                  now: now,
-                                )
-                              : leadsReport(
-                                  items,
-                                  rangeLabel: label,
-                                  now: now,
-                                );
-                          return _saveReport(context, report, format);
-                        },
-                      ),
+                      if (_view == _ProspectosView.indicators ||
+                          _view == _ProspectosView.directory)
+                        _ExportButton(
+                          enabled: _view == _ProspectosView.indicators
+                              ? inScope.isNotEmpty
+                              : items.isNotEmpty,
+                          onExport: (format) {
+                            final now = DateTime.now();
+                            final label = _range.isAll
+                                ? 'Todas las fechas'
+                                : _range.label;
+                            final report = _view == _ProspectosView.indicators
+                                ? indicatorsReport(
+                                    LeadIndicators(inScope, now: now),
+                                    rangeLabel: label,
+                                    now: now,
+                                  )
+                                : agendaReport(
+                                    items,
+                                    rangeLabel: label,
+                                    now: now,
+                                  );
+                            return _saveReport(context, report, format);
+                          },
+                        ),
                     ],
                   ),
                   if (_showsLeadFilters)

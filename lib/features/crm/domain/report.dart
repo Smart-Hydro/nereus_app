@@ -122,6 +122,44 @@ Report leadsReport(
   sheets: [leadsSheet(leads)],
 );
 
+/// Informe de la Agenda: personas de contacto agrupadas por empresa.
+Report agendaReport(
+  List<LeadItem> leads, {
+  required String rangeLabel,
+  required DateTime now,
+}) {
+  final sorted = [...leads]
+    ..sort((a, b) {
+      final c = (a.company ?? '').toLowerCase().compareTo(
+        (b.company ?? '').toLowerCase(),
+      );
+      return c != 0 ? c : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+  return Report(
+    title: 'Agenda de contactos',
+    subtitle: '$rangeLabel · generado el ${NereusFormat.dateOf(now)}',
+    filename: 'agenda-${_iso(now)}',
+    sheets: [
+      ReportSheet(
+        name: 'Agenda',
+        title: 'Contactos (${sorted.length})',
+        headers: const ['Empresa', 'Nombre', 'Cargo', 'Correo', 'Teléfono'],
+        widths: const [2.4, 2.2, 1.8, 3.0, 1.6],
+        rows: [
+          for (final l in sorted)
+            [
+              (l.company ?? '').trim().isEmpty ? 'Sin empresa' : l.company!,
+              l.name,
+              l.jobTitleName ?? '',
+              l.email ?? '',
+              l.phone ?? '',
+            ],
+        ],
+      ),
+    ],
+  );
+}
+
 String _iso(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-'
     '${d.day.toString().padLeft(2, '0')}';
