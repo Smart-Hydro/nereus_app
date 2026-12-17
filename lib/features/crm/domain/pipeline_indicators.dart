@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/lead_calendar.dart';
 import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 
@@ -355,3 +356,49 @@ List<OpportunityItem> dealsCreatedIn(
   for (final d in items)
     if (range.contains(d.createdAt)) d,
 ];
+
+/// Eventos del calendario del Pipeline: la próxima acción de cada oportunidad
+/// y el cierre estimado de las abiertas. Reutiliza el modelo del calendario de
+/// Prospectos: `leadId` lleva el id de la oportunidad y `leadName` el cliente.
+List<LeadCalendarEvent> dealCalendarEvents(
+  Iterable<OpportunityItem> items, {
+  DateTime? now,
+}) {
+  final today = now ?? DateTime.now();
+  final events = <LeadCalendarEvent>[];
+  for (final d in items) {
+    final closed = d.isWon || d.isLost;
+    final type = d.nextActionType;
+    final at = DateTime.tryParse(d.nextActionAt ?? '');
+    if (!closed && type != null && type.isNotEmpty && at != null) {
+      events.add(
+        LeadCalendarEvent(
+          id: 'act-${d.id}',
+          type: 'activity',
+          title: '${activityTypeLabel(type)} · ${d.title}',
+          datetime: at,
+          leadId: d.id,
+          leadName: d.clientName,
+          assignedToName: d.assignedToName,
+          isOverdue: at.isBefore(today),
+        ),
+      );
+    }
+    final close = DateTime.tryParse(d.expectedCloseDate ?? '');
+    if (!closed && close != null) {
+      events.add(
+        LeadCalendarEvent(
+          id: 'close-${d.id}',
+          type: 'close',
+          title: 'Cierre estimado · ${d.title}',
+          date: DateTime(close.year, close.month, close.day),
+          leadId: d.id,
+          leadName: d.clientName,
+          assignedToName: d.assignedToName,
+          isOverdue: dealCloseLate(d, today),
+        ),
+      );
+    }
+  }
+  return events;
+}

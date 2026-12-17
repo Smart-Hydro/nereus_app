@@ -29,6 +29,7 @@ import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_group_panel.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_series_charts.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_indicators.dart';
 import 'package:nereus_app/features/crm/domain/lead_board.dart';
 import 'package:nereus_app/features/crm/domain/lead_calendar.dart';
 import 'package:nereus_app/features/crm/domain/lead_effort.dart';

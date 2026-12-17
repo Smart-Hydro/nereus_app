@@ -9,6 +9,7 @@ import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_screen.dart';
+import 'package:nereus_app/features/crm/presentation/prospectos_map.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
 void main() {
@@ -222,6 +223,85 @@ void main() {
     expect(find.text('Captación'), findsNothing);
     expect(find.text('Levantamiento'), findsOneWidget);
     expect(find.textContaining('1 abiertas'), findsOneWidget);
+  });
+
+  Widget appMap(Widget home) => ProviderScope(
+    overrides: [
+      leadMapTilesProvider.overrideWithValue(() => const SizedBox.shrink()),
+      sessionProvider.overrideWith(_AdminSession.new),
+      customerClientsProvider.overrideWith((ref) async => const []),
+      opportunityStagesProvider.overrideWith(
+        (ref) async => const [
+          OpportunityStageItem(
+            id: 's1',
+            name: 'Propuesta',
+            order: 2,
+            probability: 50,
+          ),
+        ],
+      ),
+      opportunitiesProvider().overrideWith(
+        (ref) async => [
+          OpportunityItem(
+            id: 'op-1',
+            title: 'Pozo Nahuen',
+            stageId: 's1',
+            clientName: 'Agrícola Nahuen',
+            estimatedValue: 1500000,
+            region: 'NUBLE',
+            nextActionType: 'CALL',
+            nextActionAt:
+                '${DateTime.now().add(const Duration(days: 1)).toIso8601String()}',
+            expectedCloseDate: DateTime.now().toIso8601String().substring(
+              0,
+              10,
+            ),
+          ),
+        ],
+      ),
+    ],
+    child: MaterialApp(theme: AppTheme.light(), home: home),
+  );
+
+  testWidgets('Mapa: oportunidades por región con su detalle', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(appMap(const PipelineScreen(vista: 'mapa')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ranking de regiones'), findsOneWidget);
+    expect(find.textContaining('oportunidades'), findsWidgets);
+    expect(find.textContaining('1 abiertas'), findsWidgets);
+  });
+
+  testWidgets('Calendario: muestra acciones y cierres del período', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(appMap(const PipelineScreen(vista: 'calendario')));
+    await tester.pumpAndSettle();
+    expect(find.text('Resumen'), findsOneWidget);
+    expect(find.text('Acciones agendadas'), findsOneWidget);
+    expect(find.text('Cierres estimados'), findsOneWidget);
+  });
+
+  testWidgets('Agenda: lista clientes con sus oportunidades', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(appMap(const PipelineScreen(vista: 'agenda')));
+    await tester.pumpAndSettle();
+    expect(find.text('Agrícola Nahuen'), findsWidgets);
+    expect(find.text('Pozo Nahuen'), findsWidgets);
+    expect(find.text('Próxima acción'), findsOneWidget);
+  });
+
+  testWidgets('el botón de archivos abre el buscador', (tester) async {
+    await tester.pumpWidget(appMap(const PipelineScreen()));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Buscar archivos'), findsOneWidget);
   });
 }
 

@@ -200,4 +200,19 @@ void main() {
       expect(dealsCreatedIn(ind.items, range).length, 5);
     });
   });
+
+  test('eventos de calendario: acción y cierre de las abiertas', () {
+    final events = dealCalendarEvents(
+      [
+        deal(type: 'CALL', at: '2026-12-10T10:00:00', close: '2026-12-30'),
+        deal(close: '2026-12-01', stage: 'Ganada'),
+        deal(type: 'CALL', at: '2026-12-30T10:00:00', stage: 'Perdida'),
+      ],
+      now: now,
+    );
+    expect(events.map((e) => e.type), ['activity', 'close']);
+    expect(events.first.isOverdue, isTrue);
+    expect(events.last.isOverdue, isFalse);
+    expect(events.first.leadId, 'x');
+  });
 }

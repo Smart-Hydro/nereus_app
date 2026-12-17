@@ -4,7 +4,14 @@ enum _CalendarScope { month, week }
 
 /// Calendario de actividades: mes o semana, puntos por tipo, agenda del día.
 class _CalendarView extends ConsumerStatefulWidget {
-  const _CalendarView({required this.onOpenLead, this.leads = const []});
+  const _CalendarView({
+    required this.onOpenLead,
+    this.leads = const [],
+    this.localEvents,
+  });
+
+  /// Eventos ya calculados (Pipeline). Sin ellos se piden a la API.
+  final List<LeadCalendarEvent>? localEvents;
 
   final ValueChanged<String> onOpenLead;
 
@@ -51,13 +58,16 @@ class _CalendarViewState extends ConsumerState<_CalendarView> {
         MediaQuery.sizeOf(context).width >= CalendarPanels.wideBreakpoint;
     final twoMonths = wide && _scope == _CalendarScope.month;
     final (first, last) = _spanFor(twoMonths: twoMonths);
-    final events = ref.watch(
-      calendarEventsProvider((
-        from: LeadDateRange.isoDay(first),
-        to: LeadDateRange.isoDay(last),
-        leadId: null,
-      )),
-    );
+    final local = widget.localEvents;
+    final events = local != null
+        ? AsyncData(local)
+        : ref.watch(
+            calendarEventsProvider((
+              from: LeadDateRange.isoDay(first),
+              to: LeadDateRange.isoDay(last),
+              leadId: null,
+            )),
+          );
     final all = events.value ?? const <LeadCalendarEvent>[];
     final grid = twoMonths
         ? _TwoMonthsGrid(
@@ -110,6 +120,7 @@ class _CalendarViewState extends ConsumerState<_CalendarView> {
       ],
     );
     return CalendarPanels(
+      effortTitle: local != null ? 'Resumen' : 'Esfuerzo por cliente',
       calendar: calendar,
       calendarFill: wide ? calendarFill : null,
       agenda: _Agenda(
@@ -120,11 +131,13 @@ class _CalendarViewState extends ConsumerState<_CalendarView> {
         ],
         onOpenLead: widget.onOpenLead,
       ),
-      effort: _EffortList(
-        events: all,
-        leads: widget.leads,
-        onOpenLead: widget.onOpenLead,
-      ),
+      effort: local != null
+          ? _DealsPeriod(events: all, first: first, last: last)
+          : _EffortList(
+              events: all,
+              leads: widget.leads,
+              onOpenLead: widget.onOpenLead,
+            ),
     );
   }
 
@@ -157,7 +170,7 @@ Color _eventTone(LeadCalendarEvent e) {
   if (e.isOverdue && !e.done) return NereusTokens.danger;
   return switch (e.type) {
     'requirement' => NereusTokens.amber,
-    'survey' => NereusTokens.emerald,
+    'survey' || 'close' => NereusTokens.emerald,
     'contact' => NereusTokens.hydroBlue,
     _ => NereusTokens.inkMuted,
   };
@@ -358,4 +371,84 @@ class _DayCell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Resumen del período visible del calendario del Pipeline.
+class _DealsPeriod extends StatelessWidget {
+  const _DealsPeriod({
+    required this.events,
+    required this.first,
+    required this.last,
+  });
+
+  final List<LeadCalendarEvent> events;
+  final DateTime first;
+  final DateTime last;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = inkOf(context);
+    final inSpan = [
+      for (final e in events)
+        if (_dayOf(e) case final d? when !d.isBefore(first) && !d.isAfter(last))
+          e,
+    ];
+    final actions = inSpan.where((e) => e.type == 'activity').length;
+    final closes = inSpan.where((e) => e.type == 'close').length;
+    final late = inSpan.where((e) => e.isOverdue).length;
+    Widget stat(String label, int value, {Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          Text(
+            '$value',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Próximas acciones y cierres estimados de las oportunidades abiertas.',
+          style: TextStyle(fontSize: 11, color: muted),
+        ),
+        const SizedBox(height: 6),
+        stat('Acciones agendadas', actions),
+        stat('Cierres estimados', closes),
+        stat(
+          'Vencidos',
+          late,
+          color: late > 0
+              ? NereusTokens.status(context, NereusTokens.danger)
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// Calendario del Pipeline: acciones agendadas y cierres estimados.
+class PipelineCalendarView extends StatelessWidget {
+  const PipelineCalendarView({
+    super.key,
+    required this.items,
+    required this.onOpen,
+  });
+
+  final List<OpportunityItem> items;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) => _CalendarView(
+    onOpenLead: onOpen,
+    localEvents: dealCalendarEvents(items),
+  );
 }

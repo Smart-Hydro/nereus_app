@@ -36,7 +36,7 @@ Color _heat(double t) => t < 0.5
     : Color.lerp(NereusTokens.hydroBlue, NereusTokens.navy, (t - 0.5) * 2)!;
 
 /// Vista Mapa de Prospectos: mapa de calor por región, ranking y detalle.
-class ProspectosMapView extends ConsumerStatefulWidget {
+class ProspectosMapView extends ConsumerWidget {
   const ProspectosMapView({
     required this.range,
     required this.leads,
@@ -51,10 +51,79 @@ class ProspectosMapView extends ConsumerStatefulWidget {
   final ValueChanged<String> onOpenLead;
 
   @override
-  ConsumerState<ProspectosMapView> createState() => _ProspectosMapViewState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(leadRegionsProvider(range));
+    final rows = data.value;
+    if (rows == null) {
+      return AsyncBody(
+        isLoading: data.isLoading,
+        hasError: data.hasError,
+        isEmpty: true,
+        errorMessage: data.error == null
+            ? ''
+            : userFacingErrorMessage(data.error!),
+        isNetworkError: data.error != null && isNetworkFailure(data.error!),
+        onRetry: () => ref.invalidate(leadRegionsProvider(range)),
+        child: const SizedBox.shrink(),
+      );
+    }
+    return RegionMap(
+      rows: rows,
+      noun: 'prospectos',
+      nounOne: 'prospecto',
+      openLabel: 'Ver prospectos',
+      emptyText: 'No hay prospectos con región en este rango.',
+      detail: (row) =>
+          '${row.prospects} prospectos · ${row.withRequirement} con '
+          'requerimiento · ${row.withOpportunity} con oportunidad · '
+          '${row.won} ganados',
+      rowDetail: (row) =>
+          '${row.withRequirement} con requerimiento · '
+          '${row.withOpportunity} con oportunidad · ${row.won} ganados',
+      onOpen: (row) => showIndicatorGroupPanel(
+        context,
+        title: row.name,
+        leads: [
+          for (final lead in leads)
+            if (lead.regionEffective == row.code) lead,
+        ],
+        onOpenLead: onOpenLead,
+      ),
+    );
+  }
 }
 
-class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
+/// Mapa de calor por región, genérico: lo usan Prospectos y el Pipeline.
+/// Cada fila trae su cantidad en `prospects`; los textos los pone quien lo usa.
+class RegionMap extends ConsumerStatefulWidget {
+  const RegionMap({
+    required this.rows,
+    required this.noun,
+    required this.nounOne,
+    required this.openLabel,
+    required this.emptyText,
+    required this.detail,
+    required this.rowDetail,
+    required this.onOpen,
+    super.key,
+  });
+
+  final List<RegionSummary> rows;
+
+  /// "prospectos" / "oportunidades" y su singular.
+  final String noun;
+  final String nounOne;
+  final String openLabel;
+  final String emptyText;
+  final String Function(RegionSummary row) detail;
+  final String Function(RegionSummary row) rowDetail;
+  final ValueChanged<RegionSummary> onOpen;
+
+  @override
+  ConsumerState<RegionMap> createState() => _RegionMapState();
+}
+
+class _RegionMapState extends ConsumerState<RegionMap> {
   final _controller = MapController();
 
   /// Una capa por montaje: su cliente HTTP se cierra al desmontarla.
@@ -65,18 +134,6 @@ class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
   void dispose() {
     _controller.dispose();
     super.dispose();
-  }
-
-  void _openRegion(RegionSummary row) {
-    showIndicatorGroupPanel(
-      context,
-      title: row.name,
-      leads: [
-        for (final lead in widget.leads)
-          if (lead.regionEffective == row.code) lead,
-      ],
-      onOpenLead: widget.onOpenLead,
-    );
   }
 
   void _select(RegionSummary row, {bool fly = false}) {
@@ -93,21 +150,7 @@ class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(leadRegionsProvider(widget.range));
-    final rows = data.value;
-    if (rows == null) {
-      return AsyncBody(
-        isLoading: data.isLoading,
-        hasError: data.hasError,
-        isEmpty: true,
-        errorMessage: data.error == null
-            ? ''
-            : userFacingErrorMessage(data.error!),
-        isNetworkError: data.error != null && isNetworkFailure(data.error!),
-        onRetry: () => ref.invalidate(leadRegionsProvider(widget.range)),
-        child: const SizedBox.shrink(),
-      );
-    }
+    final rows = widget.rows;
     final ranking = [
       for (final row in rows)
         if (row.code != null && row.prospects > 0) row,
@@ -157,9 +200,12 @@ class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
                   ),
                 ),
               ),
-              const Align(
+              Align(
                 alignment: Alignment.bottomLeft,
-                child: Padding(padding: EdgeInsets.all(8), child: _Legend()),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: _Legend(noun: widget.noun),
+                ),
               ),
             ],
           );
@@ -167,13 +213,23 @@ class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
       ),
     );
     final side = _Side(
+      noun: widget.noun,
+      nounOne: widget.nounOne,
+      openLabel: widget.openLabel,
+      emptyText: widget.emptyText,
+      detail: widget.detail,
+      rowDetail: widget.rowDetail,
       ranking: ranking,
       unplaced: unplaced,
       selected: selected,
       onSelect: (row) => _select(row, fly: true),
-      onOpen: _openRegion,
+      onOpen: widget.onOpen,
     );
-    final stats = _StatsStrip(ranking: ranking, unplaced: unplaced);
+    final stats = _StatsStrip(
+      noun: widget.noun,
+      ranking: ranking,
+      unplaced: unplaced,
+    );
     if (MediaQuery.sizeOf(context).width >= 960) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -257,14 +313,14 @@ class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
       child: RepaintBoundary(
         child: Semantics(
           button: true,
-          label: '${row.name}: ${row.prospects} prospectos',
+          label: '${row.name}: ${row.prospects} ${widget.noun}',
           child: Tooltip(
             message: '${row.name}: ${row.prospects}',
             child: GestureDetector(
               key: ValueKey('region-${row.code}'),
               onTap: () {
                 _select(row);
-                _openRegion(row);
+                widget.onOpen(row);
               },
               child: _Bubble(
                 size: size,
@@ -394,7 +450,9 @@ class _RipplePainter extends CustomPainter {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend();
+  const _Legend({required this.noun});
+
+  final String noun;
 
   @override
   Widget build(BuildContext context) {
@@ -421,7 +479,7 @@ class _Legend extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            const Text('Más prospectos', style: TextStyle(fontSize: 10)),
+            Text('Más $noun', style: const TextStyle(fontSize: 10)),
           ],
         ),
       ),
@@ -430,8 +488,13 @@ class _Legend extends StatelessWidget {
 }
 
 class _StatsStrip extends StatelessWidget {
-  const _StatsStrip({required this.ranking, required this.unplaced});
+  const _StatsStrip({
+    required this.noun,
+    required this.ranking,
+    required this.unplaced,
+  });
 
+  final String noun;
   final List<RegionSummary> ranking;
   final RegionSummary? unplaced;
 
@@ -463,7 +526,7 @@ class _StatsStrip extends StatelessWidget {
     );
     return Row(
       children: [
-        stat('Regiones con prospectos', '${ranking.length} de 16'),
+        stat('Regiones con $noun', '${ranking.length} de 16'),
         stat('Ubicados en el mapa', '$placed'),
         stat('Sin región', '$missing'),
         stat(
@@ -479,6 +542,12 @@ class _StatsStrip extends StatelessWidget {
 
 class _Side extends StatelessWidget {
   const _Side({
+    required this.noun,
+    required this.nounOne,
+    required this.openLabel,
+    required this.emptyText,
+    required this.detail,
+    required this.rowDetail,
     required this.ranking,
     required this.unplaced,
     required this.selected,
@@ -486,6 +555,12 @@ class _Side extends StatelessWidget {
     required this.onOpen,
   });
 
+  final String noun;
+  final String nounOne;
+  final String openLabel;
+  final String emptyText;
+  final String Function(RegionSummary row) detail;
+  final String Function(RegionSummary row) rowDetail;
   final List<RegionSummary> ranking;
   final RegionSummary? unplaced;
   final RegionSummary? selected;
@@ -517,15 +592,13 @@ class _Side extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${sel.prospects} prospectos · ${sel.withRequirement} con '
-                  'requerimiento · ${sel.withOpportunity} con oportunidad · '
-                  '${sel.won} ganados',
+                  detail(sel),
                   style: const TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 8),
                 FilledButton.tonal(
                   onPressed: () => onOpen(sel),
-                  child: const Text('Ver prospectos'),
+                  child: Text(openLabel),
                 ),
               ],
             ),
@@ -536,8 +609,8 @@ class _Side extends StatelessWidget {
               leading: const Icon(Icons.wrong_location_outlined),
               title: Text(
                 missing.prospects == 1
-                    ? '1 prospecto sin región'
-                    : '${missing.prospects} prospectos sin región',
+                    ? '1 $nounOne sin región'
+                    : '${missing.prospects} $noun sin región',
               ),
               subtitle: const Text(
                 'No aparecen en el mapa. Edítalos para asignar su región.',
@@ -550,9 +623,9 @@ class _Side extends StatelessWidget {
           style: Theme.of(context).textTheme.titleSmall,
         ),
         if (ranking.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('No hay prospectos con región en este rango.'),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(emptyText),
           ),
         for (final (index, row) in ranking.indexed)
           InkWell(
@@ -595,9 +668,7 @@ class _Side extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${row.withRequirement} con requerimiento · '
-                          '${row.withOpportunity} con oportunidad · '
-                          '${row.won} ganados',
+                          rowDetail(row),
                           style: const TextStyle(
                             fontSize: 11,
                             color: NereusTokens.inkMuted,

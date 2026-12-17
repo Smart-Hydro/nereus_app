@@ -19,7 +19,12 @@ import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
 import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
+import 'package:nereus_app/features/crm/presentation/pipeline_agenda.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_indicators_view.dart';
+import 'package:nereus_app/features/crm/presentation/pipeline_map.dart';
+import 'package:nereus_app/features/crm/presentation/lead_file_search.dart';
+import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart'
+    show PipelineCalendarView;
 import 'package:nereus_app/core/widgets/water_tabs.dart';
 import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
@@ -162,6 +167,59 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
     }
   }
 
+  /// Vistas distintas del Kanban. Aplican los filtros del panel y el rango de
+  /// fechas; las de etapas ocultas quedan fuera salvo "Mostrar ocultas".
+  Widget _otherView({
+    required List<OpportunityStageItem> stageList,
+    required List<OpportunityStageItem> shownStages,
+    required List<OpportunityItem> inRange,
+    required List<OpportunityItem> matching,
+    required Set<String> hidden,
+  }) {
+    List<OpportunityItem> visible(List<OpportunityItem> source) => [
+      for (final item in source)
+        if (_showHidden || !hidden.contains(item.stageId)) item,
+    ];
+    void open(String id) => context.go('/pipeline/$id');
+    switch (_view) {
+      case PipelineView.indicators:
+        return PipelineIndicatorsView(
+          // Igual que el Kanban: sin las etapas ocultas (Captación).
+          items: visible(_filter.apply(inRange)),
+          stages: shownStages,
+          onOpen: open,
+        );
+      case PipelineView.calendar:
+        return PipelineCalendarView(
+          items: visible(_filter.apply(inRange)),
+          onOpen: open,
+        );
+      case PipelineView.map:
+        return PipelineMapView(
+          items: visible(_filter.apply(inRange)),
+          stages: stageList,
+          onOpen: open,
+        );
+      case PipelineView.agenda:
+        return PipelineAgendaView(
+          items: visible(matching),
+          stages: stageList,
+          onOpen: open,
+        );
+      case PipelineView.kanban:
+        return const SizedBox.shrink();
+    }
+  }
+
+  /// Un archivo hallado en el visor: abre la oportunidad de ese prospecto o,
+  /// si no la tiene, el prospecto.
+  void _openLeadFile(String leadId, List<OpportunityItem> items) {
+    final deal = items.where((d) => d.leadId == leadId).firstOrNull;
+    context.go(
+      deal != null ? '/pipeline/${deal.id}' : '/prospectos?lead=$leadId',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final access = Access(ref.watch(sessionProvider).value);
@@ -262,8 +320,32 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
                           label: 'Indicadores',
                           icon: KildeIcons.indicators,
                         ),
+                        WaterTabItem(
+                          value: PipelineView.calendar,
+                          label: 'Calendario',
+                          icon: KildeIcons.calendar,
+                        ),
+                        WaterTabItem(
+                          value: PipelineView.map,
+                          label: 'Mapa',
+                          icon: KildeIcons.map,
+                        ),
+                        WaterTabItem(
+                          value: PipelineView.agenda,
+                          label: 'Agenda',
+                          icon: KildeIcons.agenda,
+                        ),
                       ],
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Buscar archivos',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => showLeadFileSearch(
+                      context,
+                      onOpenLead: (leadId) => _openLeadFile(leadId, allItems),
+                    ),
+                    icon: const Icon(Icons.folder_open_outlined, size: 20),
                   ),
                 ],
               ),
@@ -279,7 +361,7 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (kanban)
+                      if (kanban || _view == PipelineView.agenda)
                         SizedBox(
                           width: context.isCompact ? double.infinity : 340,
                           height: 40,
@@ -347,15 +429,13 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
               ),
             ),
           Expanded(
-            child: !kanban && stageList.isNotEmpty
-                ? PipelineIndicatorsView(
-                    // Igual que el Kanban: sin las etapas ocultas (Captación).
-                    items: [
-                      for (final item in _filter.apply(inRange))
-                        if (_showHidden || !hidden.contains(item.stageId)) item,
-                    ],
-                    stages: shownStages,
-                    onOpen: (id) => context.go('/pipeline/$id'),
+            child: stageList.isNotEmpty && _view != PipelineView.kanban
+                ? _otherView(
+                    stageList: stageList,
+                    shownStages: shownStages,
+                    inRange: inRange,
+                    matching: matching,
+                    hidden: hidden,
                   )
                 : _PipelineBody(
                     wide: wide,
@@ -384,7 +464,10 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
 /// Vistas del Pipeline (pestañas bajo el título).
 enum PipelineView {
   kanban('Kanban', 'kanban'),
-  indicators('Indicadores', 'indicadores');
+  indicators('Indicadores', 'indicadores'),
+  calendar('Calendario', 'calendario'),
+  map('Mapa', 'mapa'),
+  agenda('Agenda', 'agenda');
 
   const PipelineView(this.label, this.slug);
 

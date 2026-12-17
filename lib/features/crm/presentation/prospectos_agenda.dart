@@ -103,6 +103,7 @@ class _AgendaRow extends StatelessWidget {
     'contact' => 'contacto',
     'requirement' => 'requerimiento',
     'survey' => 'levantamiento',
+    'close' => 'cierre estimado',
     _ => 'actividad',
   };
 }

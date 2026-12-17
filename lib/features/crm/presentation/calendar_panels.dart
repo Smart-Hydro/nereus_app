@@ -11,7 +11,10 @@ class CalendarPanels extends StatelessWidget {
     required this.agenda,
     required this.effort,
     this.calendarFill,
+    this.effortTitle = 'Esfuerzo por cliente',
   });
+
+  final String effortTitle;
 
   final Widget calendar;
 
@@ -56,7 +59,7 @@ class CalendarPanels extends StatelessWidget {
                       Expanded(
                         key: const ValueKey('effort-panel'),
                         child: CalendarCard(
-                          title: 'Esfuerzo por cliente',
+                          title: effortTitle,
                           child: effort,
                         ),
                       ),
@@ -78,7 +81,7 @@ class CalendarPanels extends StatelessWidget {
               child: agenda,
             ),
             const SizedBox(height: 12),
-            CalendarFoldSection(title: 'Esfuerzo por cliente', child: effort),
+            CalendarFoldSection(title: effortTitle, child: effort),
           ],
         );
       },
