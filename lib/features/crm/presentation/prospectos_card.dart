@@ -153,15 +153,16 @@ class _BoardCard extends StatelessWidget {
           const SizedBox(height: 10),
           _LogEntry(lead: lead, color: tone),
           const SizedBox(height: 10),
-          if (phone.isNotEmpty) Text(phone, style: small),
-          Text(
-            attendant.isEmpty ? 'Sin responsable' : 'Atiende: $attendant',
-            overflow: TextOverflow.ellipsis,
+          if (phone.isNotEmpty)
+            _IconLine(icon: KildeIcons.phone, text: phone, style: small),
+          _IconLine(
+            icon: KildeIcons.owner,
+            text: attendant.isEmpty ? 'Sin responsable' : attendant,
             style: small,
           ),
           if (due != null)
             _IconLine(
-              icon: overdue ? KildeIcons.overdue : null,
+              icon: overdue ? KildeIcons.overdue : KildeIcons.due,
               text:
                   '${overdue ? 'Vencida' : 'Vence'}: ${NereusFormat.dateOf(due)}',
               style: small.copyWith(
@@ -171,7 +172,9 @@ class _BoardCard extends StatelessWidget {
             ),
           if (days > 0)
             _IconLine(
-              icon: days >= leadStaleDays ? KildeIcons.noContact : null,
+              icon: days >= leadStaleDays
+                  ? KildeIcons.noContact
+                  : KildeIcons.contacted,
               text: days == 1
                   ? '1 día sin contacto'
                   : '$days días sin contacto',
@@ -179,7 +182,8 @@ class _BoardCard extends StatelessWidget {
                 color: days >= leadStaleDays ? danger : null,
               ),
             ),
-          if (origin.isNotEmpty) Text('Origen: $origin', style: small),
+          if (origin.isNotEmpty)
+            _IconLine(icon: KildeIcons.origin, text: origin, style: small),
           if (column == LeadColumn.notContacted && lead.status != 'NEW' ||
               lead.status == 'ARCHIVED' ||
               lead.status == 'CONVERTED') ...[
@@ -209,13 +213,18 @@ class _IconLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (icon == null) return Text(text, style: style);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: style.color),
-        const SizedBox(width: 4),
-        Flexible(child: Text(text, style: style)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: style.color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(text, style: style, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
     );
   }
 }

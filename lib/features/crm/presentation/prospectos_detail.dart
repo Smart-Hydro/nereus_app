@@ -88,15 +88,6 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
         ref.watch(leadDetailProvider(widget.lead.id)).value ?? widget.lead;
     final open = widget.canWrite && !lead.isClosed;
     final priority = _priority ?? lead.priority;
-    final contact = [
-      for (final value in [
-        lead.jobTitleName,
-        lead.company,
-        lead.phone,
-        lead.email,
-      ])
-        if (value != null && value.isNotEmpty) value,
-    ].join(' · ');
     return DefaultTabController(
       length: 6,
       child: Column(
@@ -120,8 +111,8 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                 ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    if (contact.isNotEmpty) Text(contact),
-                    const SizedBox(height: 12),
+                    _LeadHeader(lead: lead),
+                    const SizedBox(height: 16),
                     Text(
                       'Prioridad',
                       style: Theme.of(context).textTheme.labelMedium,
@@ -160,7 +151,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                           FilledButton.icon(
                             onPressed: () => widget.actions.register(lead),
                             icon: const Icon(
-                              Icons.add_comment_outlined,
+                              KildeIcons.addNote,
                               size: 18,
                             ),
                             style: _touchButton,
@@ -174,7 +165,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                           OutlinedButton.icon(
                             onPressed: () => widget.actions.createDeal(lead),
                             icon: const Icon(
-                              Icons.trending_up_rounded,
+                              KildeIcons.deal,
                               size: 18,
                             ),
                             style: _touchButton,
@@ -183,7 +174,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                         OutlinedButton.icon(
                           onPressed: () => _copySummary(lead),
                           icon: const Icon(
-                            Icons.content_copy_rounded,
+                            KildeIcons.copy,
                             size: 16,
                           ),
                           style: _touchButton,
@@ -386,6 +377,75 @@ class _NextStepCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Cabecera de la ficha: etiquetas de estado y datos de contacto con icono.
+class _LeadHeader extends StatelessWidget {
+  const _LeadHeader({required this.lead});
+
+  final LeadItem lead;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = inkOf(context);
+    final column = leadColumnOf(lead);
+    final overdue = leadRequirementOverdue(lead);
+    Widget line(IconData icon, String? value) {
+      if (value == null || value.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 15, color: muted),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SelectableText(
+                value,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            StatusChip(
+              label: leadStatusLabel(lead.status),
+              tone: switch (lead.status) {
+                'CONVERTED' => NereusTokens.emerald,
+                'LOST' || 'ARCHIVED' => NereusTokens.danger,
+                _ => NereusTokens.hydroBlue,
+              },
+              dot: true,
+            ),
+            StatusChip(
+              label: column.label,
+              tone: _columnColors[column] ?? NereusTokens.hydroBlue,
+            ),
+            if (overdue)
+              const StatusChip(
+                label: 'Requerimiento vencido',
+                tone: NereusTokens.danger,
+                icon: KildeIcons.overdue,
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        line(KildeIcons.job, lead.jobTitleName),
+        line(KildeIcons.company, lead.company),
+        line(KildeIcons.phone, lead.phone),
+        line(KildeIcons.mail, lead.email),
+        line(KildeIcons.origin, lead.originLabel),
+      ],
     );
   }
 }

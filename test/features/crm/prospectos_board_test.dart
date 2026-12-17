@@ -197,7 +197,7 @@ void main() {
     expect(_inColumn(LeadColumn.notContacted, _andres), findsOneWidget);
     expect(_inColumn(LeadColumn.withoutRequirement, _carmen), findsOneWidget);
     expect(
-      _inColumn(LeadColumn.withRequirement, 'Atiende: Martín Soto'),
+      _inColumn(LeadColumn.withRequirement, 'Martín Soto'),
       findsOneWidget,
     );
     expect(

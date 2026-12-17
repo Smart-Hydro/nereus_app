@@ -21,5 +21,14 @@ abstract final class KildeIcons {
   static const IconData lost = LucideIcons.circleX;
   static const IconData priority = LucideIcons.flag;
   static const IconData owner = LucideIcons.user;
+  static const IconData phone = LucideIcons.phone;
+  static const IconData mail = LucideIcons.mail;
+  static const IconData company = LucideIcons.building2;
+  static const IconData job = LucideIcons.briefcase;
+  static const IconData origin = LucideIcons.mapPin;
+  static const IconData due = LucideIcons.calendarClock;
+  static const IconData addNote = LucideIcons.messageSquarePlus;
+  static const IconData deal = LucideIcons.trendingUp;
+  static const IconData copy = LucideIcons.copy;
   static const IconData effects = LucideIcons.waves;
 }
