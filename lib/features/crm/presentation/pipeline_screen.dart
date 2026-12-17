@@ -291,7 +291,7 @@ class _PipelineMetricsBar extends StatelessWidget {
                     onChanged: onSearchChanged,
                     style: const TextStyle(fontSize: 13),
                     decoration: InputDecoration(
-                      hintText: 'Filtrar por proyecto o cliente...',
+                      hintText: 'Buscar por oportunidad o cliente...',
                       prefixIcon: const Icon(Icons.search, size: 16),
                       suffixIcon: searchController.text.isNotEmpty
                           ? IconButton(
