@@ -150,7 +150,7 @@ class _FollowUpFormState extends ConsumerState<FollowUpForm> {
           decoration: const InputDecoration(labelText: 'Tipo'),
           items: [
             for (final entry in activityTypeLabels.entries)
-              if (!hiddenTaskType(entry.key))
+              if (baseTaskTypes.contains(entry.key))
                 DropdownMenuItem(value: entry.key, child: Text(entry.value)),
           ],
           onChanged: (value) => setState(() => _type = value ?? _type),

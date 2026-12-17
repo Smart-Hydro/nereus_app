@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/core/widgets/form_fields.dart';
+import 'package:nereus_app/features/crm/presentation/name_dialog.dart';
 import 'package:nereus_app/features/catalog/domain/journey_models.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
@@ -48,6 +50,29 @@ class _DealTaskFormState extends ConsumerState<DealTaskForm> {
     _description.dispose();
     _notes.dispose();
     super.dispose();
+  }
+
+  /// Crea un tipo propio desde el mismo formulario y lo deja elegido.
+  Future<void> _createType() async {
+    final name = await showNameDialog(
+      context,
+      title: 'Nuevo tipo de tarea',
+      label: 'Nombre',
+      hint: 'Ej. Terreno con cliente, Cobranza…',
+      confirm: 'Crear',
+    );
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    try {
+      await ref.read(crmRepositoryProvider).saveTaskType(label: name.trim());
+      ref.invalidate(taskTypesProvider);
+      final types = await ref.read(taskTypesProvider.future);
+      final created = types
+          .where((t) => t.custom && t.label == name.trim())
+          .firstOrNull;
+      if (created != null && mounted) setState(() => _type = created.key);
+    } on Object catch (error) {
+      if (mounted) showFriendlyError(context, error);
+    }
   }
 
   Future<void> _pickDate() async {
@@ -147,7 +172,7 @@ class _DealTaskFormState extends ConsumerState<DealTaskForm> {
           decoration: const InputDecoration(labelText: 'Tipo de tarea'),
           items: [
             for (final t in types)
-              if (!hiddenTaskType(t.key))
+              if (offeredTaskType(t) || t.key == _type)
                 DropdownMenuItem(
                   value: t.key,
                   child: Text(
@@ -156,6 +181,14 @@ class _DealTaskFormState extends ConsumerState<DealTaskForm> {
                 ),
           ],
           onChanged: (v) => setState(() => _type = v ?? _type),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _createType,
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Crear nuevo tipo'),
+          ),
         ),
         DropdownButtonFormField<String?>(
           isExpanded: true,

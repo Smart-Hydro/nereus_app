@@ -217,6 +217,37 @@ void main() {
     expect(find.textContaining('2 de 3 hechas'), findsOneWidget);
   });
 
+  testWidgets('los tipos de tarea son los de siempre y se pueden crear más', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
+    await tester.tap(find.text('Nueva tarea'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tarea').last);
+    await tester.pumpAndSettle();
+    for (final type in [
+      'Llamada',
+      'Correo',
+      'Reunión',
+      'Visita',
+      'Nota',
+      'Otro',
+    ]) {
+      expect(find.textContaining(type), findsWidgets, reason: type);
+    }
+    expect(find.text('Programación de instalación'), findsNothing);
+    expect(find.text('Reunión de levantamiento'), findsNothing);
+    expect(find.textContaining('Hito'), findsNothing);
+    await tester.tapAt(const Offset(5, 5)); // cierra el menú
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear nuevo tipo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Cobranza');
+    await tester.tap(find.text('Crear'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cobranza'), findsWidgets);
+  });
+
   testWidgets('agregar rápido: título y Enter crea la tarea en la columna', (
     tester,
   ) async {

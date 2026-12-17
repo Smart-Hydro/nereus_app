@@ -35,6 +35,21 @@ const taskPriorities = <String, String>{
 bool hiddenTaskType(String key) =>
     key == 'STAGE_CHANGE' || key.startsWith('strom_');
 
+/// Tipos que se ofrecen al crear una tarea: los siete de siempre (Llamada,
+/// Correo, Reunión, Visita, Nota, Tarea, Otro) y los que cree el equipo.
+const baseTaskTypes = [
+  'CALL',
+  'EMAIL',
+  'MEETING',
+  'VISIT',
+  'NOTE',
+  'TASK',
+  'OTHER',
+];
+
+bool offeredTaskType(TaskTypeItem t) =>
+    t.custom || baseTaskTypes.contains(t.key);
+
 /// Las tareas del tablero: solo las que crea y trabaja el equipo.
 List<FollowUpItem> boardTasks(List<FollowUpItem> items) => [
   for (final item in items)

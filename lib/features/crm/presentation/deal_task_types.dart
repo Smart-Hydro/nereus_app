@@ -88,7 +88,7 @@ class _TypesDialog extends ConsumerWidget {
     final types = [
       for (final t
           in ref.watch(taskTypesProvider).value ?? const <TaskTypeItem>[])
-        if (!hiddenTaskType(t.key)) t,
+        if (offeredTaskType(t)) t,
     ];
     return AlertDialog(
       title: const Text('Tipos de tarea'),
