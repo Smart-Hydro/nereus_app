@@ -372,6 +372,7 @@ class LeadItem {
     this.requirementAssignedToId,
     this.requirementAssignedToName,
     this.lastContactChannel,
+    this.lastContactChannelName,
     this.hasOpportunity = false,
     this.links = const LeadLinks(),
     this.createdAt,
@@ -408,6 +409,9 @@ class LeadItem {
   final String? requirementAssignedToId;
   final String? requirementAssignedToName;
   final String? lastContactChannel;
+
+  /// Nombre legible del canal (incluye los creados por la sucursal).
+  final String? lastContactChannelName;
   final bool hasOpportunity;
   final LeadLinks links;
   final DateTime? createdAt;
@@ -455,6 +459,7 @@ class LeadItem {
     requirementAssignedToId: requirementAssignedToId,
     requirementAssignedToName: requirementAssignedToName,
     lastContactChannel: lastContactChannel,
+    lastContactChannelName: lastContactChannelName,
     hasOpportunity: true,
     links: links,
     createdAt: createdAt,
@@ -522,6 +527,9 @@ class LeadItem {
         json['requirement_assigned_to_name'],
       ),
       lastContactChannel: asStringOrNull(json['last_contact_channel']),
+      lastContactChannelName: asStringOrNull(
+        json['last_contact_channel_display'],
+      ),
       hasOpportunity: json['has_opportunity'] == true,
       links: LeadLinks.fromJson(json),
       createdAt: DateTime.tryParse(asString(json['created'])),

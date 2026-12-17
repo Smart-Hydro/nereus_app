@@ -6,6 +6,7 @@ import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/data/fixture_lead_requirements.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/contact_channel.dart';
 import 'package:nereus_app/features/crm/domain/job_title.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/lead_board.dart';
@@ -722,6 +723,22 @@ class FixtureCrmRepository extends CrmRepository {
     return item;
   }
 
+  final _channels = <ContactChannelItem>[];
+
+  @override
+  Future<List<ContactChannelItem>> contactChannels() async =>
+      List.of(_channels);
+
+  @override
+  Future<ContactChannelItem> createContactChannel(String name) async {
+    final item = ContactChannelItem(
+      code: 'ch_${_channels.length + 1}',
+      name: name,
+    );
+    _channels.add(item);
+    return item;
+  }
+
   String? _jobTitleName(String? id) =>
       _jobTitles.where((t) => t.id == id).firstOrNull?.name;
 
@@ -1179,6 +1196,9 @@ class FixtureCrmRepository extends CrmRepository {
           ? requirementAssignedToId
           : null,
       lastContactChannel: channel,
+      lastContactChannelName:
+          contactChannelLabels[channel] ??
+          _channels.where((c) => c.code == channel).firstOrNull?.name,
       priority: priority ?? current.priority,
       links: current.links,
     );
@@ -1193,7 +1213,10 @@ class FixtureCrmRepository extends CrmRepository {
             ? 'Con requerimiento'
             : 'Sin requerimiento',
         channel: channel,
-        channelDisplay: contactChannelLabels[channel] ?? channel,
+        channelDisplay:
+            contactChannelLabels[channel] ??
+            _channels.where((c) => c.code == channel).firstOrNull?.name ??
+            channel,
         text: requirementText ?? '',
         reason: reason ?? '',
         dueDate: next.requirementDueDate,

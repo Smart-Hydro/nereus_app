@@ -24,6 +24,7 @@ import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/presentation/calendar_panels.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_charts.dart';
+import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_group_panel.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_series_charts.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';

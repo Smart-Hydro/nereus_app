@@ -145,19 +145,9 @@ class _ContactDialogState extends State<_ContactDialog> {
               onChanged: (code) => setState(() => _priority = code),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              // This Flutter SDK still reads `value` on DropdownButtonFormField.
-              // ignore: deprecated_member_use
+            ContactChannelField(
               value: _channel,
-              decoration: const InputDecoration(
-                labelText: 'Canal del contacto',
-              ),
-              items: [
-                for (final entry in contactChannelLabels.entries)
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-              ],
-              onChanged: (value) =>
-                  setState(() => _channel = value ?? _channel),
+              onChanged: (code) => setState(() => _channel = code),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

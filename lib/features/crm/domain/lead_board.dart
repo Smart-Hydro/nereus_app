@@ -95,7 +95,8 @@ String leadInitials(String name) {
 String? leadLastRequirementLabel(LeadItem lead) {
   final detail = lead.requirementOutcome == 'without_requirement'
       ? 'sin requerimiento'
-      : contactChannelLabels[lead.lastContactChannel];
+      : contactChannelLabels[lead.lastContactChannel] ??
+            lead.lastContactChannelName;
   return detail == null ? null : 'Último requerimiento: $detail';
 }
 

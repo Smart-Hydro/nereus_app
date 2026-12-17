@@ -336,6 +336,35 @@ void main() {
     expect(find.text('Sensor de nivel'), findsWidgets);
   });
 
+  testWidgets('se puede crear un canal nuevo y queda en el historial', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.text(_andres));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar requerimiento'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Agregar canal'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nombre del canal'),
+      'WhatsApp',
+    );
+    await tester.tap(find.text('Agregar'));
+    await tester.pumpAndSettle();
+    expect(find.text('WhatsApp'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Requerimiento'),
+      'Cotizar sensor',
+    );
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    await _openHistoryTab(tester);
+    expect(find.textContaining('WhatsApp'), findsWidgets);
+  });
+
   testWidgets('registrar con "Cargar más" en curso refresca el historial', (
     tester,
   ) async {

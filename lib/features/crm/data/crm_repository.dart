@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/contact_channel.dart';
 import 'package:nereus_app/features/crm/domain/job_title.dart';
 import 'package:nereus_app/features/crm/domain/nubox_import.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
@@ -143,6 +144,32 @@ class CrmRepository {
         data: {'name': name, 'is_for_suppliers': false, 'is_active': true},
       );
       return JobTitleItem.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<ContactChannelItem>> contactChannels() async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/contact-channels/',
+        queryParameters: {'page_size': 100, 'is_active': true},
+      );
+      return asResults(
+        response.data,
+      ).map(ContactChannelItem.fromJson).toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<ContactChannelItem> createContactChannel(String name) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/crm/contact-channels/',
+        data: {'name': name},
+      );
+      return ContactChannelItem.fromJson(response.data ?? const {});
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
