@@ -262,7 +262,7 @@ class _DealCard extends StatelessWidget {
     final closedDeal = item.isWon || item.isLost;
     final health = closedDeal ? DealHealth.ok : dealHealthOf(item, now);
     final closeLate = dealCloseLate(item, now);
-    final red = NereusTokens.readable(context, NereusTokens.danger);
+    final red = NereusTokens.status(context, NereusTokens.danger);
     final card = GlassCard(
       onTap: onTap,
       padding: const EdgeInsets.all(12),
@@ -356,7 +356,7 @@ class _DealCard extends StatelessWidget {
                       icon: KildeIcons.alert,
                       text: 'Sin próxima acción',
                       dark: dark,
-                      color: NereusTokens.readable(context, NereusTokens.amber),
+                      color: NereusTokens.status(context, NereusTokens.amber),
                     )
                   else
                     _DealLine(
@@ -522,13 +522,13 @@ class _StageIndicators extends StatelessWidget {
         _DealTag(
           icon: KildeIcons.alert,
           label: '${stats.overdue} vencida${stats.overdue == 1 ? '' : 's'}',
-          color: NereusTokens.readable(context, NereusTokens.danger),
+          color: NereusTokens.status(context, NereusTokens.danger),
         ),
       if (stats.noAction > 0)
         _DealTag(
           icon: KildeIcons.due,
           label: '${stats.noAction} sin acción',
-          color: NereusTokens.readable(context, NereusTokens.amber),
+          color: NereusTokens.status(context, NereusTokens.amber),
         ),
     ];
     if (chips.isEmpty) return const SizedBox.shrink();
