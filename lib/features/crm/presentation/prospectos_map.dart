@@ -16,17 +16,18 @@ import 'package:nereus_app/features/crm/presentation/indicator_group_panel.dart'
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/lead_records_providers.dart';
 
-/// Teselas claras (CARTO sobre OpenStreetMap). Se reemplaza en las pruebas.
-final leadMapTilesProvider = Provider<Widget>(
-  (ref) => TileLayer(
-    // Base clara y neutra: deja que el color de los datos sea el protagonista.
-    urlTemplate: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
-    subdomains: const ['a', 'b', 'c'],
-    userAgentPackageName: 'app.smarthydro.nereus_app',
-    maxNativeZoom: 18,
-    keepBuffer: 1,
-    panBuffer: 0,
-  ),
+/// Teselas de OpenStreetMap, las mismas del mapa de equipos. Se reemplaza en
+/// las pruebas.
+///
+/// Es una fábrica y no un widget guardado: `TileLayer` cierra su cliente HTTP
+/// al desmontarse, así que reutilizar la misma instancia al volver a la vista
+/// dejaba el mapa sin teselas (gris). CARTO se descartó: ahora exige API key.
+final leadMapTilesProvider = Provider<Widget Function()>(
+  (ref) =>
+      () => TileLayer(
+        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        userAgentPackageName: 'app.smarthydro.nereus_app',
+      ),
 );
 
 /// Color por volumen: de turquesa (poco) a azul marino (mucho).
@@ -55,6 +56,9 @@ class ProspectosMapView extends ConsumerStatefulWidget {
 
 class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
   final _controller = MapController();
+
+  /// Una capa por montaje: su cliente HTTP se cierra al desmontarla.
+  late final Widget _tiles = ref.read(leadMapTilesProvider)();
   String? _selected;
 
   @override
@@ -117,49 +121,49 @@ class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
     ];
     final map = ClipRRect(
       borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
-      child: FlutterMap(
-        mapController: _controller,
-        options: MapOptions(
-          initialCenter: const LatLng(-33.5, -70.6),
-          initialZoom: 4,
-          minZoom: 3,
-          maxZoom: 10,
-          interactionOptions: const InteractionOptions(
-            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-          ),
-          initialCameraFit: points.length > 1
-              ? CameraFit.coordinates(
-                  coordinates: points,
-                  padding: const EdgeInsets.all(56),
-                  maxZoom: 7,
-                )
-              : null,
-        ),
-        children: [
-          ref.watch(leadMapTilesProvider),
-          MarkerLayer(
-            // Los más chicos se dibujan encima para no taparlos.
-            markers: [
-              for (final row in ranking.reversed)
-                if (chileRegion(row.code) case final region?)
-                  _marker(row, region, top, isTop: row == ranking.first),
-            ],
-          ),
-          const Align(
-            alignment: Alignment.bottomRight,
-            child: ColoredBox(
-              color: Colors.white70,
-              child: Text(
-                ' © OpenStreetMap © CARTO ',
-                style: TextStyle(fontSize: 10, color: Colors.black87),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Cámara calculada aquí: `CameraFit` al montar dejaba las teselas
+          // abortadas y el mapa gris.
+          final (center, zoom) = _camera(points, box.biggest);
+          return FlutterMap(
+            mapController: _controller,
+            options: MapOptions(
+              initialCenter: center,
+              initialZoom: zoom,
+              minZoom: 3,
+              maxZoom: 10,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
               ),
             ),
-          ),
-          const Align(
-            alignment: Alignment.bottomLeft,
-            child: Padding(padding: EdgeInsets.all(8), child: _Legend()),
-          ),
-        ],
+            children: [
+              _tiles,
+              MarkerLayer(
+                // Los más chicos se dibujan encima para no taparlos.
+                markers: [
+                  for (final row in ranking.reversed)
+                    if (chileRegion(row.code) case final region?)
+                      _marker(row, region, top, isTop: row == ranking.first),
+                ],
+              ),
+              const Align(
+                alignment: Alignment.bottomRight,
+                child: ColoredBox(
+                  color: Colors.white70,
+                  child: Text(
+                    ' © OpenStreetMap ',
+                    style: TextStyle(fontSize: 10, color: Colors.black87),
+                  ),
+                ),
+              ),
+              const Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(padding: EdgeInsets.all(8), child: _Legend()),
+              ),
+            ],
+          );
+        },
       ),
     );
     final side = _Side(
@@ -199,11 +203,42 @@ class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
       children: [
         stats,
         const SizedBox(height: 12),
-        SizedBox(height: 380, child: map),
+        SizedBox(height: 520, child: map),
         const SizedBox(height: 12),
         side,
       ],
     );
+  }
+
+  /// Centro y zoom que encuadran las regiones (con margen) en [size].
+  static (LatLng, double) _camera(List<LatLng> points, Size size) {
+    if (points.isEmpty || size.isEmpty) return (const LatLng(-33.5, -70.6), 4);
+    var minLat = points.first.latitude;
+    var maxLat = minLat;
+    var minLng = points.first.longitude;
+    var maxLng = minLng;
+    for (final p in points) {
+      minLat = math.min(minLat, p.latitude);
+      maxLat = math.max(maxLat, p.latitude);
+      minLng = math.min(minLng, p.longitude);
+      maxLng = math.max(maxLng, p.longitude);
+    }
+    double worldY(double lat) {
+      final r = lat * math.pi / 180;
+      return (1 - math.log(math.tan(r) + 1 / math.cos(r)) / math.pi) / 2;
+    }
+
+    final spanY = (worldY(minLat) - worldY(maxLat)).abs();
+    final spanX = (maxLng - minLng) / 360;
+    double fit(double pixels, double span) =>
+        span <= 0 ? 7 : math.log(pixels / (256 * span)) / math.ln2;
+    final zoom = math
+        .min(
+          fit(size.height - 120, spanY),
+          fit(size.width - 120, spanX),
+        )
+        .clamp(3.5, 7.0);
+    return (LatLng((minLat + maxLat) / 2, (minLng + maxLng) / 2), zoom);
   }
 
   Marker _marker(
@@ -213,7 +248,7 @@ class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
     required bool isTop,
   }) {
     final ratio = row.prospects / top;
-    final size = 30 + 34 * math.sqrt(ratio);
+    final size = 24 + 22 * math.sqrt(ratio);
     final selected = row.code == _selected;
     return Marker(
       point: LatLng(region.lat, region.lng),

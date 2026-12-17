@@ -39,7 +39,7 @@ Future<FixtureCrmRepository> _pump(WidgetTester tester, Size size) async {
         sessionProvider.overrideWith(_Session.new),
         crmRepositoryProvider.overrideWithValue(repo),
         kildeTeamProvider.overrideWith((ref) async => const []),
-        leadMapTilesProvider.overrideWithValue(const SizedBox.shrink()),
+        leadMapTilesProvider.overrideWithValue(() => const SizedBox.shrink()),
         leadFilePickerProvider.overrideWithValue(
           () async => (name: 'plano.pdf', bytes: Uint8List.fromList([1, 2])),
         ),
