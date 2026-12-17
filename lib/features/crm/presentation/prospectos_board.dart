@@ -53,6 +53,7 @@ class _LeadBoard extends StatelessWidget {
         summary:
             '${leads.length} ${leads.length == 1 ? 'prospecto' : 'prospectos'}',
         emptyText: 'Sin prospectos',
+        indicators: _ColumnAlerts(stats: leadColumnStatsOf(leads)),
         scrollable: wide,
         canAccept: (lead) =>
             canWrite &&
@@ -85,6 +86,62 @@ class _LeadBoard extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [for (final target in LeadColumn.values) column(target)],
+    );
+  }
+}
+
+/// Chips de alerta bajo el título de la columna.
+class _ColumnAlerts extends StatelessWidget {
+  const _ColumnAlerts({required this.stats});
+
+  final LeadColumnStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stats.isEmpty) return const SizedBox.shrink();
+    Widget chip(IconData icon, String label, Color base) {
+      final color = NereusTokens.readable(context, base);
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        if (stats.overdue > 0)
+          chip(
+            KildeIcons.alert,
+            '${stats.overdue} vencido${stats.overdue == 1 ? '' : 's'}',
+            NereusTokens.danger,
+          ),
+        if (stats.stale > 0)
+          chip(
+            KildeIcons.due,
+            '${stats.stale} sin contacto +$leadStaleDays d',
+            NereusTokens.amber,
+          ),
+      ],
     );
   }
 }

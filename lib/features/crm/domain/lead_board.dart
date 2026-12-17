@@ -122,3 +122,27 @@ const contactChannelLabels = <String, String>{
   'MEETING': 'Reunión',
   'OTHER': 'Otro',
 };
+
+/// Alertas de una columna del tablero de prospectos.
+class LeadColumnStats {
+  const LeadColumnStats({required this.overdue, required this.stale});
+
+  /// Requerimientos con fecha vencida.
+  final int overdue;
+
+  /// Prospectos abiertos sin contacto desde hace [leadStaleDays] días o más.
+  final int stale;
+
+  bool get isEmpty => overdue == 0 && stale == 0;
+}
+
+LeadColumnStats leadColumnStatsOf(Iterable<LeadItem> leads, {DateTime? now}) {
+  var overdue = 0;
+  var stale = 0;
+  for (final lead in leads) {
+    if (leadRequirementOverdue(lead, now: now)) overdue++;
+    final days = leadDaysWithoutContact(lead, now: now);
+    if (days != null && days >= leadStaleDays) stale++;
+  }
+  return LeadColumnStats(overdue: overdue, stale: stale);
+}
