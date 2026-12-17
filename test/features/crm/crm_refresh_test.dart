@@ -252,7 +252,7 @@ void main() {
     final repo = await _pump(tester);
     await _tap(tester, find.text(_andres));
     await _expectRefresh(repo, () async {
-      await _tap(tester, find.widgetWithText(FilledButton, 'Requerimiento'));
+      await _tap(tester, find.text('Registrar requerimiento'));
       await tester.enterText(
         find.widgetWithText(TextField, 'Requerimiento'),
         'Cambio de sensor',

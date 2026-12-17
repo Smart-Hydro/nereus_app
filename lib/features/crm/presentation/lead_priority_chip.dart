@@ -76,11 +76,28 @@ class LeadPrioritySelector extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                avatar: Icon(priorityIcon(level), size: 14),
+                avatar: Icon(
+                  priorityIcon(level),
+                  size: 14,
+                  color: value == level.code
+                      ? NereusTokens.readable(context, priorityTone(level))
+                      : null,
+                ),
                 label: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(level.label),
                 ),
+                // Seleccionado: texto con el tono legible de la prioridad
+                // (antes quedaba blanco sobre gris claro).
+                labelStyle: value == level.code
+                    ? TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: NereusTokens.readable(
+                          context,
+                          priorityTone(level),
+                        ),
+                      )
+                    : null,
                 selected: value == level.code,
                 selectedColor: priorityTone(level).withValues(alpha: 0.18),
                 visualDensity: VisualDensity.compact,

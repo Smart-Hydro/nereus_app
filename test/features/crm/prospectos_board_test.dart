@@ -308,7 +308,7 @@ void main() {
     await _pump(tester, repository: repo);
     await tester.tap(find.text(_andres));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add_comment_outlined));
+    await tester.tap(find.text('Registrar requerimiento'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Requerimiento'),
@@ -349,7 +349,7 @@ void main() {
 
     await tester.tap(find.text('Detalle'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add_comment_outlined));
+    await tester.tap(find.text('Registrar requerimiento'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Requerimiento'),

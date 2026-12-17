@@ -107,9 +107,11 @@ class _AgendaRow extends StatelessWidget {
   };
 }
 
-/// Agenda del prospecto dentro de su ficha (30 días antes y después de hoy).
-class _LeadAgenda extends ConsumerWidget {
-  const _LeadAgenda({required this.leadId});
+/// Requerimientos programados del prospecto dentro de su ficha (30 días antes
+/// y después de hoy). Los contactos y levantamientos agendados se ven en el
+/// Calendario; aquí solo lo que es requerimiento.
+class _LeadRequirements extends ConsumerWidget {
+  const _LeadRequirements({required this.leadId});
 
   final String leadId;
 
@@ -125,18 +127,22 @@ class _LeadAgenda extends ConsumerWidget {
         leadId: leadId,
       )),
     );
+    final requirements = [
+      for (final e in events.value ?? const <LeadCalendarEvent>[])
+        if (e.type == 'requirement') e,
+    ];
     return AsyncBody(
       isLoading: events.isLoading && !events.hasValue,
       hasError: events.hasError && !events.hasValue,
-      isEmpty: (events.value ?? const []).isEmpty,
-      emptyMessage: 'Sin actividades agendadas para este prospecto.',
+      isEmpty: requirements.isEmpty,
+      emptyMessage: 'Sin requerimientos programados para este prospecto.',
       errorMessage: userFacingErrorMessage(events.error ?? 'Error'),
       isNetworkError: isNetworkFailure(events.error ?? 'Error'),
       onRetry: () => ref.invalidate(calendarEventsProvider),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          for (final e in events.value ?? const <LeadCalendarEvent>[])
+          for (final e in requirements)
             _AgendaRow(event: e, onOpenLead: (_) {}),
         ],
       ),

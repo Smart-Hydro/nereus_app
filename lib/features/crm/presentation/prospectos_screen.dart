@@ -193,6 +193,8 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
     return showEntitySheet<void>(
       context: context,
       title: lead.name,
+      // Ancho para que el ciclo de venta (6 pasos) no se corte.
+      maxWidth: 780,
       child: _LeadDetail(lead: lead, actions: actions, canWrite: canWrite),
     );
   }

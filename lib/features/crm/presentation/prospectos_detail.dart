@@ -107,7 +107,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
             tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'Detalle'),
-              Tab(text: 'Agenda'),
+              Tab(text: 'Requerimientos'),
               Tab(text: 'Historial'),
               Tab(text: 'Rendimiento'),
               Tab(text: 'Notas'),
@@ -152,7 +152,11 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        if (open)
+                        // La barra del ciclo ya ofrece "Registrar requerimiento"
+                        // cuando es el paso actual: no se repite el botón.
+                        if (open &&
+                            salesCycle(lead, history: _items).current !=
+                                SalesStep.requerimiento)
                           FilledButton.icon(
                             onPressed: () => widget.actions.register(lead),
                             icon: const Icon(
@@ -189,7 +193,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                     ),
                   ],
                 ),
-                _LeadAgenda(leadId: lead.id),
+                _LeadRequirements(leadId: lead.id),
                 _buildHistory(lead),
                 _PerformanceTab(leadId: lead.id),
                 LeadNotesTab(leadId: lead.id, canWrite: widget.canWrite),
