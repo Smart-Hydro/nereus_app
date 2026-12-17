@@ -299,16 +299,6 @@ class _DealCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 4,
-              margin: const EdgeInsets.only(right: 10),
-              decoration: BoxDecoration(
-                color: health == DealHealth.overdue
-                    ? red
-                    : stageColor.withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
