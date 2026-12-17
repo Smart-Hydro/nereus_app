@@ -21,7 +21,16 @@ class KanbanColumn<T extends Object> extends StatefulWidget {
     this.icon,
     this.indicators,
     this.scrollable = false,
+    this.panel = false,
+    this.share,
   });
+
+  /// Estilo panel: fondo teñido con el color de la etapa, encabezado con
+  /// píldora de probabilidad y barra de peso dentro del total.
+  final bool panel;
+
+  /// Fracción (0–1) del valor total que concentra la columna; solo en [panel].
+  final double? share;
 
   final String title;
   final Color color;
@@ -93,10 +102,19 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
           child: AnimatedContainer(
             duration: Motion.of(context, Motion.fast),
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            padding: widget.panel
+                ? const EdgeInsets.fromLTRB(10, 12, 10, 8)
+                : const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             decoration: BoxDecoration(
-              color: hovering ? color.withValues(alpha: 0.08) : null,
+              color: hovering
+                  ? color.withValues(alpha: 0.14)
+                  : widget.panel
+                  ? color.withValues(alpha: dark ? 0.07 : 0.055)
+                  : null,
               borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
+              border: widget.panel
+                  ? Border.all(color: color.withValues(alpha: 0.22))
+                  : null,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,7 +139,26 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
-                    if (trailing != null)
+                    if (trailing != null && widget.panel)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          trailing,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: NereusTokens.readable(context, color),
+                          ),
+                        ),
+                      )
+                    else if (trailing != null)
                       Text(
                         trailing,
                         style: TextStyle(fontSize: 11.5, color: muted),
@@ -151,7 +188,24 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
                   widget.indicators!,
                 ],
                 const SizedBox(height: 8),
-                Container(height: 2, color: color.withValues(alpha: 0.7)),
+                if (widget.panel)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: Stack(
+                      children: [
+                        Container(
+                          height: 4,
+                          color: color.withValues(alpha: 0.16),
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: (widget.share ?? 0).clamp(0.04, 1.0),
+                          child: Container(height: 4, color: color),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(height: 2, color: color.withValues(alpha: 0.7)),
                 const SizedBox(height: 10),
                 if (scrollable)
                   Expanded(

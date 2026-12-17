@@ -83,6 +83,7 @@ class _PipelineBody extends StatelessWidget {
     ];
 
     final colors = stageColors(stageList);
+    final grand = items.fold<double>(0, (a, e) => a + e.estimatedValue);
 
     List<OpportunityItem> inStage(OpportunityStageItem stage) =>
         stage.id == '__orphan__'
@@ -105,6 +106,7 @@ class _PipelineBody extends StatelessWidget {
             color: colors[stage.id],
             stages: stageList,
             items: inStage(stage),
+            grandTotal: grand,
             onOpen: onOpen,
             onMove: onMove,
             onChanged: onChanged,
@@ -119,6 +121,7 @@ class _PipelineBody extends StatelessWidget {
           _Column(
             stage: stage,
             color: colors[stage.id],
+            grandTotal: grand,
             onChanged: onChanged,
             stages: stageList,
             items: stage.id == '__orphan__'
@@ -197,8 +200,11 @@ class _Column extends StatelessWidget {
     required this.onChanged,
     this.color,
     this.scrollable = false,
+    this.grandTotal = 0,
   });
 
+  /// Valor de todo el tablero, para el peso de cada columna.
+  final double grandTotal;
   final OpportunityStageItem stage;
   final Color? color;
   final VoidCallback onChanged;
@@ -224,6 +230,8 @@ class _Column extends StatelessWidget {
     return KanbanColumn<OpportunityItem>(
       title: stage.name,
       color: color,
+      panel: true,
+      share: grandTotal > 0 ? total / grandTotal : 0,
       trailing: stage.id != '__orphan__'
           ? '${stage.probability.round()}%'
           : null,
@@ -420,16 +428,33 @@ class _DealCard extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            item.estimatedValue > 0
-                                ? clp(item.estimatedValue)
-                                : 'Sin valor',
-                            style: TextStyle(
-                              fontSize: item.estimatedValue > 0 ? 14 : 13,
-                              fontWeight: item.estimatedValue > 0
-                                  ? FontWeight.w800
-                                  : FontWeight.w500,
-                              color: item.estimatedValue > 0 ? null : muted,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: item.estimatedValue > 0
+                                  ? stageColor.withValues(alpha: 0.14)
+                                  : null,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              item.estimatedValue > 0
+                                  ? clp(item.estimatedValue)
+                                  : 'Sin valor',
+                              style: TextStyle(
+                                fontSize: item.estimatedValue > 0 ? 14 : 13,
+                                fontWeight: item.estimatedValue > 0
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
+                                color: item.estimatedValue > 0
+                                    ? NereusTokens.readable(
+                                        context,
+                                        stageColor,
+                                      )
+                                    : muted,
+                              ),
                             ),
                           ),
                           if (!closedDeal && health == DealHealth.noAction) ...[

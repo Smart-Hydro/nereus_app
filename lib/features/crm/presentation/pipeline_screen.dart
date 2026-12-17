@@ -18,6 +18,7 @@ import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
+import 'package:nereus_app/features/crm/presentation/pipeline_flow.dart';
 import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_agenda.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_indicators_view.dart';
@@ -508,6 +509,8 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
                 summary: summary,
               ),
             ),
+          if (stageList.isNotEmpty && kanban)
+            PipelineFlowRibbon(stages: shownStages, items: shownItems),
           Expanded(
             child: stageList.isNotEmpty && _view != PipelineView.kanban
                 ? _otherView(
