@@ -25,6 +25,7 @@ import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/presentation/calendar_panels.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_charts.dart';
 import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
+import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_group_panel.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_series_charts.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
@@ -294,7 +295,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                           kanban: _kanban,
                           onChanged: (f) => setState(() => _filterState = f),
                         ),
-                      _DateRangeButton(
+                      DateRangeButton(
                         range: _range,
                         today: DateTime.now(),
                         onChanged: (range) => setState(() => _range = range),

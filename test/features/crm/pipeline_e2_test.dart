@@ -103,7 +103,11 @@ void main() {
     expect(find.text('Sin etapa asignada'), findsNothing);
     expect(find.text('Oportunidad'), findsNothing);
 
+    await tester.tap(find.textContaining('Filtros'));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Mostrar ocultas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Deal oculto'),

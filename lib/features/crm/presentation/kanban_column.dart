@@ -141,6 +141,8 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
                   ),
                   child: Text(
                     summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11.5, color: muted),
                   ),
                 ),

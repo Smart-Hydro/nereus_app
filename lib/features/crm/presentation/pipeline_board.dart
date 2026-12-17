@@ -1,5 +1,7 @@
 part of 'pipeline_screen.dart';
 
+const _scheduleAction = '__schedule__';
+
 class _PipelineBody extends StatelessWidget {
   const _PipelineBody({
     required this.wide,
@@ -16,6 +18,7 @@ class _PipelineBody extends StatelessWidget {
     required this.onSeed,
     required this.onOpen,
     required this.onMove,
+    required this.onChanged,
   });
 
   final bool wide;
@@ -32,6 +35,7 @@ class _PipelineBody extends StatelessWidget {
   final VoidCallback onSeed;
   final ValueChanged<String> onOpen;
   final void Function(String id, String stageId)? onMove;
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +78,8 @@ class _PipelineBody extends StatelessWidget {
         ),
     ];
 
+    final colors = stageColors(stageList);
+
     List<OpportunityItem> inStage(OpportunityStageItem stage) =>
         stage.id == '__orphan__'
         ? orphans
@@ -90,10 +96,12 @@ class _PipelineBody extends StatelessWidget {
           return _Column(
             scrollable: true,
             stage: stage,
+            color: colors[stage.id],
             stages: stageList,
             items: inStage(stage),
             onOpen: onOpen,
             onMove: onMove,
+            onChanged: onChanged,
           );
         },
       );
@@ -104,6 +112,8 @@ class _PipelineBody extends StatelessWidget {
         for (final stage in effectiveStages)
           _Column(
             stage: stage,
+            color: colors[stage.id],
+            onChanged: onChanged,
             stages: stageList,
             items: stage.id == '__orphan__'
                 ? orphans
@@ -178,10 +188,14 @@ class _Column extends StatelessWidget {
     required this.items,
     required this.onOpen,
     required this.onMove,
+    required this.onChanged,
+    this.color,
     this.scrollable = false,
   });
 
   final OpportunityStageItem stage;
+  final Color? color;
+  final VoidCallback onChanged;
   final List<OpportunityStageItem> stages;
   final List<OpportunityItem> items;
   final ValueChanged<String> onOpen;
@@ -190,7 +204,7 @@ class _Column extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = colorFromHex(stage.color);
+    final color = this.color ?? colorFromHex(stage.color);
     final total = items.fold<double>(0, (acc, e) => acc + e.estimatedValue);
     final canAcceptDrop = onMove != null && stage.id != '__orphan__';
     final closed = stage.isClosed || stage.id == '__orphan__';
@@ -208,13 +222,10 @@ class _Column extends StatelessWidget {
           ? '${stage.probability.round()}%'
           : null,
       summary:
-          '${items.length} ${items.length == 1 ? 'negocio' : 'negocios'} · ${clp(total)}',
+          '${items.length} ${items.length == 1 ? 'negocio' : 'negocios'} · ${clp(total)}'
+          '${!closed && stats.count > 0 && stage.probability < 100 ? ' · pond. ${clp(stats.weighted)}' : ''}',
       emptyText: 'Sin oportunidades',
-      indicators: _StageIndicators(
-        stats: stats,
-        color: color,
-        showWeighted: !closed && stats.count > 0 && stage.probability < 100,
-      ),
+      indicators: _StageIndicators(stats: stats),
       scrollable: scrollable,
       canAccept: (item) => canAcceptDrop && item.stageId != stage.id,
       onAccept: (item) => onMove!(item.id, stage.id),
@@ -226,6 +237,7 @@ class _Column extends StatelessWidget {
             stageColor: color,
             onTap: () => onOpen(item.id),
             onMove: onMove,
+            onChanged: onChanged,
           ),
       ],
     );
@@ -241,8 +253,10 @@ class _DealCard extends StatelessWidget {
     required this.stageColor,
     required this.onTap,
     required this.onMove,
+    required this.onChanged,
   });
 
+  final VoidCallback onChanged;
   final OpportunityItem item;
   final List<OpportunityStageItem> stages;
   final Color stageColor;
@@ -293,15 +307,51 @@ class _DealCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
-                      if (onMove != null && others.isNotEmpty)
+                      if (item.assignedToName != null &&
+                          item.assignedToName!.isNotEmpty) ...[
+                        Tooltip(
+                          message: item.assignedToName!,
+                          child: CircleAvatar(
+                            radius: 11,
+                            backgroundColor: stageColor.withValues(alpha: 0.18),
+                            child: Text(
+                              leadInitials(item.assignedToName!),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      if (onMove != null)
                         PopupMenuButton<String>(
-                          tooltip: 'Mover de etapa',
-                          onSelected: (stageId) => onMove!(item.id, stageId),
+                          tooltip: 'Acciones',
+                          onSelected: (value) async {
+                            if (value == _scheduleAction) {
+                              final saved = await showEntitySheet<bool>(
+                                context: context,
+                                title: 'Nuevo seguimiento',
+                                child: FollowUpForm(opportunityId: item.id),
+                              );
+                              if (saved ?? false) onChanged();
+                            } else {
+                              onMove!(item.id, value);
+                            }
+                          },
                           itemBuilder: (context) => [
+                            if (!closedDeal)
+                              const PopupMenuItem(
+                                value: _scheduleAction,
+                                child: Text('Agendar próxima acción'),
+                              ),
+                            if (!closedDeal && others.isNotEmpty)
+                              const PopupMenuDivider(),
                             for (final stage in others)
                               PopupMenuItem(
                                 value: stage.id,
-                                child: Text(stage.name),
+                                child: Text('Mover a ${stage.name}'),
                               ),
                           ],
                           child: Icon(Icons.more_horiz, size: 18, color: muted),
@@ -311,13 +361,6 @@ class _DealCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   if (who != null && who.isNotEmpty)
                     _DealLine(icon: KildeIcons.company, text: who, dark: dark),
-                  if (item.assignedToName != null &&
-                      item.assignedToName!.isNotEmpty)
-                    _DealLine(
-                      icon: KildeIcons.owner,
-                      text: item.assignedToName!,
-                      dark: dark,
-                    ),
                   if ((item.surveyId ?? '').isNotEmpty ||
                       item.quoteCount > 0) ...[
                     const SizedBox(height: 6),
@@ -352,12 +395,7 @@ class _DealCard extends StatelessWidget {
                   if (closedDeal)
                     const SizedBox.shrink()
                   else if (health == DealHealth.noAction)
-                    _DealLine(
-                      icon: KildeIcons.alert,
-                      text: 'Sin próxima acción',
-                      dark: dark,
-                      color: NereusTokens.status(context, NereusTokens.amber),
-                    )
+                    const SizedBox.shrink()
                   else
                     _DealLine(
                       icon: health == DealHealth.overdue
@@ -373,28 +411,69 @@ class _DealCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        item.estimatedValue > 0
-                            ? clp(item.estimatedValue)
-                            : 'Sin valor',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: item.estimatedValue > 0 ? null : muted,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            item.estimatedValue > 0
+                                ? clp(item.estimatedValue)
+                                : 'Sin valor',
+                            style: TextStyle(
+                              fontSize: item.estimatedValue > 0 ? 14 : 13,
+                              fontWeight: item.estimatedValue > 0
+                                  ? FontWeight.w800
+                                  : FontWeight.w500,
+                              color: item.estimatedValue > 0 ? null : muted,
+                            ),
+                          ),
+                          if (!closedDeal && health == DealHealth.noAction) ...[
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'Sin próxima acción',
+                              child: Icon(
+                                KildeIcons.alert,
+                                size: 14,
+                                color: NereusTokens.status(
+                                  context,
+                                  NereusTokens.amber,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       if (item.expectedCloseDate != null) ...[
                         const SizedBox(width: 8),
                         Flexible(
-                          child: Text(
-                            closeLate
-                                ? 'Cierre atrasado'
-                                : 'Cierre ${NereusFormat.date(item.expectedCloseDate)}',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: closeLate ? red : muted,
-                              fontWeight: closeLate ? FontWeight.w700 : null,
+                          child: Tooltip(
+                            message: 'Cierre estimado',
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  KildeIcons.calendar,
+                                  size: 12,
+                                  color: closeLate ? red : muted,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    closeLate
+                                        ? 'Cierre atrasado'
+                                        : NereusFormat.date(
+                                            item.expectedCloseDate,
+                                          ),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: closeLate ? red : muted,
+                                      fontWeight: closeLate
+                                          ? FontWeight.w700
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -496,28 +575,16 @@ class _DealTag extends StatelessWidget {
   }
 }
 
-/// Chips bajo el título de la etapa: ponderado y oportunidades que piden
-/// atención (sin próxima acción / acción vencida).
+/// Chips bajo el título de la etapa: oportunidades que piden atención
+/// (acción vencida / sin próxima acción), en una sola línea.
 class _StageIndicators extends StatelessWidget {
-  const _StageIndicators({
-    required this.stats,
-    required this.color,
-    required this.showWeighted,
-  });
+  const _StageIndicators({required this.stats});
 
   final StageStats stats;
-  final Color color;
-  final bool showWeighted;
 
   @override
   Widget build(BuildContext context) {
     final chips = <Widget>[
-      if (showWeighted)
-        _DealTag(
-          icon: KildeIcons.discount,
-          label: 'Pond. ${clp(stats.weighted)}',
-          color: NereusTokens.readable(context, color),
-        ),
       if (stats.overdue > 0)
         _DealTag(
           icon: KildeIcons.alert,

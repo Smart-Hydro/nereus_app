@@ -18,8 +18,14 @@ import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
+import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
+import 'package:nereus_app/features/crm/presentation/pipeline_indicators_view.dart';
+import 'package:nereus_app/core/widgets/water_tabs.dart';
+import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
+import 'package:nereus_app/features/crm/domain/lead_board.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_indicators.dart';
+import 'package:nereus_app/features/crm/presentation/opportunity_actions.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_new_deal.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
@@ -31,9 +37,12 @@ export 'pipeline_columns.dart' show pipelineColumnLayout;
 part 'pipeline_board.dart';
 
 class PipelineScreen extends ConsumerStatefulWidget {
-  const PipelineScreen({super.key, this.clientId});
+  const PipelineScreen({super.key, this.clientId, this.vista});
 
   final String? clientId;
+
+  /// Vista activa según `?vista=` (kanban o indicadores).
+  final String? vista;
 
   @override
   ConsumerState<PipelineScreen> createState() => _PipelineScreenState();
@@ -46,6 +55,65 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
   var _seeding = false;
   var _showHidden = false;
   var _filter = const PipelineFilter();
+  var _range = LeadDateRange.all;
+  late var _view = PipelineView.parse(widget.vista);
+
+  @override
+  void didUpdateWidget(PipelineScreen old) {
+    super.didUpdateWidget(old);
+    if (old.vista != widget.vista) _view = PipelineView.parse(widget.vista);
+  }
+
+  void _goView(PipelineView view) {
+    setState(() => _view = view);
+    final router = GoRouter.maybeOf(context);
+    if (router != null &&
+        router.routeInformationProvider.value.uri.path == '/pipeline') {
+      final client = widget.clientId;
+      context.go(
+        '/pipeline?vista=${view.slug}${client == null ? '' : '&client=$client'}',
+      );
+    }
+  }
+
+  Future<void> _help() => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Cómo leer el Pipeline'),
+      content: const SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _HelpLine(
+              'Etapas',
+              'Cada columna es una etapa con su probabilidad de cierre. '
+                  'Arrastra una tarjeta o usa el menú ⋯ para moverla.',
+            ),
+            _HelpLine(
+              'Ponderado',
+              'Valor de la etapa por su probabilidad: lo que se espera cerrar.',
+            ),
+            _HelpLine(
+              'Alertas',
+              'Vencida: la próxima acción ya pasó. Sin acción: no hay nada '
+                  'agendado. Cierre atrasado: la fecha estimada ya pasó.',
+            ),
+            _HelpLine(
+              'Rango de fechas',
+              'Filtra por la fecha en que se creó la oportunidad.',
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Entendido'),
+        ),
+      ],
+    ),
+  );
 
   @override
   void dispose() {
@@ -109,9 +177,10 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
     final loading = stages.isLoading || deals.isLoading;
     final failed = stages.hasError || deals.hasError;
 
+    final inRange = dealsCreatedIn(allItems, _range);
     final needle = _query.trim().toLowerCase();
     final filteredItems = [
-      for (final item in allItems)
+      for (final item in inRange)
         if (!_hideClosed || (!item.isWon && !item.isLost))
           if (needle.isEmpty ||
               item.title.toLowerCase().contains(needle) ||
@@ -136,24 +205,34 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       for (final item in matching)
         if (_showHidden || !hidden.contains(item.stageId)) item,
     ];
+    final toggles = (hideClosed: _hideClosed, showHidden: _showHidden);
+    final kanban = _view == PipelineView.kanban;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
         children: [
           PageHeader(
+            kicker: 'Venta / Pipeline / ${_view.label}',
             title: 'Pipeline',
             subtitle: widget.clientId == null
                 ? 'Oportunidades por etapa: contacto, terreno, propuesta y cierre'
                 : 'Oportunidades asociadas a este cliente',
             actions: [
+              IconButton(
+                tooltip: 'Ayuda: etapas, ponderado y alertas',
+                onPressed: _help,
+                icon: const Icon(Icons.help_outline_rounded),
+              ),
               if (canWrite)
                 FilledButton.icon(
                   onPressed: () async {
                     if (await startNewDeal(context, ref)) _reload();
                   },
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Nueva oportunidad'),
+                  label: Text(
+                    context.isCompact ? 'Nueva' : 'Nueva oportunidad',
+                  ),
                 ),
               if (widget.clientId != null)
                 OutlinedButton.icon(
@@ -164,48 +243,174 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
             ],
           ),
           if (stageList.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: WaterTabs<PipelineView>(
+                      selected: _view,
+                      onChanged: _goView,
+                      items: const [
+                        WaterTabItem(
+                          value: PipelineView.kanban,
+                          label: 'Kanban',
+                          icon: KildeIcons.kanban,
+                        ),
+                        WaterTabItem(
+                          value: PipelineView.indicators,
+                          label: 'Indicadores',
+                          icon: KildeIcons.indicators,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (stageList.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (kanban)
+                        SizedBox(
+                          width: context.isCompact ? double.infinity : 340,
+                          height: 40,
+                          child: TextField(
+                            controller: _searchCtrl,
+                            onChanged: (v) => setState(() => _query = v),
+                            style: const TextStyle(fontSize: 13),
+                            decoration: InputDecoration(
+                              hintText: context.isCompact
+                                  ? 'Buscar...'
+                                  : 'Buscar por oportunidad o cliente...',
+                              prefixIcon: const Icon(
+                                KildeIcons.search,
+                                size: 16,
+                              ),
+                              suffixIcon: _searchCtrl.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.close, size: 15),
+                                      onPressed: () => setState(() {
+                                        _searchCtrl.clear();
+                                        _query = '';
+                                      }),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      PipelineFilterButton(
+                        filter: _filter,
+                        toggles: toggles,
+                        hiddenStages: hidden.length,
+                        hiddenDeals: hiddenDeals,
+                        onChanged: (f) => setState(() => _filter = f),
+                        onToggles: (t) => setState(() {
+                          _hideClosed = t.hideClosed;
+                          _showHidden = t.showHidden;
+                        }),
+                      ),
+                      DateRangeButton(
+                        range: _range,
+                        today: DateTime.now(),
+                        onChanged: (range) => setState(() => _range = range),
+                      ),
+                    ],
+                  ),
+                  PipelineActiveFilters(
+                    filter: _filter,
+                    toggles: toggles,
+                    onChanged: (f) => setState(() => _filter = f),
+                    onToggles: (t) => setState(() {
+                      _hideClosed = t.hideClosed;
+                      _showHidden = t.showHidden;
+                    }),
+                  ),
+                ],
+              ),
+            ),
+          if (stageList.isNotEmpty && kanban)
             SizedBox(
               width: double.infinity,
               child: _PipelineMetricsBar(
                 stages: stageList,
-                items: allItems,
+                items: inRange,
                 summary: summary,
-                searchController: _searchCtrl,
-                hideClosed: _hideClosed,
-                onSearchChanged: (v) => setState(() => _query = v),
-                onToggleHideClosed: (v) => setState(() => _hideClosed = v),
-              ),
-            ),
-          if (stageList.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: PipelineFilters(
-                filter: _filter,
-                onChanged: (value) => setState(() => _filter = value),
-                hiddenStages: hidden.length,
-                hiddenDeals: hiddenDeals,
-                showHidden: _showHidden,
-                onShowHidden: (value) => setState(() => _showHidden = value),
               ),
             ),
           Expanded(
-            child: _PipelineBody(
-              wide: wide,
-              loading: loading,
-              failed: failed,
-              seeding: _seeding,
-              stageError: stages.error,
-              dealError: deals.error,
-              stageList: shownStages,
-              items: shownItems,
-              canWrite: canWrite,
-              canSeed: canSeed,
-              onRetry: _reload,
-              onSeed: _seed,
-              onOpen: (id) => context.go('/pipeline/$id'),
-              onMove: canWrite ? _moveDeal : null,
-            ),
+            child: !kanban && stageList.isNotEmpty
+                ? PipelineIndicatorsView(
+                    items: _filter.apply(inRange),
+                    stages: stageList,
+                    onOpen: (id) => context.go('/pipeline/$id'),
+                  )
+                : _PipelineBody(
+                    wide: wide,
+                    loading: loading,
+                    failed: failed,
+                    seeding: _seeding,
+                    stageError: stages.error,
+                    dealError: deals.error,
+                    stageList: shownStages,
+                    items: shownItems,
+                    canWrite: canWrite,
+                    canSeed: canSeed,
+                    onRetry: _reload,
+                    onSeed: _seed,
+                    onOpen: (id) => context.go('/pipeline/$id'),
+                    onMove: canWrite ? _moveDeal : null,
+                    onChanged: _reload,
+                  ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Vistas del Pipeline (pestañas bajo el título).
+enum PipelineView {
+  kanban('Kanban', 'kanban'),
+  indicators('Indicadores', 'indicadores');
+
+  const PipelineView(this.label, this.slug);
+
+  final String label;
+
+  /// Valor del parámetro `vista` de la URL.
+  final String slug;
+
+  static PipelineView parse(String? slug) => values.firstWhere(
+    (v) => v.slug == slug,
+    orElse: () => PipelineView.kanban,
+  );
+}
+
+class _HelpLine extends StatelessWidget {
+  const _HelpLine(this.title, this.body);
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 2),
+          Text(body),
         ],
       ),
     );
@@ -217,136 +422,59 @@ class _PipelineMetricsBar extends StatelessWidget {
     required this.stages,
     required this.items,
     required this.summary,
-    required this.searchController,
-    required this.hideClosed,
-    required this.onSearchChanged,
-    required this.onToggleHideClosed,
   });
 
   final List<OpportunityStageItem> stages;
   final List<OpportunityItem> items;
   final CrmDashboardSummary? summary;
-  final TextEditingController searchController;
-  final bool hideClosed;
-  final ValueChanged<String> onSearchChanged;
-  final ValueChanged<bool> onToggleHideClosed;
 
   @override
   Widget build(BuildContext context) {
-    final stageMap = {for (final s in stages) s.id: s};
-    var openValue = 0.0;
-    var weightedValue = 0.0;
-    var wonValue = 0.0;
-    var wonCount = 0;
-    var lostCount = 0;
-    var attention = 0;
-    final now = DateTime.now();
-
-    for (final item in items) {
-      final st = stageMap[item.stageId];
-      final isWon = item.isWon || (st?.isWon ?? false);
-      final isLost = item.isLost || (st?.isLost ?? false);
-      if (isWon) {
-        wonValue += item.estimatedValue;
-        wonCount++;
-      } else if (isLost) {
-        lostCount++;
-      } else {
-        if (dealHealthOf(item, now) != DealHealth.ok) attention++;
-        openValue += item.estimatedValue;
-        final prob = st?.probability ?? item.probability;
-        weightedValue += item.estimatedValue * (prob / 100.0);
-      }
-    }
-
+    final ind = PipelineIndicators(items, stages);
+    final conversion = ind.conversion;
+    final attention = ind.needAttention.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _MetricPill(
-                  label: 'En juego',
-                  value: clp(openValue),
-                  accent: NereusTokens.navy,
-                ),
-                const SizedBox(width: 10),
-                _MetricPill(
-                  label: 'Ponderado',
-                  value: clp(weightedValue),
-                  accent: NereusTokens.hydroBlue,
-                ),
-                const SizedBox(width: 10),
-                _MetricPill(
-                  label: 'Ganadas ($wonCount)',
-                  value: clp(wonValue),
-                  accent: NereusTokens.emerald,
-                ),
-                const SizedBox(width: 10),
-                _MetricPill(
-                  label: 'Conversión',
-                  value: winRate(wonCount, lostCount) == null
-                      ? '—'
-                      : '${winRate(wonCount, lostCount)!.round()}%',
-                  accent: NereusTokens.lagoon,
-                ),
-                const SizedBox(width: 10),
-                _MetricPill(
-                  label: 'Requieren atención',
-                  value: '$attention',
-                  accent: attention > 0
-                      ? NereusTokens.danger
-                      : NereusTokens.emerald,
-                ),
-                if (summary != null) ...[
-                  const SizedBox(width: 10),
-                  _MetricPill(
-                    label: 'Seguimientos hoy',
-                    value: '${summary!.activitiesDueToday}',
-                    accent: NereusTokens.amber,
-                  ),
-                ],
-              ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: 10,
+          children: [
+            _MetricPill(
+              label: 'En juego',
+              value: clp(ind.openValue),
+              accent: NereusTokens.navy,
             ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 36,
-                  child: TextField(
-                    controller: searchController,
-                    onChanged: onSearchChanged,
-                    style: const TextStyle(fontSize: 13),
-                    decoration: InputDecoration(
-                      hintText: 'Buscar por oportunidad o cliente...',
-                      prefixIcon: const Icon(Icons.search, size: 16),
-                      suffixIcon: searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.close, size: 15),
-                              onPressed: () {
-                                searchController.clear();
-                                onSearchChanged('');
-                              },
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
+            _MetricPill(
+              label: 'Ponderado',
+              value: clp(ind.weighted),
+              accent: NereusTokens.hydroBlue,
+            ),
+            _MetricPill(
+              label: 'Ganadas (${ind.won.length})',
+              value: clp(ind.wonValue),
+              accent: NereusTokens.emerald,
+            ),
+            _MetricPill(
+              label: 'Conversión',
+              value: conversion == null ? '—' : '${conversion.round()}%',
+              accent: NereusTokens.lagoon,
+            ),
+            _MetricPill(
+              label: 'Requieren atención',
+              value: '$attention',
+              accent: attention > 0
+                  ? NereusTokens.status(context, NereusTokens.danger)
+                  : NereusTokens.emerald,
+            ),
+            if (summary != null)
+              _MetricPill(
+                label: 'Seguimientos hoy',
+                value: '${summary!.activitiesDueToday}',
+                accent: NereusTokens.amber,
               ),
-              const SizedBox(width: 10),
-              FilterPill(
-                label: 'Solo en curso',
-                selected: hideClosed,
-                onTap: () => onToggleHideClosed(!hideClosed),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

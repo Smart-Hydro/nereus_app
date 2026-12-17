@@ -13,6 +13,13 @@ void main() {
   testGoldens('pipeline', (tester) async {
     await expectKildeGolden(tester, 'pipeline', const PipelineScreen());
   });
+  testGoldens('pipeline indicadores', (tester) async {
+    await expectKildeGolden(
+      tester,
+      'pipeline_indicadores',
+      const PipelineScreen(vista: 'indicadores'),
+    );
+  });
   testGoldens('prospectos', (tester) async {
     await expectKildeGolden(tester, 'prospectos', const ProspectosScreen());
   });

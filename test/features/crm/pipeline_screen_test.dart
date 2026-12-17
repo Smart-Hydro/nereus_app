@@ -88,6 +88,90 @@ void main() {
     expect(find.textContaining('Viña Sur'), findsWidgets);
     expect(find.textContaining('Cerrado'), findsNothing);
   });
+
+  Widget app(Widget home) => ProviderScope(
+    overrides: [
+      sessionProvider.overrideWith(_AdminSession.new),
+      customerClientsProvider.overrideWith((ref) async => const []),
+      opportunityStagesProvider.overrideWith(
+        (ref) async => const [
+          OpportunityStageItem(
+            id: 's1',
+            name: 'Propuesta',
+            order: 2,
+            probability: 50,
+          ),
+        ],
+      ),
+      opportunitiesProvider().overrideWith(
+        (ref) async => [
+          OpportunityItem(
+            id: 'op-1',
+            title: 'Pozo Nahuen',
+            stageId: 's1',
+            clientName: 'Agrícola Nahuen',
+            estimatedValue: 1500000,
+            assignedToName: 'Ana Rojas',
+            region: 'NUBLE',
+          ),
+        ],
+      ),
+    ],
+    child: MaterialApp(theme: AppTheme.light(), home: home),
+  );
+
+  testWidgets('la pestaña Indicadores muestra embudo y cifras', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(const PipelineScreen(vista: 'indicadores')));
+    await tester.pumpAndSettle();
+    expect(find.text('Embudo por etapa'), findsOneWidget);
+    expect(find.text('En juego'), findsOneWidget);
+    expect(find.text('Por responsable'), findsOneWidget);
+    expect(find.text('Ana Rojas'), findsOneWidget);
+  });
+
+  testWidgets('tocar una barra abre el detalle de oportunidades', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(app(const PipelineScreen(vista: 'indicadores')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ana Rojas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Responsable: Ana Rojas'), findsOneWidget);
+    expect(find.text('Pozo Nahuen'), findsOneWidget);
+  });
+
+  testWidgets('el panel de Filtros deja un chip activo con su ✕', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const PipelineScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Filtros'), findsOneWidget);
+    await tester.tap(find.text('Filtros'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Solo en curso'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filtros · 1'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, 'Solo en curso'), findsOneWidget);
+  });
+
+  testWidgets('cambiar de pestaña alterna Kanban e Indicadores', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const PipelineScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Embudo por etapa'), findsNothing);
+    await tester.tap(find.text('Indicadores'));
+    await tester.pumpAndSettle();
+    expect(find.text('Embudo por etapa'), findsOneWidget);
+  });
 }
 
 class _AdminSession extends Session {

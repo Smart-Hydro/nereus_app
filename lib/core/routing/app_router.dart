@@ -223,6 +223,7 @@ GoRouter appRouter(Ref ref) {
                 path: '/pipeline',
                 builder: (context, state) => PipelineScreen(
                   clientId: state.uri.queryParameters['client'],
+                  vista: state.uri.queryParameters['vista'],
                 ),
                 routes: [
                   GoRoute(
