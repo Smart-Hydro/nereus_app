@@ -32,6 +32,7 @@ class PipelineFilters extends ConsumerWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.only(top: 6),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.start,
           spacing: 10,
           children: [
             if (hiddenStages > 0)

@@ -238,6 +238,8 @@ class OpportunityItem {
     this.nextActionAt,
     this.nextActionType,
     this.surveyId,
+    this.quoteCount = 0,
+    this.latestQuoteStatus,
     this.derivationStatus,
     this.stromProjectId,
     this.lostReasonId,
@@ -270,6 +272,10 @@ class OpportunityItem {
   final String? nextActionAt;
   final String? nextActionType;
   final String? surveyId;
+
+  /// Cotizaciones de la oportunidad y estado de la última (lista del pipeline).
+  final int quoteCount;
+  final String? latestQuoteStatus;
   final String? derivationStatus;
   final String? stromProjectId;
   final String? lostReasonId;
@@ -329,6 +335,8 @@ class OpportunityItem {
           ? asStringOrNull((json['next_action'] as Map)['type'])
           : null,
       surveyId: asStringOrNull(json['survey_id']),
+      quoteCount: asIntOrNull(json['quote_count']) ?? 0,
+      latestQuoteStatus: asStringOrNull(json['latest_quote_status']),
       derivationStatus: asStringOrNull(json['kilde_derivation_status']),
       stromProjectId: asStringOrNull(json['strom_project_id']),
       lostReasonId: lost is Map

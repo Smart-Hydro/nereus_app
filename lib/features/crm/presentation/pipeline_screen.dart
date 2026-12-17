@@ -5,7 +5,9 @@ import 'package:nereus_app/core/access.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/theme/breakpoints.dart';
 import 'package:nereus_app/core/theme/glass.dart';
+import 'package:nereus_app/core/theme/kilde_icons.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/features/crm/presentation/quote_status_chip.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
@@ -152,23 +154,29 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
             ],
           ),
           if (stageList.isNotEmpty)
-            _PipelineMetricsBar(
-              stages: stageList,
-              items: allItems,
-              summary: summary,
-              searchController: _searchCtrl,
-              hideClosed: _hideClosed,
-              onSearchChanged: (v) => setState(() => _query = v),
-              onToggleHideClosed: (v) => setState(() => _hideClosed = v),
+            SizedBox(
+              width: double.infinity,
+              child: _PipelineMetricsBar(
+                stages: stageList,
+                items: allItems,
+                summary: summary,
+                searchController: _searchCtrl,
+                hideClosed: _hideClosed,
+                onSearchChanged: (v) => setState(() => _query = v),
+                onToggleHideClosed: (v) => setState(() => _hideClosed = v),
+              ),
             ),
           if (stageList.isNotEmpty)
-            PipelineFilters(
-              filter: _filter,
-              onChanged: (value) => setState(() => _filter = value),
-              hiddenStages: hidden.length,
-              hiddenDeals: hiddenDeals,
-              showHidden: _showHidden,
-              onShowHidden: (value) => setState(() => _showHidden = value),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PipelineFilters(
+                filter: _filter,
+                onChanged: (value) => setState(() => _filter = value),
+                hiddenStages: hidden.length,
+                hiddenDeals: hiddenDeals,
+                showHidden: _showHidden,
+                onShowHidden: (value) => setState(() => _showHidden = value),
+              ),
             ),
           Expanded(
             child: _PipelineBody(
@@ -238,6 +246,7 @@ class _PipelineMetricsBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -354,9 +363,9 @@ class _MetricPill extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: accent,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: NereusTokens.readable(context, accent),
             ),
           ),
         ],

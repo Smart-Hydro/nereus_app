@@ -197,7 +197,7 @@ class _Column extends StatelessWidget {
     return KanbanColumn<OpportunityItem>(
       title: stage.name,
       color: color,
-      trailing: stage.id != '__orphan__' ? '${stage.probability}%' : null,
+      trailing: stage.id != '__orphan__' ? '${stage.probability.round()}%' : null,
       summary:
           '${items.length} ${items.length == 1 ? 'negocio' : 'negocios'} · ${clp(total)}',
       emptyText: 'Sin oportunidades',
@@ -217,12 +217,6 @@ class _Column extends StatelessWidget {
     );
   }
 }
-
-TextStyle _dealMeta(bool dark) => TextStyle(
-  fontSize: 13,
-  height: 1.35,
-  color: dark ? NereusTokens.darkInk : NereusTokens.navy,
-);
 
 /// Deal card styled 1:1 after `nereus_smarthydro/src/routes/crm.tsx`
 /// (`rounded-xl border border-line bg-surface p-3 shadow-sm`).
@@ -277,53 +271,70 @@ class _DealCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (who != null && who.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              who,
-              overflow: TextOverflow.ellipsis,
-              style: _dealMeta(dark),
-            ),
-          ],
+          const SizedBox(height: 4),
+          if (who != null && who.isNotEmpty)
+            _DealLine(icon: KildeIcons.company, text: who, dark: dark),
           if (item.assignedToName != null && item.assignedToName!.isNotEmpty)
-            Text(
-              item.assignedToName!,
-              overflow: TextOverflow.ellipsis,
-              style: _dealMeta(dark),
+            _DealLine(
+              icon: KildeIcons.owner,
+              text: item.assignedToName!,
+              dark: dark,
             ),
-          if (item.probability > 0)
-            Text(
-              '${item.probability.round()}%',
-              style: _dealMeta(dark),
-            ),
-          if (item.nextActionLabel != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              'Próxima: ${item.nextActionLabel}',
-              overflow: TextOverflow.ellipsis,
-              style: _dealMeta(dark),
-            ),
-          ] else ...[
-            const SizedBox(height: 2),
-            Text(
-              'Sin próxima acción',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.35,
-                fontWeight: FontWeight.w700,
-                color: NereusTokens.readable(context, NereusTokens.amber),
-              ),
+          if ((item.surveyId ?? '').isNotEmpty || item.quoteCount > 0) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if ((item.surveyId ?? '').isNotEmpty)
+                  _DealTag(
+                    icon: KildeIcons.survey,
+                    label: 'Levantamiento',
+                    color: NereusTokens.readable(
+                      context,
+                      NereusTokens.hydroBlue,
+                    ),
+                  ),
+                if (item.quoteCount > 0) ...[
+                  QuoteStatusChip(
+                    status: item.latestQuoteStatus ?? '',
+                  ),
+                  if (item.quoteCount > 1)
+                    Text(
+                      '${item.quoteCount} cotizaciones',
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                ],
+              ],
             ),
           ],
+          const SizedBox(height: 6),
+          if (item.nextActionLabel != null)
+            _DealLine(
+              icon: KildeIcons.due,
+              text: 'Próxima: ${item.nextActionLabel}',
+              dark: dark,
+            )
+          else
+            _DealLine(
+              icon: KildeIcons.alert,
+              text: 'Sin próxima acción',
+              dark: dark,
+              color: NereusTokens.readable(context, NereusTokens.amber),
+            ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                clp(item.estimatedValue),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
+                item.estimatedValue > 0
+                    ? clp(item.estimatedValue)
+                    : 'Sin valor',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: item.estimatedValue > 0 ? null : muted,
                 ),
               ),
               if (item.expectedCloseDate != null) ...[
@@ -332,7 +343,7 @@ class _DealCard extends StatelessWidget {
                   child: Text(
                     'Cierre ${NereusFormat.date(item.expectedCloseDate)}',
                     overflow: TextOverflow.ellipsis,
-                    style: _dealMeta(dark),
+                    style: TextStyle(fontSize: 12.5, color: muted),
                   ),
                 ),
               ],
@@ -352,6 +363,79 @@ class _DealCard extends StatelessWidget {
       ),
       childWhenDragging: Opacity(opacity: 0.35, child: card),
       child: card,
+    );
+  }
+}
+
+class _DealLine extends StatelessWidget {
+  const _DealLine({
+    required this.icon,
+    required this.text,
+    required this.dark,
+    this.color,
+  });
+
+  final IconData icon;
+  final String text;
+  final bool dark;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = color ?? (dark ? NereusTokens.darkInk : NereusTokens.navy);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: tone.withValues(alpha: 0.75)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, height: 1.35, color: tone),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DealTag extends StatelessWidget {
+  const _DealTag({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
