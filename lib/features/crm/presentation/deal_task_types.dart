@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/deal_tasks.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/deal_task_providers.dart';
 
@@ -84,7 +85,11 @@ class _TypesDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final types = ref.watch(taskTypesProvider).value ?? const <TaskTypeItem>[];
+    final types = [
+      for (final t
+          in ref.watch(taskTypesProvider).value ?? const <TaskTypeItem>[])
+        if (!hiddenTaskType(t.key)) t,
+    ];
     return AlertDialog(
       title: const Text('Tipos de tarea'),
       content: SizedBox(

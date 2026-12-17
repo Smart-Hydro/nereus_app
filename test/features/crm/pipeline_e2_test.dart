@@ -217,6 +217,25 @@ void main() {
     expect(find.textContaining('2 de 3 hechas'), findsOneWidget);
   });
 
+  testWidgets('agregar rápido: título y Enter crea la tarea en la columna', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
+    await tester.tap(find.text('Agregar').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Pedir permiso DGA');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Pedir permiso DGA'), findsOneWidget);
+    expect(find.textContaining('de 4 hechas'), findsOneWidget);
+  });
+
+  testWidgets('los hitos de Strøm no aparecen como tareas', (tester) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-7'));
+    expect(find.text('Instalación en Los Niches'), findsNothing);
+    expect(find.text('Sin tareas'), findsWidgets);
+  });
+
   testWidgets('crear una tarea la deja en Por hacer', (tester) async {
     await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
     await tester.tap(find.text('Nueva tarea'));

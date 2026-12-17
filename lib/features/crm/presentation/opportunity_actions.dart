@@ -6,6 +6,7 @@ import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/features/catalog/domain/journey_models.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/deal_tasks.dart';
 import 'package:nereus_app/features/crm/presentation/follow_ups_panel.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
@@ -149,7 +150,7 @@ class _FollowUpFormState extends ConsumerState<FollowUpForm> {
           decoration: const InputDecoration(labelText: 'Tipo'),
           items: [
             for (final entry in activityTypeLabels.entries)
-              if (entry.key != 'STAGE_CHANGE')
+              if (!hiddenTaskType(entry.key))
                 DropdownMenuItem(value: entry.key, child: Text(entry.value)),
           ],
           onChanged: (value) => setState(() => _type = value ?? _type),

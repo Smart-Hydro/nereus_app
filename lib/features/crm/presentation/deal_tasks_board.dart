@@ -40,6 +40,28 @@ class DealTasksBoard extends ConsumerWidget {
     if (saved ?? false) await onChanged();
   }
 
+  /// Crea una tarea con solo el título: tipo Tarea, responsable quien la crea.
+  Future<void> _quickAdd(
+    BuildContext context,
+    WidgetRef ref,
+    TaskColumn column,
+    String text,
+  ) async {
+    try {
+      await ref
+          .read(crmRepositoryProvider)
+          .createActivity(
+            opportunityId: opportunityId,
+            activityType: 'TASK',
+            description: text,
+            status: column.key,
+          );
+      await onChanged();
+    } on Object catch (error) {
+      if (context.mounted) showFriendlyError(context, error);
+    }
+  }
+
   Future<void> _move(
     BuildContext context,
     WidgetRef ref,
@@ -76,6 +98,7 @@ class DealTasksBoard extends ConsumerWidget {
       canWrite: canWrite,
       now: now,
       onAdd: () => _create(context, c.key),
+      onQuickAdd: (text) => _quickAdd(context, ref, c, text),
       onDrop: (task) => _move(context, ref, task, c),
       onOpen: (task) => _openTask(context, ref, task),
       onMove: (task, to) => _move(context, ref, task, to),
@@ -221,6 +244,7 @@ class _TaskColumn extends StatelessWidget {
     required this.canWrite,
     required this.now,
     required this.onAdd,
+    required this.onQuickAdd,
     required this.onDrop,
     required this.onOpen,
     required this.onMove,
@@ -232,6 +256,7 @@ class _TaskColumn extends StatelessWidget {
   final bool canWrite;
   final DateTime now;
   final VoidCallback onAdd;
+  final ValueChanged<String> onQuickAdd;
   final ValueChanged<FollowUpItem> onDrop;
   final ValueChanged<FollowUpItem> onOpen;
   final void Function(FollowUpItem, TaskColumn) onMove;
@@ -313,11 +338,7 @@ class _TaskColumn extends StatelessWidget {
                 ),
               ),
             if (canWrite && column != TaskColumn.done)
-              TextButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Agregar'),
-              ),
+              _QuickAdd(onSubmit: onQuickAdd, onMore: onAdd),
           ],
         ),
       ),
@@ -531,4 +552,63 @@ String taskInitials(String name) {
   final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
   final letters = parts.take(2).map((p) => p[0].toUpperCase()).join();
   return letters.isEmpty ? '?' : letters;
+}
+
+/// "Agregar" en la columna: escribe el título y Enter; "Más opciones" abre el
+/// formulario completo (tipo, responsable, prioridad, fecha).
+class _QuickAdd extends StatefulWidget {
+  const _QuickAdd({required this.onSubmit, required this.onMore});
+
+  final ValueChanged<String> onSubmit;
+  final VoidCallback onMore;
+
+  @override
+  State<_QuickAdd> createState() => _QuickAddState();
+}
+
+class _QuickAddState extends State<_QuickAdd> {
+  final _controller = TextEditingController();
+  var _open = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    _controller.clear();
+    widget.onSubmit(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_open) {
+      return TextButton.icon(
+        onPressed: () => setState(() => _open = true),
+        icon: const Icon(Icons.add, size: 16),
+        label: const Text('Agregar'),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: TextField(
+        controller: _controller,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: 'Título de la tarea y Enter',
+          suffixIcon: IconButton(
+            tooltip: 'Más opciones',
+            icon: const Icon(Icons.tune, size: 18),
+            onPressed: widget.onMore,
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -141,12 +141,13 @@ class _DealTaskFormState extends ConsumerState<DealTaskForm> {
           decoration: const InputDecoration(labelText: 'Tipo de tarea'),
           items: [
             for (final t in types)
-              DropdownMenuItem(
-                value: t.key,
-                child: Text(
-                  t.points > 0 ? '${t.label} · ${t.points} pts' : t.label,
+              if (!hiddenTaskType(t.key))
+                DropdownMenuItem(
+                  value: t.key,
+                  child: Text(
+                    t.points > 0 ? '${t.label} · ${t.points} pts' : t.label,
+                  ),
                 ),
-              ),
           ],
           onChanged: (v) => setState(() => _type = v ?? _type),
         ),

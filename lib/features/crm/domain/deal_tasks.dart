@@ -30,10 +30,15 @@ const taskPriorities = <String, String>{
   'low': 'Baja',
 };
 
-/// Las tareas del tablero: sin el registro automático de cambios de etapa.
+/// Tipos que no se ofrecen ni se muestran: el registro automático de cambios
+/// de etapa y los hitos de Strøm.
+bool hiddenTaskType(String key) =>
+    key == 'STAGE_CHANGE' || key.startsWith('strom_');
+
+/// Las tareas del tablero: solo las que crea y trabaja el equipo.
 List<FollowUpItem> boardTasks(List<FollowUpItem> items) => [
   for (final item in items)
-    if (item.activityType != 'STAGE_CHANGE') item,
+    if (!hiddenTaskType(item.activityType)) item,
 ];
 
 bool taskOverdue(FollowUpItem item, DateTime now) {
