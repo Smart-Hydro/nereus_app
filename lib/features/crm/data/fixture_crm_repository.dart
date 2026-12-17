@@ -1155,15 +1155,15 @@ class FixtureCrmRepository extends CrmRepository {
   @override
   Future<void> updateActivity(String id, Map<String, Object?> patch) async {
     final next = patch['status'] as String?;
+    final note = patch['completion_note'] as String?;
     _patchActivity(
       id,
-      (a) => next == null
-          ? a
-          : a.copyWith(
-              status: next,
-              isCompleted: next == 'done',
-              completedAt: next == 'done' ? DateTime.now() : null,
-            ),
+      (a) => a.copyWith(
+        status: next,
+        isCompleted: next == null ? null : next == 'done',
+        completedAt: next == 'done' ? DateTime.now() : null,
+        completionNote: note,
+      ),
     );
   }
 

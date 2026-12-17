@@ -78,6 +78,10 @@ class DealTasksBoard extends ConsumerWidget {
         'status': to.key,
       });
       await onChanged();
+      // En curso: ofrece dejar notas y adjuntar recursos para registrar mejor.
+      if (to == TaskColumn.doing && context.mounted) {
+        await showTaskProgress(context, task, onChanged);
+      }
     } on Object catch (error) {
       if (context.mounted) showFriendlyError(context, error);
     }

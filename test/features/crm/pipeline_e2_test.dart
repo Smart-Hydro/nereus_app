@@ -261,6 +261,28 @@ void main() {
     expect(find.text('Sin tareas'), findsWidgets);
   });
 
+  testWidgets('al pasar a En curso se ofrece adjuntar recursos y notas', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
+    // La tarea "Presentación de propuesta" está por hacer.
+    final card = find.ancestor(
+      of: find.text('Presentación de propuesta en junta de vecinos APR'),
+      matching: find.byType(Column),
+    );
+    expect(card, findsWidgets);
+    await tester.tap(find.byTooltip('Acciones').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mover a En curso').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Tarea en curso'), findsOneWidget);
+    expect(find.text('Adjuntar archivo'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Reunión confirmada');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tarea en curso'), findsNothing);
+  });
+
   testWidgets('crear una tarea la deja en Por hacer', (tester) async {
     await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
     await tester.tap(find.text('Nueva tarea'));

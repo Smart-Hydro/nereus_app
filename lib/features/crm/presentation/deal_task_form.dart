@@ -6,6 +6,7 @@ import 'package:nereus_app/features/catalog/domain/journey_models.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/deal_tasks.dart';
+import 'package:nereus_app/features/crm/presentation/deal_task_detail.dart';
 import 'package:nereus_app/features/crm/presentation/follow_ups_panel.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/deal_task_providers.dart';
@@ -33,6 +34,9 @@ class _DealTaskFormState extends ConsumerState<DealTaskForm> {
     text: widget.initial?.description,
   );
   late var _type = widget.initial?.activityType ?? 'TASK';
+  late final _notes = TextEditingController(
+    text: widget.initial?.completionNote,
+  );
   late var _priority = widget.initial?.priority ?? 'normal';
   late String? _assignee = widget.initial?.assignedToId;
   late DateTime? _when = widget.initial?.scheduledAt?.toLocal();
@@ -42,6 +46,7 @@ class _DealTaskFormState extends ConsumerState<DealTaskForm> {
   @override
   void dispose() {
     _description.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -98,6 +103,7 @@ class _DealTaskFormState extends ConsumerState<DealTaskForm> {
           'activity_type': _type,
           'description': text,
           'priority': _priority,
+          'completion_note': _notes.text.trim(),
           if (_assignee != null) 'assigned_to': _assignee,
           'start_at': _when?.toUtc().toIso8601String(),
         });
@@ -196,6 +202,21 @@ class _DealTaskFormState extends ConsumerState<DealTaskForm> {
           ),
           onTap: _pickDate,
         ),
+        if (widget.initial != null) ...[
+          TextField(
+            controller: _notes,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Notas y avance',
+              hintText: 'Qué se ha hecho, qué falta, acuerdos…',
+            ),
+          ),
+          Text(
+            'Recursos adjuntos',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          TaskEvidence(task: widget.initial!, canEdit: true),
+        ],
       ],
     );
   }

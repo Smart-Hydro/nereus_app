@@ -156,10 +156,39 @@ class _CompleteDialogState extends ConsumerState<_CompleteDialog> {
 
 /// Evidencia de una tarea hecha: la nota y sus archivos (descarga y borrado).
 class TaskEvidence extends ConsumerWidget {
-  const TaskEvidence({super.key, required this.task, this.onChanged});
+  const TaskEvidence({
+    super.key,
+    required this.task,
+    this.onChanged,
+    this.canEdit = false,
+  });
 
   final FollowUpItem task;
   final VoidCallback? onChanged;
+
+  /// Permite adjuntar archivos nuevos (tarea en curso o por hacer).
+  final bool canEdit;
+
+  Future<void> _attach(BuildContext context, WidgetRef ref) async {
+    try {
+      final picked = await ref.read(leadFilePickerProvider)();
+      if (picked == null || !context.mounted) return;
+      final problem = leadFileProblem(picked.name, picked.bytes.length);
+      if (problem != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(problem)),
+        );
+        return;
+      }
+      await ref
+          .read(crmRepositoryProvider)
+          .uploadActivityFile(task.id, name: picked.name, bytes: picked.bytes);
+      ref.invalidate(taskFilesProvider(task.id));
+      onChanged?.call();
+    } on Object catch (error) {
+      if (context.mounted) showFriendlyError(context, error);
+    }
+  }
 
   Future<void> _download(
     BuildContext context,
@@ -194,18 +223,25 @@ class TaskEvidence extends ConsumerWidget {
     final files = ref.watch(taskFilesProvider(task.id)).value ?? const [];
     final dark = Theme.of(context).brightness == Brightness.dark;
     final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
-    if (task.completionNote.isEmpty && files.isEmpty) {
+    if (!canEdit && task.completionNote.isEmpty && files.isEmpty) {
       return Text('Sin evidencia registrada.', style: TextStyle(color: muted));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (task.completionNote.isNotEmpty) Text(task.completionNote),
-        if (files.isNotEmpty) const SizedBox(height: 8),
+        if (!canEdit && task.completionNote.isNotEmpty)
+          Text(task.completionNote),
+        if (!canEdit && files.isNotEmpty) const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 4,
           children: [
+            if (canEdit)
+              ActionChip(
+                avatar: const Icon(Icons.attach_file, size: 16),
+                label: const Text('Adjuntar archivo'),
+                onPressed: () => _attach(context, ref),
+              ),
             for (final f in files)
               InputChip(
                 avatar: const Icon(Icons.attach_file, size: 16),
@@ -220,6 +256,100 @@ class TaskEvidence extends ConsumerWidget {
                 },
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Al pasar una tarea a "En curso": nota de avance y recursos adjuntos.
+/// Todo es opcional; "Omitir" la deja como está.
+Future<void> showTaskProgress(
+  BuildContext context,
+  FollowUpItem task,
+  Future<void> Function() onChanged,
+) => showDialog<void>(
+  context: context,
+  builder: (_) => _ProgressDialog(task: task, onChanged: onChanged),
+);
+
+class _ProgressDialog extends ConsumerStatefulWidget {
+  const _ProgressDialog({required this.task, required this.onChanged});
+
+  final FollowUpItem task;
+  final Future<void> Function() onChanged;
+
+  @override
+  ConsumerState<_ProgressDialog> createState() => _ProgressDialogState();
+}
+
+class _ProgressDialogState extends ConsumerState<_ProgressDialog> {
+  late final _note = TextEditingController(text: widget.task.completionNote);
+  var _busy = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(crmRepositoryProvider).updateActivity(widget.task.id, {
+        'completion_note': _note.text.trim(),
+      });
+      await widget.onChanged();
+      if (mounted) Navigator.pop(context);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showFriendlyError(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Tarea en curso'),
+      content: SizedBox(
+        width: 440,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.task.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Notas y avance (opcional)',
+                hintText: 'Qué se ha hecho, qué falta, acuerdos…',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TaskEvidence(
+              task: widget.task,
+              canEdit: true,
+              onChanged: widget.onChanged,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Omitir'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _save,
+          child: Text(_busy ? 'Guardando...' : 'Guardar'),
         ),
       ],
     );
