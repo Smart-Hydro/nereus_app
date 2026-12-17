@@ -5,8 +5,10 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/theme/motion.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
+import 'package:nereus_app/core/widgets/chart_motion.dart';
 import 'package:nereus_app/features/crm/domain/chile_regions.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/lead_records.dart';
@@ -14,16 +16,26 @@ import 'package:nereus_app/features/crm/presentation/indicator_group_panel.dart'
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/lead_records_providers.dart';
 
-/// Mismas teselas que el mapa de equipos. Se reemplaza en las pruebas.
+/// Teselas claras (CARTO sobre OpenStreetMap). Se reemplaza en las pruebas.
 final leadMapTilesProvider = Provider<Widget>(
   (ref) => TileLayer(
-    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    // Base clara y neutra: deja que el color de los datos sea el protagonista.
+    urlTemplate: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+    subdomains: const ['a', 'b', 'c'],
     userAgentPackageName: 'app.smarthydro.nereus_app',
+    maxNativeZoom: 18,
+    keepBuffer: 1,
+    panBuffer: 0,
   ),
 );
 
-/// Vista Mapa de Prospectos: círculos por región y ranking.
-class ProspectosMapView extends ConsumerWidget {
+/// Color por volumen: de turquesa (poco) a azul marino (mucho).
+Color _heat(double t) => t < 0.5
+    ? Color.lerp(NereusTokens.mint, NereusTokens.hydroBlue, t * 2)!
+    : Color.lerp(NereusTokens.hydroBlue, NereusTokens.navy, (t - 0.5) * 2)!;
+
+/// Vista Mapa de Prospectos: mapa de calor por región, ranking y detalle.
+class ProspectosMapView extends ConsumerStatefulWidget {
   const ProspectosMapView({
     required this.range,
     required this.leads,
@@ -37,21 +49,47 @@ class ProspectosMapView extends ConsumerWidget {
   final List<LeadItem> leads;
   final ValueChanged<String> onOpenLead;
 
-  void _openRegion(BuildContext context, RegionSummary row) {
+  @override
+  ConsumerState<ProspectosMapView> createState() => _ProspectosMapViewState();
+}
+
+class _ProspectosMapViewState extends ConsumerState<ProspectosMapView> {
+  final _controller = MapController();
+  String? _selected;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _openRegion(RegionSummary row) {
     showIndicatorGroupPanel(
       context,
       title: row.name,
       leads: [
-        for (final lead in leads)
+        for (final lead in widget.leads)
           if (lead.regionEffective == row.code) lead,
       ],
-      onOpenLead: onOpenLead,
+      onOpenLead: widget.onOpenLead,
     );
   }
 
+  void _select(RegionSummary row, {bool fly = false}) {
+    setState(() => _selected = row.code);
+    final region = chileRegion(row.code);
+    if (fly && region != null) {
+      try {
+        _controller.move(LatLng(region.lat, region.lng), 7);
+      } on Object {
+        // El mapa aún no está montado (p. ej. en pruebas): no pasa nada.
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(leadRegionsProvider(range));
+  Widget build(BuildContext context) {
+    final data = ref.watch(leadRegionsProvider(widget.range));
     final rows = data.value;
     if (rows == null) {
       return AsyncBody(
@@ -62,7 +100,7 @@ class ProspectosMapView extends ConsumerWidget {
             ? ''
             : userFacingErrorMessage(data.error!),
         isNetworkError: data.error != null && isNetworkFailure(data.error!),
-        onRetry: () => ref.invalidate(leadRegionsProvider(range)),
+        onRetry: () => ref.invalidate(leadRegionsProvider(widget.range)),
         child: const SizedBox.shrink(),
       );
     }
@@ -72,25 +110,39 @@ class ProspectosMapView extends ConsumerWidget {
     ]..sort((a, b) => b.prospects.compareTo(a.prospects));
     final unplaced = rows.where((r) => r.code == null).firstOrNull;
     final top = ranking.isEmpty ? 1 : ranking.first.prospects;
+    final selected = ranking.where((r) => r.code == _selected).firstOrNull;
+    final points = [
+      for (final row in ranking)
+        if (chileRegion(row.code) case final r?) LatLng(r.lat, r.lng),
+    ];
     final map = ClipRRect(
       borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
       child: FlutterMap(
+        mapController: _controller,
         options: MapOptions(
-          initialCameraFit: CameraFit.bounds(
-            bounds: LatLngBounds(
-              const LatLng(-18, -74),
-              const LatLng(-53, -69),
-            ),
-            padding: const EdgeInsets.all(16),
+          initialCenter: const LatLng(-33.5, -70.6),
+          initialZoom: 4,
+          minZoom: 3,
+          maxZoom: 10,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
           ),
+          initialCameraFit: points.length > 1
+              ? CameraFit.coordinates(
+                  coordinates: points,
+                  padding: const EdgeInsets.all(56),
+                  maxZoom: 7,
+                )
+              : null,
         ),
         children: [
           ref.watch(leadMapTilesProvider),
           MarkerLayer(
+            // Los más chicos se dibujan encima para no taparlos.
             markers: [
-              for (final row in ranking)
+              for (final row in ranking.reversed)
                 if (chileRegion(row.code) case final region?)
-                  _marker(context, row, region, top),
+                  _marker(row, region, top, isTop: row == ranking.first),
             ],
           ),
           const Align(
@@ -98,28 +150,46 @@ class ProspectosMapView extends ConsumerWidget {
             child: ColoredBox(
               color: Colors.white70,
               child: Text(
-                ' © OpenStreetMap ',
+                ' © OpenStreetMap © CARTO ',
                 style: TextStyle(fontSize: 10, color: Colors.black87),
               ),
             ),
           ),
+          const Align(
+            alignment: Alignment.bottomLeft,
+            child: Padding(padding: EdgeInsets.all(8), child: _Legend()),
+          ),
         ],
       ),
     );
-    final side = _Ranking(
+    final side = _Side(
       ranking: ranking,
       unplaced: unplaced,
-      onOpen: (row) => _openRegion(context, row),
+      selected: selected,
+      onSelect: (row) => _select(row, fly: true),
+      onOpen: _openRegion,
     );
+    final stats = _StatsStrip(ranking: ranking, unplaced: unplaced);
     if (MediaQuery.sizeOf(context).width >= 960) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
           children: [
-            Expanded(child: map),
-            const SizedBox(width: 16),
-            SizedBox(width: 340, child: SingleChildScrollView(child: side)),
+            stats,
+            const SizedBox(height: 12),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: map),
+                  const SizedBox(width: 16),
+                  SizedBox(
+                    width: 340,
+                    child: SingleChildScrollView(child: side),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       );
@@ -127,6 +197,8 @@ class ProspectosMapView extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
+        stats,
+        const SizedBox(height: 12),
         SizedBox(height: 380, child: map),
         const SizedBox(height: 12),
         side,
@@ -135,40 +207,36 @@ class ProspectosMapView extends ConsumerWidget {
   }
 
   Marker _marker(
-    BuildContext context,
     RegionSummary row,
     ChileRegion region,
-    int top,
-  ) {
-    // El área del círculo crece con la cantidad.
-    final size = 28 + 32 * math.sqrt(row.prospects / top);
+    int top, {
+    required bool isTop,
+  }) {
+    final ratio = row.prospects / top;
+    final size = 30 + 34 * math.sqrt(ratio);
+    final selected = row.code == _selected;
     return Marker(
       point: LatLng(region.lat, region.lng),
-      width: size,
-      height: size,
-      child: Semantics(
-        button: true,
-        label: '${row.name}: ${row.prospects} prospectos',
-        child: Tooltip(
-          message: '${row.name}: ${row.prospects}',
-          child: GestureDetector(
-            key: ValueKey('region-${row.code}'),
-            onTap: () => _openRegion(context, row),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: NereusTokens.hydroBlue.withValues(alpha: 0.85),
-                border: Border.all(color: Colors.white, width: 2),
-              ),
-              child: Center(
-                child: Text(
-                  '${row.prospects}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
-                ),
+      width: size + 16,
+      height: size + 16,
+      child: RepaintBoundary(
+        child: Semantics(
+          button: true,
+          label: '${row.name}: ${row.prospects} prospectos',
+          child: Tooltip(
+            message: '${row.name}: ${row.prospects}',
+            child: GestureDetector(
+              key: ValueKey('region-${row.code}'),
+              onTap: () {
+                _select(row);
+                _openRegion(row);
+              },
+              child: _Bubble(
+                size: size,
+                color: _heat(math.sqrt(ratio)),
+                count: row.prospects,
+                pulse: isTop,
+                selected: selected,
               ),
             ),
           ),
@@ -178,23 +246,255 @@ class ProspectosMapView extends ConsumerWidget {
   }
 }
 
-class _Ranking extends StatelessWidget {
-  const _Ranking({
+/// Burbuja de una región. La mayor emite una onda suave si hay efectos.
+class _Bubble extends StatefulWidget {
+  const _Bubble({
+    required this.size,
+    required this.color,
+    required this.count,
+    required this.pulse,
+    required this.selected,
+  });
+
+  final double size;
+  final Color color;
+  final int count;
+  final bool pulse;
+  final bool selected;
+
+  @override
+  State<_Bubble> createState() => _BubbleState();
+}
+
+class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
+  AnimationController? _ctrl;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final on = widget.pulse && Motion.effectsEnabled(context);
+    if (on && _ctrl == null) {
+      _ctrl = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 2400),
+      )..repeat();
+    } else if (!on && _ctrl != null) {
+      _ctrl!.dispose();
+      _ctrl = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bubble = AnimatedContainer(
+      duration: Motion.of(context, Motion.base),
+      width: widget.size,
+      height: widget.size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: widget.color.withValues(alpha: 0.88),
+        border: Border.all(
+          color: widget.selected ? NereusTokens.hydroLime : Colors.white,
+          width: widget.selected ? 3.5 : 2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: widget.color.withValues(alpha: 0.35),
+            blurRadius: 10,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: Center(
+        child: Text(
+          '${widget.count}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
+    final ctrl = _ctrl;
+    if (ctrl == null) return Center(child: bubble);
+    return AnimatedBuilder(
+      animation: ctrl,
+      child: bubble,
+      builder: (_, child) => CustomPaint(
+        painter: _RipplePainter(ctrl.value, widget.color, widget.size),
+        child: Center(child: child),
+      ),
+    );
+  }
+}
+
+class _RipplePainter extends CustomPainter {
+  _RipplePainter(this.t, this.color, this.base);
+  final double t;
+  final Color color;
+  final double base;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = base / 2 + (size.shortestSide / 2 - base / 2) * t;
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = color.withValues(alpha: 0.5 * (1 - t)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RipplePainter old) => old.t != t;
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Menos', style: TextStyle(fontSize: 10)),
+            const SizedBox(width: 6),
+            Container(
+              width: 70,
+              height: 8,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                gradient: LinearGradient(
+                  colors: [_heat(0), _heat(0.5), _heat(1)],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Text('Más prospectos', style: TextStyle(fontSize: 10)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatsStrip extends StatelessWidget {
+  const _StatsStrip({required this.ranking, required this.unplaced});
+
+  final List<RegionSummary> ranking;
+  final RegionSummary? unplaced;
+
+  @override
+  Widget build(BuildContext context) {
+    final placed = ranking.fold<int>(0, (a, r) => a + r.prospects);
+    final missing = unplaced?.prospects ?? 0;
+    final top = ranking.firstOrNull;
+    Widget stat(String label, String value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              color: NereusTokens.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+    return Row(
+      children: [
+        stat('Regiones con prospectos', '${ranking.length} de 16'),
+        stat('Ubicados en el mapa', '$placed'),
+        stat('Sin región', '$missing'),
+        stat(
+          'Región líder',
+          top == null
+              ? '—'
+              : '${chileRegion(top.code)?.short ?? top.name} · ${top.prospects}',
+        ),
+      ],
+    );
+  }
+}
+
+class _Side extends StatelessWidget {
+  const _Side({
     required this.ranking,
     required this.unplaced,
+    required this.selected,
+    required this.onSelect,
     required this.onOpen,
   });
 
   final List<RegionSummary> ranking;
   final RegionSummary? unplaced;
+  final RegionSummary? selected;
+  final ValueChanged<RegionSummary> onSelect;
   final ValueChanged<RegionSummary> onOpen;
 
   @override
   Widget build(BuildContext context) {
     final missing = unplaced;
+    final top = ranking.isEmpty ? 1 : ranking.first.prospects;
+    final sel = selected;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (sel != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: NereusTokens.surface2,
+              borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sel.name,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${sel.prospects} prospectos · ${sel.withRequirement} con '
+                  'requerimiento · ${sel.withOpportunity} con oportunidad · '
+                  '${sel.won} ganados',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonal(
+                  onPressed: () => onOpen(sel),
+                  child: const Text('Ver prospectos'),
+                ),
+              ],
+            ),
+          ),
         if (missing != null && missing.prospects > 0)
           Card(
             child: ListTile(
@@ -220,20 +520,65 @@ class _Ranking extends StatelessWidget {
             child: Text('No hay prospectos con región en este rango.'),
           ),
         for (final (index, row) in ranking.indexed)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: Text('${index + 1}'),
-            title: Text(chileRegion(row.code)?.short ?? row.name),
-            subtitle: Text(
-              '${row.withRequirement} con requerimiento · '
-              '${row.withOpportunity} con oportunidad · ${row.won} ganados',
+          InkWell(
+            onTap: () => onSelect(row),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 22, child: Text('${index + 1}')),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          chileRegion(row.code)?.short ?? row.name,
+                          style: TextStyle(
+                            fontWeight: row.code == selected?.code
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(end: row.prospects / top),
+                          duration: Motion.of(context, Motion.slow),
+                          curve: Motion.baseCurve,
+                          builder: (_, v, _) => FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: v.clamp(0.02, 1),
+                            child: DecoratedBox(
+                              decoration: waterFill(
+                                from: NereusTokens.hydroBlue,
+                                to: NereusTokens.mint,
+                                radius: 3,
+                              ),
+                              child: const SizedBox(height: 6),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${row.withRequirement} con requerimiento · '
+                          '${row.withOpportunity} con oportunidad · '
+                          '${row.won} ganados',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: NereusTokens.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${row.prospects}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
+              ),
             ),
-            trailing: Text(
-              '${row.prospects}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            onTap: () => onOpen(row),
           ),
       ],
     );
