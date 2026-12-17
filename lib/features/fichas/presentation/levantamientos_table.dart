@@ -32,7 +32,8 @@ class LevantamientosTable extends ConsumerStatefulWidget {
 }
 
 class _LevantamientosTableState extends ConsumerState<LevantamientosTable> {
-  var _tab = LevantamientoTab.completed;
+  /// Null hasta que la persona elige: entonces abre en la primera con datos.
+  LevantamientoTab? _picked;
   var _filter = const LevantamientoFilter();
 
   @override
@@ -46,7 +47,13 @@ class _LevantamientosTableState extends ConsumerState<LevantamientosTable> {
                 _filter.accepts(row, contacts)))
           row,
     ];
-    final rows = of(_tab);
+    final current =
+        _picked ??
+        LevantamientoTab.values.firstWhere(
+          (t) => of(t).isNotEmpty,
+          orElse: () => LevantamientoTab.completed,
+        );
+    final rows = of(current);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -54,15 +61,15 @@ class _LevantamientosTableState extends ConsumerState<LevantamientosTable> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final tab in LevantamientoTab.values)
+            for (final t in LevantamientoTab.values)
               FilterPill(
-                label: '${tab.label} (${of(tab).length})',
-                selected: tab == _tab,
-                onTap: () => setState(() => _tab = tab),
+                label: '${t.label} (${of(t).length})',
+                selected: t == current,
+                onTap: () => setState(() => _picked = t),
               ),
           ],
         ),
-        if (_tab != LevantamientoTab.unassigned) ...[
+        if (current != LevantamientoTab.unassigned) ...[
           const SizedBox(height: 12),
           _filters(contacts),
         ],
@@ -70,7 +77,12 @@ class _LevantamientosTableState extends ConsumerState<LevantamientosTable> {
         if (rows.isEmpty)
           const SizedBox(
             width: double.infinity,
-            child: GlassCard(child: Text('No hay levantamientos acá.')),
+            child: GlassCard(
+              child: Text(
+                'No hay levantamientos acá. Abre una plantilla con '
+                '"Usar en terreno" para empezar uno.',
+              ),
+            ),
           )
         else
           _table(rows, contacts),
