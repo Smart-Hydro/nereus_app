@@ -48,6 +48,46 @@ void main() {
     expect(find.text(r'$1.500.000'), findsWidgets);
     expect(find.textContaining('{id:'), findsNothing);
   });
+
+  testWidgets('Nueva oportunidad ofrece cliente o prospecto', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          customerClientsProvider.overrideWith((ref) async => const []),
+          leadsProvider((from: null, to: null)).overrideWith(
+            (ref) async => const [
+              LeadItem(id: 'l1', firstName: 'Ana', company: 'Viña Sur'),
+              LeadItem(id: 'l2', firstName: 'Cerrado', status: 'LOST'),
+            ],
+          ),
+          opportunityStagesProvider.overrideWith(
+            (ref) async => const [
+              OpportunityStageItem(id: 's1', name: 'Prospección', order: 1),
+            ],
+          ),
+          opportunitiesProvider().overrideWith((ref) async => const []),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const PipelineScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nueva oportunidad'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Para quién es?'), findsOneWidget);
+    expect(find.text('Cliente'), findsOneWidget);
+
+    await tester.tap(find.text('Prospecto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<LeadItem>));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Viña Sur'), findsWidgets);
+    expect(find.textContaining('Cerrado'), findsNothing);
+  });
 }
 
 class _AdminSession extends Session {

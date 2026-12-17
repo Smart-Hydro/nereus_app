@@ -21,6 +21,7 @@ import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_indicators.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
+import 'package:nereus_app/features/crm/presentation/pipeline_new_deal.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
@@ -146,6 +147,14 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
                 ? 'Oportunidades por etapa: contacto, terreno, propuesta y cierre'
                 : 'Oportunidades asociadas a este cliente',
             actions: [
+              if (canWrite)
+                FilledButton.icon(
+                  onPressed: () async {
+                    if (await startNewDeal(context, ref)) _reload();
+                  },
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Nueva oportunidad'),
+                ),
               if (widget.clientId != null)
                 OutlinedButton.icon(
                   onPressed: () => context.go('/pipeline'),
