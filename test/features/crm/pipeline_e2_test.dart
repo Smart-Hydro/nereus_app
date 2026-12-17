@@ -189,25 +189,43 @@ void main() {
     expect(find.text('Captación'), findsNothing);
   });
 
-  testWidgets('completar una tarea la pasa a realizadas en la misma vista', (
+  testWidgets('las tareas se ven en un mini kanban por estado', (tester) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
+    for (final column in ['Por hacer', 'En curso', 'Hecha']) {
+      expect(find.text(column), findsOneWidget);
+    }
+    expect(find.text('1 de 3 hechas · 5/7 pts'), findsNothing);
+    expect(find.textContaining('de 3 hechas'), findsOneWidget);
+    expect(find.text('Llamar al APR Valle del Itata'), findsOneWidget);
+  });
+
+  testWidgets('mover una tarea a En curso y completarla con evidencia', (
     tester,
   ) async {
     await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
-    int count(String title) => int.parse(
-      RegExp(r'\((\d+)\)')
-          .firstMatch(
-            tester.widget<Text>(find.textContaining('$title (')).data!,
-          )!
-          .group(1)!,
-    );
-    final scheduled = count('Tareas programadas');
-    final done = count('Tareas realizadas');
-
-    await tester.tap(find.text('Completar').first);
+    await tester.tap(find.byTooltip('Acciones').first);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Mover a Hecha').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Completar tarea'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField).last,
+      'Confirmó la visita',
+    );
+    await tester.tap(find.text('Marcar como hecha'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 de 3 hechas'), findsOneWidget);
+  });
 
-    expect(count('Tareas programadas'), scheduled - 1);
-    expect(count('Tareas realizadas'), done + 1);
+  testWidgets('crear una tarea la deja en Por hacer', (tester) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
+    await tester.tap(find.text('Nueva tarea'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Enviar planos');
+    await tester.tap(find.text('Crear tarea'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enviar planos'), findsOneWidget);
+    expect(find.textContaining('de 4 hechas'), findsOneWidget);
   });
 }
 

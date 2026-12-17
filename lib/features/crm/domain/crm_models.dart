@@ -589,8 +589,29 @@ class FollowUpItem {
     this.opportunityId,
     this.endAt,
     this.createdAt,
+    this.status = 'todo',
+    this.priority = 'normal',
+    this.completionNote = '',
+    this.filesCount = 0,
+    this.typeLabel,
+    this.points = 0,
+    this.value = 0,
+    this.assignedToId,
   });
 
+  /// Columna del mini kanban: `todo`, `doing` o `done`.
+  final String status;
+
+  /// `low`, `normal` o `high`.
+  final String priority;
+  final String completionNote;
+  final int filesCount;
+
+  /// Nombre del tipo (incluye los propios de la sucursal).
+  final String? typeLabel;
+  final int points;
+  final double value;
+  final String? assignedToId;
   final DateTime? endAt;
   final DateTime? createdAt;
   final String id;
@@ -632,8 +653,101 @@ class FollowUpItem {
       opportunityId: opportunity is Map
           ? asStringOrNull(opportunity['id'])
           : asStringOrNull(opportunity),
+      status: json['is_completed'] == true
+          ? 'done'
+          : asString(json['status'], fallback: 'todo'),
+      priority: asString(json['priority'], fallback: 'normal'),
+      completionNote: asString(json['completion_note']),
+      filesCount: (json['files_count'] as num?)?.toInt() ?? 0,
+      typeLabel: asStringOrNull(json['activity_type_label']),
+      points: (json['task_points'] as num?)?.toInt() ?? 0,
+      value: double.tryParse('${json['task_value'] ?? 0}') ?? 0,
+      assignedToId: asStringOrNull(json['assigned_to']),
     );
   }
+
+  String get label => typeLabel ?? activityTypeLabel(activityType);
+
+  /// Columna del tablero: una tarea completada siempre está en Hecha.
+  String get taskStatus => isCompleted ? 'done' : status;
+
+  FollowUpItem copyWith({
+    String? status,
+    String? completionNote,
+    int? filesCount,
+    bool? isCompleted,
+    DateTime? completedAt,
+  }) => FollowUpItem(
+    id: id,
+    description: description,
+    activityType: activityType,
+    categoryId: categoryId,
+    categoryName: categoryName,
+    categoryColor: categoryColor,
+    scheduledAt: scheduledAt,
+    completedAt: completedAt ?? this.completedAt,
+    isCompleted: isCompleted ?? this.isCompleted,
+    createdByName: createdByName,
+    assignedToName: assignedToName,
+    opportunityId: opportunityId,
+    endAt: endAt,
+    createdAt: createdAt,
+    status: status ?? this.status,
+    priority: priority,
+    completionNote: completionNote ?? this.completionNote,
+    filesCount: filesCount ?? this.filesCount,
+    typeLabel: typeLabel,
+    points: points,
+    value: value,
+    assignedToId: assignedToId,
+  );
+}
+
+/// Tipo de tarea: base o propio de la sucursal, con su valor y puntos.
+@immutable
+class TaskTypeItem {
+  const TaskTypeItem({
+    required this.key,
+    required this.label,
+    this.custom = false,
+    this.rowId,
+    this.value = 0,
+    this.points = 0,
+    this.color,
+  });
+
+  final String key;
+  final String label;
+  final bool custom;
+
+  /// Id de la fila de configuración (null si el tipo base no tiene valor aún).
+  final String? rowId;
+  final double value;
+  final int points;
+  final String? color;
+}
+
+/// Archivo de evidencia de una tarea.
+@immutable
+class TaskFileItem {
+  const TaskFileItem({
+    required this.id,
+    required this.name,
+    this.sizeBytes = 0,
+    this.contentType = '',
+  });
+
+  final String id;
+  final String name;
+  final int sizeBytes;
+  final String contentType;
+
+  factory TaskFileItem.fromJson(Map<String, dynamic> json) => TaskFileItem(
+    id: asString(json['id']),
+    name: asString(json['name']),
+    sizeBytes: (json['size_bytes'] as num?)?.toInt() ?? 0,
+    contentType: asString(json['content_type']),
+  );
 }
 
 @immutable

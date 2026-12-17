@@ -17,7 +17,7 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
-import 'package:nereus_app/features/crm/presentation/follow_ups_panel.dart';
+import 'package:nereus_app/features/crm/presentation/deal_tasks_board.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_client_card.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_handoff_panel.dart';
@@ -221,6 +221,15 @@ class OpportunityScreen extends ConsumerWidget {
                     ),
                   const SizedBox(height: 16),
                   if (deal != null)
+                    DealTasksBoard(
+                      opportunityId: deal.id,
+                      items: activities.value ?? const [],
+                      loading: activities.isLoading,
+                      canWrite: canWrite,
+                      onChanged: reload,
+                    ),
+                  const SizedBox(height: 16),
+                  if (deal != null)
                     OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
                   const SizedBox(height: 16),
                   // Detalle de ítems: ya no se usa (la cotización es el bloque
@@ -236,19 +245,6 @@ class OpportunityScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  FollowUpsPanel(
-                    items: activities.value ?? const [],
-                    loading: activities.isLoading,
-                    onAdd: canWrite
-                        ? () => _addFollowUp(context, ref, reload)
-                        : null,
-                    onComplete: canWrite
-                        ? (id) => _complete(context, ref, id, reload)
-                        : null,
-                    onDelete: canWrite
-                        ? (id) => _deleteActivity(context, ref, id, reload)
-                        : null,
-                  ),
                 ],
               ),
             ),
@@ -448,47 +444,6 @@ class OpportunityScreen extends ConsumerWidget {
   ) async {
     try {
       await ref.read(crmRepositoryProvider).deleteProposal(id);
-      await reload();
-    } on Object catch (error) {
-      if (context.mounted) showFriendlyError(context, error);
-    }
-  }
-
-  Future<void> _addFollowUp(
-    BuildContext context,
-    WidgetRef ref,
-    Future<void> Function() reload,
-  ) async {
-    final saved = await showEntitySheet<bool>(
-      context: context,
-      title: 'Nuevo seguimiento',
-      child: FollowUpForm(opportunityId: opportunityId),
-    );
-    if (saved ?? false) await reload();
-  }
-
-  Future<void> _complete(
-    BuildContext context,
-    WidgetRef ref,
-    String id,
-    Future<void> Function() reload,
-  ) async {
-    try {
-      await ref.read(crmRepositoryProvider).completeActivity(id);
-      await reload();
-    } on Object catch (error) {
-      if (context.mounted) showFriendlyError(context, error);
-    }
-  }
-
-  Future<void> _deleteActivity(
-    BuildContext context,
-    WidgetRef ref,
-    String id,
-    Future<void> Function() reload,
-  ) async {
-    try {
-      await ref.read(crmRepositoryProvider).deleteActivity(id);
       await reload();
     } on Object catch (error) {
       if (context.mounted) showFriendlyError(context, error);

@@ -730,6 +730,9 @@ class CrmRepository {
     String? intakeOn,
     bool? siteVisitNeeded,
     String? installRequirements,
+    String? assignedToId,
+    String priority = 'normal',
+    String status = 'todo',
   }) async {
     try {
       await _dio.post<dynamic>(
@@ -738,6 +741,10 @@ class CrmRepository {
           'opportunity': opportunityId,
           'activity_type': activityType,
           'description': description,
+          'priority': priority,
+          'status': status,
+          if (assignedToId != null && assignedToId.isNotEmpty)
+            'assigned_to': assignedToId,
           if (categoryId != null && categoryId.isNotEmpty)
             'category': categoryId,
           if (scheduledAt != null)
@@ -762,9 +769,150 @@ class CrmRepository {
     }
   }
 
-  Future<void> completeActivity(String id) async {
+  Future<void> completeActivity(String id, {String? note}) async {
     try {
-      await _dio.post<dynamic>('/api/crm/opportunity-activities/$id/complete/');
+      await _dio.post<dynamic>(
+        '/api/crm/opportunity-activities/$id/complete/',
+        data: {
+          if (note != null && note.trim().isNotEmpty) 'completion_note': note,
+        },
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Cambia columna, prioridad, responsable, fecha o descripción de una tarea.
+  Future<void> updateActivity(String id, Map<String, Object?> patch) async {
+    try {
+      await _dio.patch<dynamic>(
+        '/api/crm/opportunity-activities/$id/',
+        data: patch,
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<TaskFileItem>> activityFiles(String id) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/opportunity-activities/$id/files/',
+      );
+      return asResults(response.data).map(TaskFileItem.fromJson).toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> uploadActivityFile(
+    String id, {
+    required String name,
+    required List<int> bytes,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        '/api/crm/opportunity-activities/$id/files/',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(bytes, filename: name),
+        }),
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<int>> downloadActivityFile(String id, String fileId) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/api/crm/opportunity-activities/$id/files/$fileId/',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> deleteActivityFile(String id, String fileId) async {
+    try {
+      await _dio.delete<dynamic>(
+        '/api/crm/opportunity-activities/$id/files/$fileId/',
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Tipos de tarea: los base (con su valor si está configurado) y los propios.
+  Future<List<TaskTypeItem>> taskTypes() async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/activity-type-values/',
+        queryParameters: {'page_size': 200},
+      );
+      final rows = {
+        for (final row in asResults(response.data))
+          asString(row['activity_type']): row,
+      };
+      TaskTypeItem build(String key, String label, bool custom) {
+        final row = rows[key];
+        return TaskTypeItem(
+          key: key,
+          label: row == null || asString(row['label']).isEmpty
+              ? label
+              : asString(row['label']),
+          custom: custom,
+          rowId: asStringOrNull(row?['id']),
+          value: double.tryParse('${row?['value'] ?? 0}') ?? 0,
+          points: (row?['points'] as num?)?.toInt() ?? 0,
+          color: asStringOrNull(row?['color']),
+        );
+      }
+
+      return [
+        for (final e in activityTypeLabels.entries)
+          if (e.key != 'STAGE_CHANGE') build(e.key, e.value, false),
+        for (final key in rows.keys)
+          if (!activityTypeLabels.containsKey(key)) build(key, key, true),
+      ];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Crea o actualiza el valor/puntos de un tipo; con [label] y sin [key]
+  /// crea un tipo propio.
+  Future<void> saveTaskType({
+    String? rowId,
+    String? key,
+    String? label,
+    double value = 0,
+    int points = 0,
+  }) async {
+    final data = {
+      if (key != null && rowId == null) 'activity_type': key,
+      if (label != null) 'label': label,
+      'value': value.toStringAsFixed(2),
+      'points': points,
+    };
+    try {
+      if (rowId == null) {
+        await _dio.post<dynamic>('/api/crm/activity-type-values/', data: data);
+      } else {
+        await _dio.patch<dynamic>(
+          '/api/crm/activity-type-values/$rowId/',
+          data: data,
+        );
+      }
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> deleteTaskType(String rowId) async {
+    try {
+      await _dio.delete<dynamic>('/api/crm/activity-type-values/$rowId/');
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }

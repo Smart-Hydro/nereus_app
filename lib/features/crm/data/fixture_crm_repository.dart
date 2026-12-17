@@ -310,6 +310,9 @@ class FixtureCrmRepository extends CrmRepository {
         id: 'act-hoy',
         description: 'Llamar al APR Valle del Itata',
         activityType: 'CALL',
+        status: 'doing',
+        priority: 'high',
+        points: 2,
         scheduledAt: DateTime.now(),
         createdByName: 'Josefa Lagos',
         opportunityId: 'opp-1',
@@ -318,6 +321,7 @@ class FixtureCrmRepository extends CrmRepository {
         id: 'act-1',
         description: 'Presentación de propuesta en junta de vecinos APR',
         activityType: 'MEETING',
+        points: 5,
         categoryId: 'cat-2',
         categoryName: 'Revisión de propuesta',
         scheduledAt: DateTime(2026, 10, 25, 11),
@@ -331,6 +335,8 @@ class FixtureCrmRepository extends CrmRepository {
         categoryId: 'cat-1',
         categoryName: 'Visita técnica',
         isCompleted: true,
+        status: 'done',
+        completionNote: 'Se midieron los 18 puntos y se dejó el informe.',
         scheduledAt: DateTime(2026, 10, 18, 9, 30),
         createdByName: 'Héctor Muñoz',
         opportunityId: 'opp-1',
@@ -1088,6 +1094,9 @@ class FixtureCrmRepository extends CrmRepository {
     String? intakeOn,
     bool? siteVisitNeeded,
     String? installRequirements,
+    String? assignedToId,
+    String priority = 'normal',
+    String status = 'todo',
   }) async {
     final cat = _categories.where((c) => c.id == categoryId).firstOrNull;
     _activities
@@ -1104,9 +1113,132 @@ class FixtureCrmRepository extends CrmRepository {
             endAt: endAt,
             createdByName: 'Demostración',
             opportunityId: opportunityId,
+            status: status,
+            priority: priority,
+            typeLabel: _taskTypes
+                .where((t) => t.key == activityType)
+                .firstOrNull
+                ?.label,
+            points:
+                _taskTypes
+                    .where((t) => t.key == activityType)
+                    .firstOrNull
+                    ?.points ??
+                0,
           ),
         );
   }
+
+  final List<TaskTypeItem> _taskTypes = [
+    for (final e in activityTypeLabels.entries)
+      if (e.key != 'STAGE_CHANGE')
+        TaskTypeItem(
+          key: e.key,
+          label: e.value,
+          points: switch (e.key) {
+            'VISIT' => 10,
+            'MEETING' => 5,
+            'CALL' => 2,
+            _ => 0,
+          },
+        ),
+  ];
+  final Map<String, List<TaskFileItem>> _taskFiles = {};
+
+  void _patchActivity(String id, FollowUpItem Function(FollowUpItem) f) {
+    for (final list in _activities.values) {
+      final idx = list.indexWhere((a) => a.id == id);
+      if (idx >= 0) list[idx] = f(list[idx]);
+    }
+  }
+
+  @override
+  Future<void> updateActivity(String id, Map<String, Object?> patch) async {
+    final next = patch['status'] as String?;
+    _patchActivity(
+      id,
+      (a) => next == null
+          ? a
+          : a.copyWith(
+              status: next,
+              isCompleted: next == 'done',
+              completedAt: next == 'done' ? DateTime.now() : null,
+            ),
+    );
+  }
+
+  @override
+  Future<List<TaskFileItem>> activityFiles(String id) async =>
+      List.unmodifiable(_taskFiles[id] ?? const []);
+
+  @override
+  Future<void> uploadActivityFile(
+    String id, {
+    required String name,
+    required List<int> bytes,
+  }) async {
+    final files = _taskFiles.putIfAbsent(id, () => []);
+    files.add(
+      TaskFileItem(
+        id: 'tf-${++_seq}',
+        name: name,
+        sizeBytes: bytes.length,
+      ),
+    );
+    _patchActivity(id, (a) => a.copyWith(filesCount: files.length));
+  }
+
+  @override
+  Future<List<int>> downloadActivityFile(String id, String fileId) async =>
+      const [];
+
+  @override
+  Future<void> deleteActivityFile(String id, String fileId) async {
+    final files = _taskFiles[id] ?? [];
+    files.removeWhere((f) => f.id == fileId);
+    _patchActivity(id, (a) => a.copyWith(filesCount: files.length));
+  }
+
+  @override
+  Future<List<TaskTypeItem>> taskTypes() async => List.unmodifiable(_taskTypes);
+
+  @override
+  Future<void> saveTaskType({
+    String? rowId,
+    String? key,
+    String? label,
+    double value = 0,
+    int points = 0,
+  }) async {
+    final idx = _taskTypes.indexWhere((t) => t.key == (rowId ?? key));
+    if (idx >= 0) {
+      final prev = _taskTypes[idx];
+      _taskTypes[idx] = TaskTypeItem(
+        key: prev.key,
+        label: label ?? prev.label,
+        custom: prev.custom,
+        rowId: prev.key,
+        value: value,
+        points: points,
+      );
+    } else if (label != null) {
+      final slug = 'x_${label.toLowerCase().replaceAll(RegExp(r'\W+'), '_')}';
+      _taskTypes.add(
+        TaskTypeItem(
+          key: slug,
+          label: label,
+          custom: true,
+          rowId: slug,
+          value: value,
+          points: points,
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteTaskType(String rowId) async =>
+      _taskTypes.removeWhere((t) => t.key == rowId && t.custom);
 
   @override
   Future<void> deleteActivity(String id) async {
@@ -1116,27 +1248,16 @@ class FixtureCrmRepository extends CrmRepository {
   }
 
   @override
-  Future<void> completeActivity(String id) async {
-    for (final list in _activities.values) {
-      final idx = list.indexWhere((a) => a.id == id);
-      if (idx >= 0) {
-        final prev = list[idx];
-        list[idx] = FollowUpItem(
-          id: prev.id,
-          description: prev.description,
-          activityType: prev.activityType,
-          categoryId: prev.categoryId,
-          categoryName: prev.categoryName,
-          scheduledAt: prev.scheduledAt,
-          endAt: prev.endAt,
-          completedAt: DateTime.now(),
-          isCompleted: true,
-          createdByName: prev.createdByName,
-          assignedToName: prev.assignedToName,
-          opportunityId: prev.opportunityId,
-        );
-      }
-    }
+  Future<void> completeActivity(String id, {String? note}) async {
+    _patchActivity(
+      id,
+      (a) => a.copyWith(
+        status: 'done',
+        isCompleted: true,
+        completedAt: DateTime.now(),
+        completionNote: note,
+      ),
+    );
   }
 
   @override
