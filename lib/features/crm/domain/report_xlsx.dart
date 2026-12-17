@@ -46,6 +46,17 @@ Uint8List reportToXlsx(Report report) {
             _ => TextCellValue('$v'),
           },
       ]);
+      // Miles con separador para que las cifras grandes se lean.
+      final r = out.maxRows - 1;
+      for (var c = 0; c < row.length; c++) {
+        if (row[c] is int) {
+          out
+              .cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r))
+              .cellStyle = CellStyle(
+            numberFormat: NumFormat.standard_3,
+          );
+        }
+      }
     }
   }
   if (defaultSheet != null && !used.contains(defaultSheet)) {

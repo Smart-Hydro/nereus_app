@@ -188,54 +188,90 @@ pw.Widget _brandBand(Report report, pw.ImageProvider mark) {
   );
 }
 
-/// Cifras clave en recuadros iguales, de lado a lado.
+/// Cifras clave en recuadros iguales. Hasta [_kpiPerRow] por fila: más de eso
+/// no caben sin partir los números, así que siguen en otra fila.
+const _kpiPerRow = 5;
+
 pw.Widget _kpis(ReportSheet sheet) {
-  return pw.Row(
-    children: [
-      for (var i = 0; i < sheet.rows.length; i++) ...[
-        if (i > 0) pw.SizedBox(width: 12),
-        pw.Expanded(
-          child: pw.Container(
-            decoration: const pw.BoxDecoration(
-              color: _zebra,
-              border: pw.Border(left: pw.BorderSide(color: _blue, width: 3)),
-            ),
-            padding: const pw.EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 12,
-            ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  _kpiValue(sheet.rows[i]),
-                  style: const pw.TextStyle(fontSize: 26, color: _navy),
-                ),
-                pw.SizedBox(height: 2),
-                pw.Text(
-                  '${sheet.rows[i][0]}'.replaceAll(' (%)', ''),
-                  style: const pw.TextStyle(fontSize: 9, color: _muted),
-                ),
-              ],
-            ),
+  final rows = <pw.Widget>[];
+  for (var start = 0; start < sheet.rows.length; start += _kpiPerRow) {
+    final chunk = sheet.rows.skip(start).take(_kpiPerRow).toList();
+    rows.add(
+      pw.Padding(
+        padding: pw.EdgeInsets.only(top: start == 0 ? 0 : 10),
+        child: pw.Row(
+          children: [
+            for (var i = 0; i < _kpiPerRow; i++) ...[
+              if (i > 0) pw.SizedBox(width: 10),
+              pw.Expanded(
+                child: i < chunk.length ? _kpiTile(chunk[i]) : pw.SizedBox(),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+  return pw.Column(children: rows);
+}
+
+pw.Widget _kpiTile(List<Object> row) {
+  final label = '${row[0]}'.replaceAll(RegExp(r' \((%|CLP)\)'), '');
+  return pw.Container(
+    height: 58,
+    decoration: const pw.BoxDecoration(
+      color: _zebra,
+      border: pw.Border(left: pw.BorderSide(color: _blue, width: 3)),
+    ),
+    padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      mainAxisAlignment: pw.MainAxisAlignment.center,
+      children: [
+        pw.FittedBox(
+          fit: pw.BoxFit.scaleDown,
+          alignment: pw.Alignment.centerLeft,
+          child: pw.Text(
+            _kpiValue(row),
+            style: const pw.TextStyle(fontSize: 22, color: _navy),
           ),
         ),
+        pw.SizedBox(height: 3),
+        pw.Text(label, style: const pw.TextStyle(fontSize: 9, color: _muted)),
       ],
-    ],
+    ),
   );
 }
 
-/// Cifra del recuadro: sin decimales sobrantes y con `%` cuando la etiqueta
-/// lo indica.
+/// Miles con punto, como se lee en Chile: 12500000 → 12.500.000.
+String _grouped(int n) {
+  final digits = n.abs().toString();
+  final out = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write('.');
+    out.write(digits[i]);
+  }
+  return out.toString();
+}
+
+/// Cifra del recuadro: miles con punto, `$` si la etiqueta es en pesos y `%`
+/// si es porcentaje.
 String _kpiValue(List<Object> row) {
   final v = row[1];
   if (v is String && v.isEmpty) return '—';
-  final percent = '${row[0]}'.contains('(%)');
-  final text = v is double && v == v.roundToDouble()
-      ? v.toInt().toString()
-      : '$v';
-  return percent ? '$text %' : text;
+  final label = '${row[0]}';
+  final text = switch (v) {
+    int() => _grouped(v),
+    double() when v == v.roundToDouble() => _grouped(v.toInt()),
+    _ => '$v',
+  };
+  if (label.contains('(%)')) return '$text %';
+  if (label.contains('(CLP)')) return '\$ $text';
+  return text;
 }
+
+/// Celda de tabla: los enteros con miles.
+String _cell(Object v) => v is int ? _grouped(v) : '$v';
 
 /// Tabla pequeña en un bloque de ancho fijo (para ir en pares).
 pw.Widget _section(ReportSheet sheet, double width) => pw.SizedBox(
@@ -284,7 +320,7 @@ List<pw.Widget> _sectionParts(ReportSheet sheet, double width) {
       pw.TableHelper.fromTextArray(
         headers: sheet.headers,
         data: [
-          for (final row in sheet.rows) [for (final v in row) '$v'],
+          for (final row in sheet.rows) [for (final v in row) _cell(v)],
         ],
         columnWidths: {
           for (var c = 0; c < widths.length; c++)
