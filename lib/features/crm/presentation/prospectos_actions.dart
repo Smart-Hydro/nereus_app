@@ -108,34 +108,42 @@ class _LeadActions {
     });
   }
 
+  /// La oportunidad nace en la primera etapa (Prospección) con lo que el
+  /// prospecto ya tiene. El resto se completa en el Pipeline.
   Future<void> createDeal(LeadItem lead) async {
     await _run(() async {
       final links = (await _repo.lead(lead.id)).links;
       final stages = await ref.read(opportunityStagesProvider.future);
-      final clients = await ref.read(customerClientsProvider.future);
       if (!context.mounted) return;
-      if (stages.isEmpty) {
+      final open = [
+        for (final stage in stages)
+          if (!stage.isClosed) stage,
+      ]..sort((a, b) => a.order.compareTo(b.order));
+      if (open.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('El pipeline todavía no tiene etapas.')),
         );
         return;
       }
       final company = links.clientName ?? lead.company ?? '';
-      final created = await showEntitySheet<bool>(
-        context: context,
-        title: 'Nueva oportunidad',
-        child: OpportunityForm(
-          stages: stages,
-          clients: clients,
-          initialClientId: links.clientId ?? lead.convertedClientId,
-          initialClientName: company,
-          initialLeadId: lead.id,
-          initialTitle: company.isNotEmpty ? company : lead.firstName,
-        ),
+      final deal = await _repo.createOpportunity(
+        title: company.isNotEmpty ? company : lead.name,
+        stageId: open.first.id,
+        clientId: links.clientId ?? lead.convertedClientId,
+        leadId: lead.id,
       );
-      if (created != true || !context.mounted) return;
+      if (!context.mounted) return;
+      final router = GoRouter.maybeOf(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Oportunidad creada en el Pipeline.')),
+        SnackBar(
+          content: Text('Oportunidad creada en ${open.first.name}.'),
+          action: router == null
+              ? null
+              : SnackBarAction(
+                  label: 'Ver en Pipeline',
+                  onPressed: () => router.go('/pipeline/${deal.id}'),
+                ),
+        ),
       );
     });
   }

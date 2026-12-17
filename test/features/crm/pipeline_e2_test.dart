@@ -131,20 +131,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Crear oportunidad').first);
     await tester.pumpAndSettle();
-    // El botón queda bajo el pliegue de la hoja.
-    await tester.scrollUntilVisible(
-      find.text('Crear'),
-      200,
-      scrollable: find
-          .descendant(
-            of: find.byType(OpportunityForm),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(find.text('Crear'));
-    await tester.pumpAndSettle();
-
+    // Sin formulario: nace en Prospección con los datos del prospecto.
+    expect(find.byType(OpportunityForm), findsNothing);
     final rows = await repo.opportunities();
     expect(rows.length, before + 1);
     expect(rows.first.leadId, isNotNull);
