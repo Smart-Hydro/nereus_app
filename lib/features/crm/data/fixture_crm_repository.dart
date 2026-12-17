@@ -732,12 +732,29 @@ class FixtureCrmRepository extends CrmRepository {
   @override
   Future<ContactChannelItem> createContactChannel(String name) async {
     final item = ContactChannelItem(
+      id: 'cc-${_channels.length + 1}',
       code: 'ch_${_channels.length + 1}',
       name: name,
     );
     _channels.add(item);
     return item;
   }
+
+  @override
+  Future<void> renameContactChannel(String id, String name) async {
+    final i = _channels.indexWhere((c) => c.id == id);
+    if (i >= 0) {
+      _channels[i] = ContactChannelItem(
+        id: id,
+        code: _channels[i].code,
+        name: name,
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteContactChannel(String id) async =>
+      _channels.removeWhere((c) => c.id == id);
 
   String? _jobTitleName(String? id) =>
       _jobTitles.where((t) => t.id == id).firstOrNull?.name;

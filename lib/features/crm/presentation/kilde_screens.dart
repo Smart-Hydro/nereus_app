@@ -12,11 +12,14 @@ import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/presentation/catalog_names_tab.dart';
+import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_sources_tab.dart';
 import 'package:nereus_app/features/crm/presentation/my_day_section.dart';
 import 'package:nereus_app/features/crm/presentation/rfi_actions.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 
@@ -712,7 +715,7 @@ class _KildeLostReasonsScreenState
     final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
     final canManage = role == null || kildeSeesTeam(role);
     return DefaultTabController(
-      length: 2,
+      length: 4,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Column(
@@ -725,6 +728,8 @@ class _KildeLostReasonsScreenState
               tabs: [
                 Tab(text: 'Motivos de pérdida'),
                 Tab(text: 'Orígenes'),
+                Tab(text: 'Sectores'),
+                Tab(text: 'Canales'),
               ],
             ),
             Expanded(
@@ -732,12 +737,58 @@ class _KildeLostReasonsScreenState
                 children: [
                   _lostReasonsPane(context, snap, rows, canManage),
                   LeadSourcesTab(canManage: canManage),
+                  _sectorsPane(canManage),
+                  _channelsPane(canManage),
                 ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _sectorsPane(bool canManage) {
+    final actions = SectorActions(ref);
+    final snap = ref.watch(sectorsProvider);
+    return CatalogNamesTab(
+      noun: 'sector',
+      canManage: canManage,
+      snap: snap.whenData(
+        (rows) => [for (final s in rows) (id: s.id, name: s.name)],
+      ),
+      onRetry: () => ref.invalidate(sectorsProvider),
+      onCreate: (name) async {
+        await actions.create(name);
+      },
+      onRename: actions.rename,
+      onDelete: actions.delete,
+    );
+  }
+
+  Widget _channelsPane(bool canManage) {
+    final repo = ref.read(crmRepositoryProvider);
+    final snap = ref.watch(contactChannelsProvider);
+    return CatalogNamesTab(
+      noun: 'canal',
+      emptyMessage: 'Además de Llamada, Correo, Reunión y Otro, aquí verás los canales que crees.',
+      canManage: canManage,
+      snap: snap.whenData(
+        (rows) => [for (final c in rows) (id: c.id, name: c.name)],
+      ),
+      onRetry: () => ref.invalidate(contactChannelsProvider),
+      onCreate: (name) async {
+        await repo.createContactChannel(name);
+        ref.invalidate(contactChannelsProvider);
+      },
+      onRename: (id, name) async {
+        await repo.renameContactChannel(id, name);
+        ref.invalidate(contactChannelsProvider);
+      },
+      onDelete: (id) async {
+        await repo.deleteContactChannel(id);
+        ref.invalidate(contactChannelsProvider);
+      },
     );
   }
 

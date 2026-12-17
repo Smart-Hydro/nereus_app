@@ -175,6 +175,25 @@ class CrmRepository {
     }
   }
 
+  Future<void> renameContactChannel(String id, String name) async {
+    try {
+      await _dio.patch<dynamic>(
+        '/api/crm/contact-channels/$id/',
+        data: {'name': name},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> deleteContactChannel(String id) async {
+    try {
+      await _dio.delete<dynamic>('/api/crm/contact-channels/$id/');
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<List<LeadItem>> leads({
     String? status,
     String? search,
