@@ -52,7 +52,7 @@ void main() {
     tester,
   ) async {
     final container = await pump(tester);
-    await tester.tap(find.text('Usar en terreno').first);
+    await tester.tap(find.text('Nuevo levantamiento').first);
     await tester.pumpAndSettle();
     await chooseCompany(tester, 'Comunidad de Aguas El Huape');
     await tester.tap(find.text('Sin línea').last);
@@ -76,7 +76,7 @@ void main() {
     final container = await pump(tester);
     final repo = container.read(levantamientoRepositoryProvider);
     final before = (await repo.list()).length;
-    await tester.tap(find.text('Usar en terreno').first);
+    await tester.tap(find.text('Nuevo levantamiento').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
@@ -88,7 +88,7 @@ void main() {
     final container = await pump(tester);
     final repo = container.read(levantamientoRepositoryProvider);
     final before = (await repo.list()).length;
-    await tester.tap(find.text('Usar en terreno').first);
+    await tester.tap(find.text('Nuevo levantamiento').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Crear levantamiento'));
     await tester.pumpAndSettle();

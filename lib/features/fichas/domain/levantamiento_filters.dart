@@ -89,3 +89,52 @@ Map<String, String> _byName(Map<String, String> source) => Map.fromEntries(
   source.entries.toList()
     ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase())),
 );
+
+/// Dónde está cada levantamiento en el trabajo de terreno: llenarlo, cotizarlo
+/// y listo. Los antiguos sin empresa van aparte hasta que se asignen.
+enum LevantamientoStage {
+  toFill('Por llenar'),
+  ready('Listos para cotizar'),
+  quoted('Cotizados'),
+  unassigned('Sin empresa');
+
+  const LevantamientoStage(this.label);
+
+  final String label;
+}
+
+LevantamientoStage levantamientoStageOf(Levantamiento row) {
+  if (row.isUnassigned) return LevantamientoStage.unassigned;
+  if (row.quotationId != null) return LevantamientoStage.quoted;
+  return row.isCompleted ? LevantamientoStage.ready : LevantamientoStage.toFill;
+}
+
+/// Busca por título, empresa, planta, línea de negocio o contacto.
+bool levantamientoMatches(
+  Levantamiento row,
+  String query, {
+  String? contact,
+}) {
+  final needle = query.trim().toLowerCase();
+  if (needle.isEmpty) return true;
+  return [
+    row.title,
+    row.clientName,
+    row.plantName,
+    row.businessLineName,
+    contact,
+  ].any((field) => (field ?? '').toLowerCase().contains(needle));
+}
+
+/// Primera etapa con trabajo pendiente: lo que la persona debería ver al abrir.
+LevantamientoStage? firstActiveStage(Iterable<Levantamiento> rows) {
+  for (final stage in const [
+    LevantamientoStage.toFill,
+    LevantamientoStage.ready,
+    LevantamientoStage.quoted,
+    LevantamientoStage.unassigned,
+  ]) {
+    if (rows.any((row) => levantamientoStageOf(row) == stage)) return stage;
+  }
+  return null;
+}
