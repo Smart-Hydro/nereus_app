@@ -66,11 +66,8 @@ class OpportunityQuotesPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 10,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -108,6 +105,7 @@ class OpportunityQuotesPanel extends ConsumerWidget {
                   ],
                 ],
               ),
+              const SizedBox(height: 12),
               actions,
             ],
           ),

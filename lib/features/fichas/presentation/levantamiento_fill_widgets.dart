@@ -51,7 +51,375 @@ class _ReadOnlyBanner extends StatelessWidget {
   }
 }
 
-/// Navegación por secciones: salta a una y marca las que ya están listas.
+/// Ícono de la sección según su título.
+IconData _sectionIcon(String title) {
+  final t = title.toLowerCase();
+  if (t.contains('cliente') || t.contains('empresa')) {
+    return LucideIcons.building2;
+  }
+  if (t.contains('dga') || t.contains('res ') || t.contains('derecho')) {
+    return LucideIcons.fileText;
+  }
+  if (t.contains('captación') ||
+      t.contains('captacion') ||
+      t.contains('pozo')) {
+    return LucideIcons.droplets;
+  }
+  if (t.contains('instalaci')) return LucideIcons.wrench;
+  if (t.contains('tenencia') || t.contains('predio')) {
+    return LucideIcons.landmark;
+  }
+  if (t.contains('contacto')) return LucideIcons.contact;
+  if (t.contains('informaci') || t.contains('levantamiento')) {
+    return LucideIcons.clipboardList;
+  }
+  return LucideIcons.layoutList;
+}
+
+/// Un color por sección, para reconocerlas de un vistazo.
+Color _sectionColor(int index) => const [
+  NereusTokens.hydroBlue,
+  NereusTokens.lagoon,
+  NereusTokens.amber,
+  NereusTokens.emerald,
+  Color(0xFF7C3AED),
+  Color(0xFFDB2777),
+][index % 6];
+
+IconData _questionIcon(LevantamientoQuestionType type) => switch (type) {
+  LevantamientoQuestionType.email => LucideIcons.mail,
+  LevantamientoQuestionType.phone => LucideIcons.phone,
+  LevantamientoQuestionType.url => LucideIcons.link,
+  LevantamientoQuestionType.date => LucideIcons.calendar,
+  LevantamientoQuestionType.datetime => LucideIcons.calendarClock,
+  LevantamientoQuestionType.number ||
+  LevantamientoQuestionType.integer ||
+  LevantamientoQuestionType.decimal => LucideIcons.hash,
+  LevantamientoQuestionType.file => LucideIcons.paperclip,
+  LevantamientoQuestionType.image => LucideIcons.image,
+  _ => LucideIcons.textCursorInput,
+};
+
+/// Cabecera del cuaderno: avance general, contacto en terreno y (si aplica)
+/// la empresa.
+class _SurveyHero extends StatelessWidget {
+  const _SurveyHero({
+    required this.filled,
+    required this.total,
+    required this.requiredOnly,
+    required this.contact,
+    required this.enabled,
+    required this.onContact,
+    this.company,
+  });
+
+  final int filled;
+  final int total;
+  final bool requiredOnly;
+  final TextEditingController contact;
+  final bool enabled;
+  final VoidCallback onContact;
+  final Widget? company;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = NereusTokens.readable(context, NereusTokens.hydroBlue);
+    final fraction = total == 0 ? 1.0 : (filled / total).clamp(0.0, 1.0);
+    final muted = NereusTokens.text(context).withValues(alpha: 0.7);
+    final pct = (fraction * 100).round();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            tone.withValues(alpha: 0.12),
+            NereusTokens.lagoon.withValues(alpha: 0.06),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tone.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 56,
+                height: 56,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: fraction,
+                        strokeWidth: 6,
+                        strokeCap: StrokeCap.round,
+                        color: fraction >= 1 ? NereusTokens.emerald : tone,
+                        backgroundColor: tone.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    Text(
+                      '$pct%',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: tone,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      fraction >= 1
+                          ? 'Listo para guardar'
+                          : 'Llenando el levantamiento',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$filled de $total ${requiredOnly ? 'obligatorias' : 'preguntas'}'
+                      ' · se guarda al final',
+                      style: TextStyle(color: muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (company != null) ...[company!, const SizedBox(height: 12)],
+          TextField(
+            controller: contact,
+            enabled: enabled,
+            onChanged: (_) => onContact(),
+            maxLength: 200,
+            decoration: const InputDecoration(
+              labelText: 'Contacto en terreno (opcional)',
+              counterText: '',
+              prefixIcon: Icon(LucideIcons.userRound, size: 18),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Una hoja del cuaderno: cabecera con número, ícono y avance, y sus preguntas.
+class _SheetCard extends StatelessWidget {
+  const _SheetCard({
+    required this.index,
+    required this.title,
+    required this.filled,
+    required this.total,
+    required this.child,
+  });
+
+  final int index;
+  final String title;
+  final int filled;
+  final int total;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = _sectionColor(index);
+    final tone = NereusTokens.readable(context, accent);
+    final done = total > 0 && filled >= total;
+    final fraction = total == 0 ? 0.0 : (filled / total).clamp(0.0, 1.0);
+    return Container(
+      decoration: BoxDecoration(
+        color: NereusTokens.panel(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: NereusTokens.hairline(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            color: accent.withValues(alpha: 0.10),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(_sectionIcon(title), size: 18, color: tone),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: fraction,
+                          minHeight: 4,
+                          color: done ? NereusTokens.emerald : accent,
+                          backgroundColor: accent.withValues(alpha: 0.16),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                if (done)
+                  const Icon(
+                    LucideIcons.circleCheck,
+                    size: 20,
+                    color: NereusTokens.emerald,
+                  )
+                else
+                  Text(
+                    '$filled/$total',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: tone,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(padding: const EdgeInsets.all(16), child: child),
+        ],
+      ),
+    );
+  }
+}
+
+/// Índice lateral (escritorio): secciones con su ícono, avance y la actual
+/// resaltada.
+class _SectionRail extends StatelessWidget {
+  const _SectionRail({
+    required this.titles,
+    required this.counts,
+    required this.current,
+    required this.onTap,
+  });
+
+  final List<String> titles;
+  final List<(int, int)> counts;
+  final int current;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = NereusTokens.text(context).withValues(alpha: 0.65);
+    return SizedBox(
+      width: 232,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          NereusTokens.spaceMd,
+          4,
+          0,
+          NereusTokens.spaceLg,
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 8, bottom: 8),
+            child: Text(
+              'SECCIONES',
+              style: TextStyle(
+                fontSize: 10.5,
+                letterSpacing: 0.9,
+                fontWeight: FontWeight.w700,
+                color: muted,
+              ),
+            ),
+          ),
+          for (var i = 0; i < titles.length; i++)
+            Builder(
+              builder: (context) {
+                final accent = _sectionColor(i);
+                final tone = NereusTokens.readable(context, accent);
+                final done = counts[i].$2 > 0 && counts[i].$1 >= counts[i].$2;
+                final selected = i == current;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Material(
+                    color: selected
+                        ? accent.withValues(alpha: 0.12)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => onTap(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 9,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.16),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                done
+                                    ? LucideIcons.check
+                                    : _sectionIcon(titles[i]),
+                                size: 15,
+                                color: done ? NereusTokens.emerald : tone,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                titles[i],
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: selected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${counts[i].$1}/${counts[i].$2}',
+                              style: TextStyle(fontSize: 11.5, color: muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Navegación por secciones en pantallas angostas: salta a una y marca las que
+/// ya están listas.
 class _SectionNav extends StatelessWidget {
   const _SectionNav({
     required this.titles,
@@ -65,7 +433,6 @@ class _SectionNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ok = NereusTokens.readable(context, NereusTokens.emerald);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -74,11 +441,11 @@ class _SectionNav extends StatelessWidget {
           for (var i = 0; i < titles.length; i++)
             ActionChip(
               avatar: Icon(
-                done[i]
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked,
+                done[i] ? LucideIcons.circleCheck : _sectionIcon(titles[i]),
                 size: 16,
-                color: done[i] ? ok : null,
+                color: done[i]
+                    ? NereusTokens.emerald
+                    : NereusTokens.readable(context, _sectionColor(i)),
               ),
               label: Text(titles[i]),
               onPressed: () => onTap(i),
@@ -111,6 +478,7 @@ class _SaveBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final fraction = total == 0 ? 1.0 : (filled / total).clamp(0.0, 1.0);
+    final missing = total - filled;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       decoration: BoxDecoration(
@@ -125,7 +493,9 @@ class _SaveBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$filled de $total ${requiredOnly ? 'obligatorias' : 'preguntas'}',
+                  missing <= 0
+                      ? 'Todo listo'
+                      : '$filled de $total ${requiredOnly ? 'obligatorias' : 'preguntas'}',
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: 6),
@@ -135,7 +505,9 @@ class _SaveBar extends StatelessWidget {
                     value: fraction,
                     minHeight: 6,
                     backgroundColor: scheme.surfaceContainerHighest,
-                    valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      fraction >= 1 ? NereusTokens.emerald : scheme.primary,
+                    ),
                   ),
                 ),
               ],
@@ -150,7 +522,7 @@ class _SaveBar extends StatelessWidget {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.save_outlined, size: 18),
+                : const Icon(LucideIcons.save, size: 18),
             label: const Text('Guardar en la ficha'),
           ),
         ],
@@ -166,8 +538,11 @@ class _QuestionField extends StatefulWidget {
     required this.onChanged,
     this.enabled = true,
     this.error,
+    this.answered = false,
   });
 
+  /// Ya tiene respuesta: se marca con un visto en el campo.
+  final bool answered;
   final LevantamientoQuestion question;
   final ValueChanged<Object?> onChanged;
   final bool enabled;
@@ -212,6 +587,14 @@ class _QuestionFieldState extends State<_QuestionField> {
       labelText: _label,
       hintText: hint,
       errorText: widget.error,
+      prefixIcon: Icon(_questionIcon(question.type), size: 18),
+      suffixIcon: widget.answered
+          ? const Icon(
+              LucideIcons.circleCheck,
+              size: 18,
+              color: NereusTokens.emerald,
+            )
+          : null,
     );
   }
 
@@ -221,8 +604,18 @@ class _QuestionFieldState extends State<_QuestionField> {
     switch (question.type) {
       case LevantamientoQuestionType.boolean:
         return SwitchListTile(
-          contentPadding: EdgeInsets.zero,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: NereusTokens.hairline(context)),
+          ),
+          secondary: Icon(
+            _flag ? LucideIcons.circleCheck : LucideIcons.circle,
+            size: 20,
+            color: _flag ? NereusTokens.emerald : null,
+          ),
           title: Text(_label),
+          subtitle: Text(_flag ? 'Sí' : 'No'),
           value: _flag,
           onChanged: enabled
               ? (value) {

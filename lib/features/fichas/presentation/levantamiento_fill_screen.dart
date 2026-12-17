@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/breakpoints.dart';
@@ -52,6 +53,43 @@ class _LevantamientoFillScreenState
   String? _clientId;
   bool _busy = false;
   bool _dirty = false;
+  final _keys = <GlobalKey>[];
+  var _current = 0;
+
+  /// Sección que está arriba en pantalla, para resaltarla en el índice.
+  void _trackSection(List<GlobalKey> keys, int count) {
+    var best = 0;
+    for (var i = 0; i < count; i++) {
+      final box = keys[i].currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached) continue;
+      if (box.localToGlobal(Offset.zero).dy <= 220) best = i;
+    }
+    if (best != _current) setState(() => _current = best);
+  }
+
+  Widget _clientPicker(List<ClientItem>? clients, bool readOnly) {
+    final list = clients ?? const <ClientItem>[];
+    return SelectField<String>(
+      label: 'Cliente *',
+      value: _clientId,
+      items: [for (final client in list) client.id],
+      itemLabel: (id) {
+        final match = list.where((c) => c.id == id);
+        if (match.isEmpty) return 'Cliente';
+        final client = match.first;
+        final code = client.clientCode;
+        return code == null || code.isEmpty
+            ? client.name
+            : '${client.name} · $code';
+      },
+      onChanged: readOnly
+          ? null
+          : (value) {
+              setState(() => _clientId = value);
+              _markDirty();
+            },
+    );
+  }
 
   void _markDirty() {
     if (_dirty) return;
@@ -106,152 +144,136 @@ class _LevantamientoFillScreenState
                   final isReadOnly = survey.status.toUpperCase() != 'ACTIVE';
                   final questions = survey.questions;
                   final groups = _groups(questions);
-                  final keys = [for (final _ in groups) GlobalKey()];
+                  while (_keys.length < groups.length) {
+                    _keys.add(GlobalKey());
+                  }
+                  final keys = _keys;
                   final stats = _stats(questions);
+                  final ofOpportunity = (survey.opportunityId ?? '').isNotEmpty;
+                  final counts = [
+                    for (final (_, items) in groups) _groupCount(items),
+                  ];
+                  final titles = [
+                    for (final (title, _) in groups) title ?? 'General',
+                  ];
+
+                  Widget hero() => _SurveyHero(
+                    filled: stats.$1,
+                    total: stats.$2,
+                    requiredOnly: stats.$3,
+                    contact: _contact,
+                    enabled: !isReadOnly,
+                    onContact: _markDirty,
+                    company: ofOpportunity
+                        ? null
+                        : survey.clientId != null
+                        ? _SurveyCompany(survey: survey)
+                        : _clientPicker(clients.value, isReadOnly),
+                  );
+
+                  Widget sheets() => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isReadOnly) _ReadOnlyBanner(status: survey.status),
+                      hero(),
+                      const SizedBox(height: 16),
+                      for (var i = 0; i < groups.length; i++) ...[
+                        KeyedSubtree(
+                          key: keys[i],
+                          child: _SheetCard(
+                            index: i,
+                            title: titles[i],
+                            filled: counts[i].$1,
+                            total: counts[i].$2,
+                            child: Material(
+                              // Material propio: sin él, los ListTile de las
+                              // opciones no muestran el toque.
+                              type: MaterialType.transparency,
+                              child: FichaGrid(
+                                maxColumns: context.isCompact ? 1 : 2,
+                                children: [
+                                  for (final question in groups[i].$2)
+                                    _QuestionField(
+                                      key: ValueKey(question.id),
+                                      question: question,
+                                      enabled: !isReadOnly,
+                                      error: _errors[question.id],
+                                      answered: !isBlank(_answers[question.id]),
+                                      onChanged: (value) => _setAnswer(
+                                        question: question,
+                                        value: value,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                    ],
+                  );
+
+                  void jump(int i) => Scrollable.ensureVisible(
+                    keys[i].currentContext!,
+                    duration: const Duration(milliseconds: 250),
+                    alignment: 0.02,
+                  );
+
                   return Column(
                     children: [
                       Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(
-                            NereusTokens.spaceMd,
-                            0,
-                            NereusTokens.spaceMd,
-                            NereusTokens.spaceLg,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (isReadOnly)
-                                _ReadOnlyBanner(status: survey.status),
-                              GlassCard(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Un levantamiento de una oportunidad no pide
-                                    // cliente: puede ser de un prospecto y el
-                                    // cliente sale de la oportunidad.
-                                    if ((survey.opportunityId ?? '').isNotEmpty)
-                                      const SizedBox.shrink()
-                                    else
-                                      survey.clientId != null
-                                          ? _SurveyCompany(survey: survey)
-                                          : SelectField<String>(
-                                              label: 'Cliente *',
-                                              value: _clientId,
-                                              items: [
-                                                for (final client
-                                                    in clients.value ??
-                                                        const <ClientItem>[])
-                                                  client.id,
-                                              ],
-                                              itemLabel: (id) {
-                                                final match =
-                                                    (clients.value ??
-                                                            const <
-                                                              ClientItem
-                                                            >[])
-                                                        .where(
-                                                          (c) => c.id == id,
-                                                        );
-                                                if (match.isEmpty) {
-                                                  return 'Cliente';
-                                                }
-                                                final client = match.first;
-                                                final code = client.clientCode;
-                                                return code == null ||
-                                                        code.isEmpty
-                                                    ? client.name
-                                                    : '${client.name} · $code';
-                                              },
-                                              onChanged: isReadOnly
-                                                  ? null
-                                                  : (value) {
-                                                      setState(
-                                                        () => _clientId = value,
-                                                      );
-                                                      _markDirty();
-                                                    },
-                                            ),
-                                    if ((survey.opportunityId ?? '').isEmpty)
-                                      const SizedBox(height: 12),
-                                    TextField(
-                                      controller: _contact,
-                                      enabled: !isReadOnly,
-                                      onChanged: (_) => _markDirty(),
-                                      maxLength: 200,
-                                      decoration: const InputDecoration(
-                                        labelText:
-                                            'Contacto en terreno (opcional)',
-                                        counterText: '',
-                                      ),
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final rail =
+                                box.maxWidth >= 820 && groups.length > 1;
+                            final scroll =
+                                NotificationListener<ScrollNotification>(
+                                  onNotification: (_) {
+                                    _trackSection(keys, groups.length);
+                                    return false;
+                                  },
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      NereusTokens.spaceMd,
+                                      0,
+                                      NereusTokens.spaceMd,
+                                      NereusTokens.spaceLg,
                                     ),
-                                  ],
-                                ),
-                              ),
-                              if (groups.length > 1) ...[
-                                const SizedBox(height: 12),
-                                _SectionNav(
-                                  titles: [
-                                    for (final (title, _) in groups)
-                                      title ?? 'General',
-                                  ],
-                                  done: [
-                                    for (final (_, items) in groups)
-                                      _groupDone(items),
-                                  ],
-                                  onTap: (i) => Scrollable.ensureVisible(
-                                    keys[i].currentContext!,
-                                    duration: const Duration(
-                                      milliseconds: 250,
-                                    ),
-                                    alignment: 0.02,
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 12),
-                              for (var i = 0; i < groups.length; i++) ...[
-                                KeyedSubtree(
-                                  key: keys[i],
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 8,
-                                      bottom: 8,
-                                    ),
-                                    child: Text(
-                                      groups[i].$1 ?? 'Preguntas',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
-                                    ),
-                                  ),
-                                ),
-                                GlassCard(
-                                  // Material propio: sin él, los ListTile de
-                                  // las opciones no muestran el toque.
-                                  child: Material(
-                                    type: MaterialType.transparency,
-                                    child: FichaGrid(
-                                      maxColumns: context.isCompact ? 1 : 2,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        for (final question in groups[i].$2)
-                                          _QuestionField(
-                                            key: ValueKey(question.id),
-                                            question: question,
-                                            enabled: !isReadOnly,
-                                            error: _errors[question.id],
-                                            onChanged: (value) => _setAnswer(
-                                              question: question,
-                                              value: value,
-                                            ),
+                                        if (!rail && groups.length > 1) ...[
+                                          _SectionNav(
+                                            titles: titles,
+                                            done: [
+                                              for (final (_, items) in groups)
+                                                _groupDone(items),
+                                            ],
+                                            onTap: jump,
                                           ),
+                                          const SizedBox(height: 12),
+                                        ],
+                                        sheets(),
                                       ],
                                     ),
                                   ),
+                                );
+                            if (!rail) return scroll;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _SectionRail(
+                                  titles: titles,
+                                  counts: counts,
+                                  current: _current,
+                                  onTap: jump,
                                 ),
-                                const SizedBox(height: 8),
+                                Expanded(child: scroll),
                               ],
-                            ],
-                          ),
+                            );
+                          },
                         ),
                       ),
                       _SaveBar(
@@ -297,6 +319,16 @@ class _LevantamientoFillScreenState
 
   /// La sección está lista cuando respondió todas sus obligatorias; si no
   /// tiene obligatorias, cuando respondió alguna.
+  /// (respondidas, total) de la sección, con el mismo criterio que el avance.
+  (int, int) _groupCount(List<LevantamientoQuestion> items) {
+    final required = items.where((q) => q.required).toList();
+    final target = required.isEmpty ? items : required;
+    return (
+      target.where((q) => !isBlank(_answers[q.id])).length,
+      target.length,
+    );
+  }
+
   bool _groupDone(List<LevantamientoQuestion> items) {
     final required = items.where((q) => q.required);
     if (required.isNotEmpty) {

@@ -52,12 +52,10 @@ void main() {
     expect(find.text('Guardar en la ficha'), findsOneWidget);
     // Una ficha por sección, con salto directo.
     expect(find.text('1. Información del levantamiento'), findsWidgets);
-    final chip = find.widgetWithText(
-      ActionChip,
-      '5. Instalación',
-    );
-    expect(chip, findsOneWidget);
-    await tester.tap(chip);
+    expect(find.text('SECCIONES'), findsOneWidget);
+    final entry = find.text('5. Instalación');
+    expect(entry, findsWidgets);
+    await tester.tap(entry.first);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

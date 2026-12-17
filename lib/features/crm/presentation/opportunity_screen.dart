@@ -17,6 +17,7 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
+import 'package:nereus_app/features/crm/presentation/deal_progress_hero.dart';
 import 'package:nereus_app/features/crm/presentation/deal_survey_panel.dart';
 import 'package:nereus_app/features/crm/presentation/deal_tasks_board.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
@@ -238,27 +239,72 @@ class OpportunityScreen extends ConsumerWidget {
                       onMove: move,
                     ),
                   const SizedBox(height: 16),
-                  if (deal != null)
-                    DealTasksBoard(
-                      opportunityId: deal.id,
-                      items: activities.value ?? const [],
-                      loading: activities.isLoading,
-                      canWrite: canWrite,
-                      onChanged: reload,
-                    ),
-                  const SizedBox(height: 16),
-                  if (deal != null &&
-                      ((deal.surveyId ?? '').isNotEmpty ||
-                          _inSurveyStage(stages.value ?? const [], deal))) ...[
-                    DealSurveyPanel(
+                  if (deal != null) ...[
+                    DealProgressHero(
                       deal: deal,
-                      canWrite: canWrite,
-                      onChanged: reload,
+                      tasks: activities.value ?? const [],
+                      quotes: [
+                        for (final q in quotes.value ?? const <KildeQuote>[])
+                          if (q.opportunityId == deal.id) q,
+                      ],
                     ),
                     const SizedBox(height: 16),
+                    // Tareas a la izquierda; levantamiento y cotizaciones a la
+                    // derecha. En pantallas angostas, una debajo de otra.
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final tasksBoard = DealTasksBoard(
+                          opportunityId: deal.id,
+                          items: activities.value ?? const [],
+                          loading: activities.isLoading,
+                          canWrite: canWrite,
+                          onChanged: reload,
+                        );
+                        final side = [
+                          if ((deal.surveyId ?? '').isNotEmpty ||
+                              _inSurveyStage(
+                                stages.value ?? const [],
+                                deal,
+                              )) ...[
+                            DealSurveyPanel(
+                              deal: deal,
+                              canWrite: canWrite,
+                              onChanged: reload,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          OpportunityQuotesPanel(
+                            deal: deal,
+                            canWrite: canWrite,
+                          ),
+                        ];
+                        if (box.maxWidth < 1100) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              tasksBoard,
+                              const SizedBox(height: 16),
+                              ...side,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 7, child: tasksBoard),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              flex: 5,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: side,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ],
-                  if (deal != null)
-                    OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
                   const SizedBox(height: 16),
                   // Detalle de ítems: ya no se usa (la cotización es el bloque
                   // Cotización). Solo se muestra si la oportunidad ya tiene.
