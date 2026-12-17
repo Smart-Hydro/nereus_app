@@ -18,6 +18,7 @@ import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 import 'package:nereus_app/features/crm/presentation/deal_tasks_board.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_client_card.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_handoff_panel.dart';
@@ -72,6 +73,16 @@ class OpportunityScreen extends ConsumerWidget {
     }
 
     Future<void> move(String stageId) async {
+      // De Prospección a Levantamiento: se asigna quién y cuándo, y la ficha.
+      if (deal != null) {
+        final target = surveyTargetStage(stages.value ?? const [], deal);
+        if (target != null && target.id == stageId) {
+          if (await showPassToSurvey(context, deal: deal, target: target)) {
+            await reload();
+          }
+          return;
+        }
+      }
       String? lostReasonId;
       if (movingToLost(stages.value ?? const [], stageId)) {
         final reasons = await ref.read(lostReasonsProvider.future);

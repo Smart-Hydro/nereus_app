@@ -18,6 +18,7 @@ import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_flow.dart';
 import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_agenda.dart';
@@ -184,6 +185,21 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
 
   Future<void> _moveDeal(String id, String stageId) async {
     final stages = ref.read(opportunityStagesProvider).value ?? const [];
+    final deal =
+        (ref.read(opportunitiesProvider(clientId: widget.clientId)).value ??
+                const <OpportunityItem>[])
+            .where((d) => d.id == id)
+            .firstOrNull;
+    // De Prospección a Levantamiento: se asigna quién y cuándo, y la ficha.
+    if (deal != null) {
+      final target = surveyTargetStage(stages, deal);
+      if (target != null && target.id == stageId) {
+        if (await showPassToSurvey(context, deal: deal, target: target)) {
+          await _reload();
+        }
+        return;
+      }
+    }
     String? lostReasonId;
     if (movingToLost(stages, stageId)) {
       final reasons = await ref.read(lostReasonsProvider.future);

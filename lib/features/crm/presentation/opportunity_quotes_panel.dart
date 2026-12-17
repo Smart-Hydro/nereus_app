@@ -40,7 +40,29 @@ class OpportunityQuotesPanel extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final ink = NereusTokens.text(context);
     final muted = ink.withValues(alpha: 0.7);
+    final tone = NereusTokens.readable(context, NereusTokens.hydroBlue);
+    final latest = rows.isEmpty ? null : rows.first;
+    final accepted = rows.where((q) => q.status == 'accepted').length;
+    final actions = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (canWrite)
+          FilledButton.icon(
+            onPressed: () => showQuoteCreateDialog(context, ref, deal: deal),
+            icon: const Icon(KildeIcons.newQuote, size: 16),
+            label: const Text('Crear cotización'),
+          ),
+        // Sin restricción de rol por ahora: todos pueden subir el PDF.
+        OutlinedButton.icon(
+          onPressed: () => startNuboxImport(context, ref, deal: deal),
+          icon: const Icon(KildeIcons.pdf, size: 16),
+          label: const Text('Subir cotización (PDF)'),
+        ),
+      ],
+    );
     return GlassCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -48,47 +70,74 @@ class OpportunityQuotesPanel extends ConsumerWidget {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
-            runSpacing: 8,
+            runSpacing: 10,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(KildeIcons.quote, size: 20, color: ink),
-                  const SizedBox(width: 8),
-                  Text('Cotización', style: text.titleLarge),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: tone.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(KildeIcons.quote, size: 20, color: tone),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('Cotizaciones', style: text.titleLarge),
                   if (rows.isNotEmpty) ...[
                     const SizedBox(width: 8),
-                    Text(
-                      '${rows.length}',
-                      style: TextStyle(
-                        color: muted,
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tone.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${rows.length}',
+                        style: TextStyle(
+                          color: tone,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
                 ],
               ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (canWrite)
-                    FilledButton.tonalIcon(
-                      onPressed: () =>
-                          showQuoteCreateDialog(context, ref, deal: deal),
-                      icon: const Icon(KildeIcons.newQuote, size: 16),
-                      label: const Text('Crear cotización'),
-                    ),
-                  // Sin restricción de rol por ahora: todos pueden subir el PDF.
-                  OutlinedButton.icon(
-                    onPressed: () => startNuboxImport(context, ref, deal: deal),
-                    icon: const Icon(KildeIcons.pdf, size: 16),
-                    label: const Text('Subir cotización (PDF)'),
-                  ),
-                ],
-              ),
+              actions,
             ],
           ),
+          if (latest != null) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                _QuoteStat(
+                  label: 'Última cotización',
+                  value: clp(latest.total),
+                  accent: tone,
+                ),
+                _QuoteStat(
+                  label: 'Aceptadas',
+                  value: '$accepted de ${rows.length}',
+                  accent: NereusTokens.emerald,
+                ),
+                if (latest.validUntil != null)
+                  _QuoteStat(
+                    label: quoteExpiredNow(latest) ? 'Venció' : 'Vigente hasta',
+                    value: NereusFormat.date(latest.validUntil),
+                    accent: quoteExpiredNow(latest)
+                        ? NereusTokens.status(context, NereusTokens.danger)
+                        : NereusTokens.amber,
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           if (quotes.isLoading) const LinearProgressIndicator(),
           if (quotes.hasError)
@@ -96,15 +145,26 @@ class OpportunityQuotesPanel extends ConsumerWidget {
           else if (!quotes.isLoading && rows.isEmpty)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 18),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: NereusTokens.hairline(context)),
+                color: tone.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: tone.withValues(alpha: 0.2)),
               ),
-              child: Text(
-                'Todavía no hay cotizaciones de esta oportunidad. '
-                'Crea una o sube el PDF que ya tengas.',
-                style: TextStyle(color: muted, height: 1.4),
+              child: Column(
+                children: [
+                  Icon(KildeIcons.quote, size: 30, color: tone),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Aún no hay cotizaciones',
+                    style: text.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Crea una nueva o sube el PDF que ya tengas.',
+                    style: TextStyle(color: muted),
+                  ),
+                ],
               ),
             ),
           for (final quote in rows)
@@ -130,6 +190,54 @@ class OpportunityQuotesPanel extends ConsumerWidget {
   }
 }
 
+class _QuoteStat extends StatelessWidget {
+  const _QuoteStat({
+    required this.label,
+    required this.value,
+    required this.accent,
+  });
+
+  final String label;
+  final String value;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = NereusTokens.text(context).withValues(alpha: 0.65);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10.5,
+              letterSpacing: 0.7,
+              fontWeight: FontWeight.w600,
+              color: muted,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: NereusTokens.readable(context, accent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _QuoteRow extends StatelessWidget {
   const _QuoteRow({
     required this.quote,
@@ -148,17 +256,26 @@ class _QuoteRow extends StatelessWidget {
     final ink = NereusTokens.text(context);
     final muted = ink.withValues(alpha: 0.7);
     final expired = quoteExpiredNow(quote);
-    final facts = [
-      if (quote.isNubox) 'Nubox N° ${quote.externalNumber ?? '—'}',
-      'v${quote.version}',
+    final facts = <(IconData, String)>[
+      if (quote.isNubox)
+        (KildeIcons.pdf, 'Nubox N° ${quote.externalNumber ?? '—'}'),
+      (Icons.layers_outlined, 'v${quote.version}'),
       if (quote.validUntil != null)
-        '${expired ? 'venció' : 'vigente hasta'} '
-            '${NereusFormat.date(quote.validUntil)}',
-      if (quote.poNumber != null) 'OC ${quote.poNumber}',
+        (
+          KildeIcons.calendar,
+          '${expired ? 'Venció' : 'Vigente hasta'} '
+              '${NereusFormat.date(quote.validUntil)}',
+        ),
+      if (quote.poNumber != null)
+        (Icons.receipt_long_outlined, 'OC ${quote.poNumber}'),
     ];
     final amount = Text(
       clp(quote.total),
-      style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800),
+      style: TextStyle(
+        color: NereusTokens.readable(context, NereusTokens.hydroBlue),
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+      ),
     );
     final actions = [
       if (onNubox != null)
@@ -190,22 +307,37 @@ class _QuoteRow extends StatelessWidget {
               quote.number,
               style: TextStyle(
                 color: ink,
-                fontSize: 15,
+                fontSize: 15.5,
                 fontWeight: FontWeight.w800,
               ),
             ),
             QuoteStatusChip(status: quote.status, expired: expired),
           ],
         ),
-        const SizedBox(height: 4),
-        Text(facts.join(' · '), style: TextStyle(color: muted, fontSize: 12.5)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 14,
+          runSpacing: 4,
+          children: [
+            for (final (icon, label) in facts)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 13, color: muted),
+                  const SizedBox(width: 4),
+                  Text(label, style: TextStyle(color: muted, fontSize: 12.5)),
+                ],
+              ),
+          ],
+        ),
       ],
     );
     return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
+        color: ink.withValues(alpha: 0.035),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: NereusTokens.hairline(context)),
       ),
       child: LayoutBuilder(
@@ -216,14 +348,8 @@ class _QuoteRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 info,
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    amount,
-                    const Spacer(),
-                    ...actions,
-                  ],
-                ),
+                const SizedBox(height: 8),
+                Row(children: [amount, const Spacer(), ...actions]),
               ],
             );
           }
@@ -231,7 +357,7 @@ class _QuoteRow extends StatelessWidget {
             children: [
               Expanded(child: info),
               amount,
-              const SizedBox(width: 4),
+              const SizedBox(width: 8),
               ...actions,
             ],
           );

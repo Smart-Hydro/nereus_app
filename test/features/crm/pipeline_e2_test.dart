@@ -230,6 +230,21 @@ void main() {
     expect(find.textContaining('de 4 hechas'), findsOneWidget);
   });
 
+  testWidgets('de Prospección a Levantamiento se agenda la visita y la ficha', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-4'));
+    await tester.tap(find.text('Levantamiento').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Quién hace el levantamiento'), findsOneWidget);
+    expect(find.text('Crear la ficha de levantamiento'), findsOneWidget);
+    await tester.tap(find.text('Pasar a Levantamiento').last);
+    await tester.pumpAndSettle();
+    // La oportunidad ya está en Levantamiento y tiene la visita como tarea.
+    expect(find.textContaining('95%'), findsNothing);
+    expect(find.text('Levantamiento en terreno'), findsOneWidget);
+  });
+
   testWidgets('los hitos de Strøm no aparecen como tareas', (tester) async {
     await pump(tester, const OpportunityScreen(opportunityId: 'opp-7'));
     expect(find.text('Instalación en Los Niches'), findsNothing);
