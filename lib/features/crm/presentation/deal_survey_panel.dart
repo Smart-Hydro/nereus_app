@@ -55,9 +55,7 @@ class DealSurveyPanel extends ConsumerWidget {
     final all = await ref.read(levantamientoRepositoryProvider).list();
     final candidates = [
       for (final s in all)
-        if ((s.opportunityId ?? '').isEmpty &&
-            (s.clientId == null || s.clientId == deal.clientId))
-          s,
+        if ((s.opportunityId ?? '').isEmpty) s,
     ];
     if (!context.mounted) return;
     final picked = await showDialog<Levantamiento>(
@@ -69,7 +67,7 @@ class DealSurveyPanel extends ConsumerWidget {
             const Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'No hay levantamientos sin oportunidad para esta empresa.',
+                'No hay levantamientos sueltos para vincular.',
               ),
             ),
           for (final s in candidates)
@@ -80,7 +78,6 @@ class DealSurveyPanel extends ConsumerWidget {
                 title: Text(s.title),
                 subtitle: Text(
                   [
-                    ?s.clientName,
                     if (s.createdAt != null) NereusFormat.date(s.createdAt),
                     s.isCompleted ? 'Completo' : 'Por completar',
                   ].join(' · '),
@@ -177,11 +174,9 @@ class DealSurveyPanel extends ConsumerWidget {
             ),
             if (survey != null)
               Text(
-                [
-                  ?survey.clientName,
-                  if (survey.createdAt != null)
-                    'creado ${NereusFormat.date(survey.createdAt)}',
-                ].join(' · '),
+                survey.createdAt == null
+                    ? ''
+                    : 'creado ${NereusFormat.date(survey.createdAt)}',
                 style: TextStyle(color: muted, fontSize: 12.5),
               ),
             const SizedBox(height: 12),

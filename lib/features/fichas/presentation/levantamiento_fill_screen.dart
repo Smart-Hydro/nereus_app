@@ -87,9 +87,10 @@ class _LevantamientoFillScreenState
                 : null,
             backTooltip: 'Volver a levantamientos',
             title: detail.value?.title ?? 'Levantamiento',
-            subtitle:
-                'Llénalo en terreno. Lo que respondas se guarda en la ficha '
-                'del cliente.',
+            subtitle: (detail.value?.opportunityId ?? '').isNotEmpty
+                ? 'Llénalo en terreno. Queda guardado en la oportunidad.'
+                : 'Llénalo en terreno. Lo que respondas se guarda en la ficha '
+                      'del cliente.',
           ),
           Expanded(
             child: AsyncBody(
@@ -126,42 +127,53 @@ class _LevantamientoFillScreenState
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    survey.clientId != null
-                                        ? _SurveyCompany(survey: survey)
-                                        : SelectField<String>(
-                                            label: 'Cliente *',
-                                            value: _clientId,
-                                            items: [
-                                              for (final client
-                                                  in clients.value ??
-                                                      const <ClientItem>[])
-                                                client.id,
-                                            ],
-                                            itemLabel: (id) {
-                                              final match =
-                                                  (clients.value ??
-                                                          const <ClientItem>[])
-                                                      .where((c) => c.id == id);
-                                              if (match.isEmpty) {
-                                                return 'Cliente';
-                                              }
-                                              final client = match.first;
-                                              final code = client.clientCode;
-                                              return code == null ||
-                                                      code.isEmpty
-                                                  ? client.name
-                                                  : '${client.name} · $code';
-                                            },
-                                            onChanged: isReadOnly
-                                                ? null
-                                                : (value) {
-                                                    setState(
-                                                      () => _clientId = value,
-                                                    );
-                                                    _markDirty();
-                                                  },
-                                          ),
-                                    const SizedBox(height: 12),
+                                    // Un levantamiento de una oportunidad no pide
+                                    // cliente: puede ser de un prospecto y el
+                                    // cliente sale de la oportunidad.
+                                    if ((survey.opportunityId ?? '').isNotEmpty)
+                                      const SizedBox.shrink()
+                                    else
+                                      survey.clientId != null
+                                          ? _SurveyCompany(survey: survey)
+                                          : SelectField<String>(
+                                              label: 'Cliente *',
+                                              value: _clientId,
+                                              items: [
+                                                for (final client
+                                                    in clients.value ??
+                                                        const <ClientItem>[])
+                                                  client.id,
+                                              ],
+                                              itemLabel: (id) {
+                                                final match =
+                                                    (clients.value ??
+                                                            const <
+                                                              ClientItem
+                                                            >[])
+                                                        .where(
+                                                          (c) => c.id == id,
+                                                        );
+                                                if (match.isEmpty) {
+                                                  return 'Cliente';
+                                                }
+                                                final client = match.first;
+                                                final code = client.clientCode;
+                                                return code == null ||
+                                                        code.isEmpty
+                                                    ? client.name
+                                                    : '${client.name} · $code';
+                                              },
+                                              onChanged: isReadOnly
+                                                  ? null
+                                                  : (value) {
+                                                      setState(
+                                                        () => _clientId = value,
+                                                      );
+                                                      _markDirty();
+                                                    },
+                                            ),
+                                    if ((survey.opportunityId ?? '').isEmpty)
+                                      const SizedBox(height: 12),
                                     TextField(
                                       controller: _contact,
                                       enabled: !isReadOnly,
@@ -319,7 +331,8 @@ class _LevantamientoFillScreenState
   Future<void> _submit(Levantamiento survey) async {
     // La empresa del levantamiento manda: el API rechaza cualquier otra.
     final clientId = survey.clientId ?? _clientId;
-    if (clientId == null) {
+    final ofOpportunity = (survey.opportunityId ?? '').isNotEmpty;
+    if (clientId == null && !ofOpportunity) {
       showFriendlyError(
         context,
         const ApiError(message: 'Elige un cliente para guardar la ficha.'),
@@ -345,19 +358,27 @@ class _LevantamientoFillScreenState
           );
       ref.invalidate(levantamientosProvider);
       ref.invalidate(levantamientoRespuestasProvider);
-      final result = await ref
-          .read(fichaRepositoryProvider)
-          .applyAnswers(
-            clientId: clientId,
-            answers: Map<String, Object?>.from(_answers),
-          );
-      ref.invalidate(clientFichaValuesProvider(clientId));
+      // Con cliente, las respuestas también pasan a su ficha. Un prospecto no
+      // tiene ficha todavía: queda guardado en la oportunidad.
+      ({int applied})? result;
+      if (clientId != null) {
+        final applied = await ref
+            .read(fichaRepositoryProvider)
+            .applyAnswers(
+              clientId: clientId,
+              answers: Map<String, Object?>.from(_answers),
+            );
+        result = (applied: applied.applied);
+        ref.invalidate(clientFichaValuesProvider(clientId));
+      }
       if (!mounted) return;
       _dirty = false;
       widget.onDirtyChanged?.call(false);
       showFriendlyOk(
         context,
-        result.applied == 0
+        result == null
+            ? 'Levantamiento guardado en la oportunidad.'
+            : result.applied == 0
             ? 'Guardado. Completa al menos un campo para verlo en la ficha.'
             : 'Guardado. ${result.applied} dato${result.applied == 1 ? '' : 's'} en la ficha.',
       );
@@ -367,7 +388,9 @@ class _LevantamientoFillScreenState
       }
       // Con empresa vuelve a la tabla, donde ya se puede cotizar.
       context.go(
-        survey.clientId == null ? '/clients/$clientId' : '/levantamientos',
+        survey.clientId == null && clientId != null
+            ? '/clients/$clientId'
+            : '/levantamientos',
       );
     } on Object catch (error) {
       if (mounted) showFriendlyError(context, error);
