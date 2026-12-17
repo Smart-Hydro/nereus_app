@@ -193,14 +193,28 @@ class _Column extends StatelessWidget {
     final color = colorFromHex(stage.color);
     final total = items.fold<double>(0, (acc, e) => acc + e.estimatedValue);
     final canAcceptDrop = onMove != null && stage.id != '__orphan__';
+    final closed = stage.isClosed || stage.id == '__orphan__';
+    final stats = stageStatsOf(
+      items,
+      stage.probability,
+      DateTime.now(),
+      closed: closed,
+    );
 
     return KanbanColumn<OpportunityItem>(
       title: stage.name,
       color: color,
-      trailing: stage.id != '__orphan__' ? '${stage.probability.round()}%' : null,
+      trailing: stage.id != '__orphan__'
+          ? '${stage.probability.round()}%'
+          : null,
       summary:
           '${items.length} ${items.length == 1 ? 'negocio' : 'negocios'} · ${clp(total)}',
       emptyText: 'Sin oportunidades',
+      indicators: _StageIndicators(
+        stats: stats,
+        color: color,
+        showWeighted: !closed && stats.count > 0 && stage.probability < 100,
+      ),
       scrollable: scrollable,
       canAccept: (item) => canAcceptDrop && item.stageId != stage.id,
       onAccept: (item) => onMove!(item.id, stage.id),
@@ -244,112 +258,154 @@ class _DealCard extends StatelessWidget {
       for (final stage in stages)
         if (stage.id != item.stageId) stage,
     ];
+    final now = DateTime.now();
+    final closedDeal = item.isWon || item.isLost;
+    final health = closedDeal ? DealHealth.ok : dealHealthOf(item, now);
+    final closeLate = dealCloseLate(item, now);
+    final red = NereusTokens.readable(context, NereusTokens.danger);
     final card = GlassCard(
       onTap: onTap,
       padding: const EdgeInsets.all(12),
       semanticLabel: item.title,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 4,
+              margin: const EdgeInsets.only(right: 10),
+              decoration: BoxDecoration(
+                color: health == DealHealth.overdue
+                    ? red
+                    : stageColor.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(4),
               ),
-              if (onMove != null && others.isNotEmpty)
-                PopupMenuButton<String>(
-                  tooltip: 'Mover de etapa',
-                  onSelected: (stageId) => onMove!(item.id, stageId),
-                  itemBuilder: (context) => [
-                    for (final stage in others)
-                      PopupMenuItem(value: stage.id, child: Text(stage.name)),
-                  ],
-                  child: Icon(Icons.more_horiz, size: 18, color: muted),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          if (who != null && who.isNotEmpty)
-            _DealLine(icon: KildeIcons.company, text: who, dark: dark),
-          if (item.assignedToName != null && item.assignedToName!.isNotEmpty)
-            _DealLine(
-              icon: KildeIcons.owner,
-              text: item.assignedToName!,
-              dark: dark,
             ),
-          if ((item.surveyId ?? '').isNotEmpty || item.quoteCount > 0) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if ((item.surveyId ?? '').isNotEmpty)
-                  _DealTag(
-                    icon: KildeIcons.survey,
-                    label: 'Levantamiento',
-                    color: NereusTokens.readable(
-                      context,
-                      NereusTokens.hydroBlue,
-                    ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      if (onMove != null && others.isNotEmpty)
+                        PopupMenuButton<String>(
+                          tooltip: 'Mover de etapa',
+                          onSelected: (stageId) => onMove!(item.id, stageId),
+                          itemBuilder: (context) => [
+                            for (final stage in others)
+                              PopupMenuItem(
+                                value: stage.id,
+                                child: Text(stage.name),
+                              ),
+                          ],
+                          child: Icon(Icons.more_horiz, size: 18, color: muted),
+                        ),
+                    ],
                   ),
-                if (item.quoteCount > 0) ...[
-                  QuoteStatusChip(
-                    status: item.latestQuoteStatus ?? '',
-                  ),
-                  if (item.quoteCount > 1)
-                    Text(
-                      '${item.quoteCount} cotizaciones',
-                      style: TextStyle(fontSize: 12, color: muted),
+                  const SizedBox(height: 4),
+                  if (who != null && who.isNotEmpty)
+                    _DealLine(icon: KildeIcons.company, text: who, dark: dark),
+                  if (item.assignedToName != null &&
+                      item.assignedToName!.isNotEmpty)
+                    _DealLine(
+                      icon: KildeIcons.owner,
+                      text: item.assignedToName!,
+                      dark: dark,
                     ),
+                  if ((item.surveyId ?? '').isNotEmpty ||
+                      item.quoteCount > 0) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if ((item.surveyId ?? '').isNotEmpty)
+                          _DealTag(
+                            icon: KildeIcons.survey,
+                            label: 'Levantamiento',
+                            color: NereusTokens.readable(
+                              context,
+                              NereusTokens.hydroBlue,
+                            ),
+                          ),
+                        if (item.quoteCount > 0) ...[
+                          QuoteStatusChip(
+                            status: item.latestQuoteStatus ?? '',
+                          ),
+                          if (item.quoteCount > 1)
+                            Text(
+                              '${item.quoteCount} cotizaciones',
+                              style: TextStyle(fontSize: 12, color: muted),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  if (closedDeal)
+                    const SizedBox.shrink()
+                  else if (health == DealHealth.noAction)
+                    _DealLine(
+                      icon: KildeIcons.alert,
+                      text: 'Sin próxima acción',
+                      dark: dark,
+                      color: NereusTokens.readable(context, NereusTokens.amber),
+                    )
+                  else
+                    _DealLine(
+                      icon: health == DealHealth.overdue
+                          ? KildeIcons.alert
+                          : KildeIcons.due,
+                      text: health == DealHealth.overdue
+                          ? '${item.nextActionLabel}'
+                          : 'Próxima: ${item.nextActionLabel}',
+                      dark: dark,
+                      color: health == DealHealth.overdue ? red : null,
+                    ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        item.estimatedValue > 0
+                            ? clp(item.estimatedValue)
+                            : 'Sin valor',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: item.estimatedValue > 0 ? null : muted,
+                        ),
+                      ),
+                      if (item.expectedCloseDate != null) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            closeLate
+                                ? 'Cierre atrasado'
+                                : 'Cierre ${NereusFormat.date(item.expectedCloseDate)}',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: closeLate ? red : muted,
+                              fontWeight: closeLate ? FontWeight.w700 : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
-              ],
+              ),
             ),
           ],
-          const SizedBox(height: 6),
-          if (item.nextActionLabel != null)
-            _DealLine(
-              icon: KildeIcons.due,
-              text: 'Próxima: ${item.nextActionLabel}',
-              dark: dark,
-            )
-          else
-            _DealLine(
-              icon: KildeIcons.alert,
-              text: 'Sin próxima acción',
-              dark: dark,
-              color: NereusTokens.readable(context, NereusTokens.amber),
-            ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                item.estimatedValue > 0
-                    ? clp(item.estimatedValue)
-                    : 'Sin valor',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: item.estimatedValue > 0 ? null : muted,
-                ),
-              ),
-              if (item.expectedCloseDate != null) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    'Cierre ${NereusFormat.date(item.expectedCloseDate)}',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, color: muted),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
+        ),
       ),
     );
 
@@ -437,5 +493,45 @@ class _DealTag extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Chips bajo el título de la etapa: ponderado y oportunidades que piden
+/// atención (sin próxima acción / acción vencida).
+class _StageIndicators extends StatelessWidget {
+  const _StageIndicators({
+    required this.stats,
+    required this.color,
+    required this.showWeighted,
+  });
+
+  final StageStats stats;
+  final Color color;
+  final bool showWeighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final chips = <Widget>[
+      if (showWeighted)
+        _DealTag(
+          icon: KildeIcons.discount,
+          label: 'Pond. ${clp(stats.weighted)}',
+          color: NereusTokens.readable(context, color),
+        ),
+      if (stats.overdue > 0)
+        _DealTag(
+          icon: KildeIcons.alert,
+          label: '${stats.overdue} vencida${stats.overdue == 1 ? '' : 's'}',
+          color: NereusTokens.readable(context, NereusTokens.danger),
+        ),
+      if (stats.noAction > 0)
+        _DealTag(
+          icon: KildeIcons.due,
+          label: '${stats.noAction} sin acción',
+          color: NereusTokens.readable(context, NereusTokens.amber),
+        ),
+    ];
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Wrap(spacing: 6, runSpacing: 4, children: chips);
   }
 }

@@ -19,6 +19,7 @@ import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_indicators.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
@@ -228,6 +229,9 @@ class _PipelineMetricsBar extends StatelessWidget {
     var weightedValue = 0.0;
     var wonValue = 0.0;
     var wonCount = 0;
+    var lostCount = 0;
+    var attention = 0;
+    final now = DateTime.now();
 
     for (final item in items) {
       final st = stageMap[item.stageId];
@@ -236,7 +240,10 @@ class _PipelineMetricsBar extends StatelessWidget {
       if (isWon) {
         wonValue += item.estimatedValue;
         wonCount++;
-      } else if (!isLost) {
+      } else if (isLost) {
+        lostCount++;
+      } else {
+        if (dealHealthOf(item, now) != DealHealth.ok) attention++;
         openValue += item.estimatedValue;
         final prob = st?.probability ?? item.probability;
         weightedValue += item.estimatedValue * (prob / 100.0);
@@ -268,6 +275,22 @@ class _PipelineMetricsBar extends StatelessWidget {
                   label: 'Ganadas ($wonCount)',
                   value: clp(wonValue),
                   accent: NereusTokens.emerald,
+                ),
+                const SizedBox(width: 10),
+                _MetricPill(
+                  label: 'Conversión',
+                  value: winRate(wonCount, lostCount) == null
+                      ? '—'
+                      : '${winRate(wonCount, lostCount)!.round()}%',
+                  accent: NereusTokens.lagoon,
+                ),
+                const SizedBox(width: 10),
+                _MetricPill(
+                  label: 'Requieren atención',
+                  value: '$attention',
+                  accent: attention > 0
+                      ? NereusTokens.danger
+                      : NereusTokens.emerald,
                 ),
                 if (summary != null) ...[
                   const SizedBox(width: 10),

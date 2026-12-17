@@ -19,6 +19,7 @@ class KanbanColumn<T extends Object> extends StatefulWidget {
     required this.onAccept,
     this.trailing,
     this.icon,
+    this.indicators,
     this.scrollable = false,
   });
 
@@ -34,6 +35,9 @@ class KanbanColumn<T extends Object> extends StatefulWidget {
 
   /// Ícono opcional del encabezado; sin él se muestra un punto de color.
   final IconData? icon;
+
+  /// Indicadores opcionales bajo el resumen (chips de alerta, avance).
+  final Widget? indicators;
 
   @override
   State<KanbanColumn<T>> createState() => _KanbanColumnState<T>();
@@ -140,6 +144,10 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
                     style: TextStyle(fontSize: 11.5, color: muted),
                   ),
                 ),
+                if (widget.indicators != null) ...[
+                  const SizedBox(height: 6),
+                  widget.indicators!,
+                ],
                 const SizedBox(height: 8),
                 Container(height: 2, color: color.withValues(alpha: 0.7)),
                 const SizedBox(height: 10),
