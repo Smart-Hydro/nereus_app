@@ -1,4 +1,8 @@
+import 'package:flutter/painting.dart';
+import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 
 /// Estado de atención de una oportunidad abierta.
 enum DealHealth {
@@ -87,3 +91,267 @@ double? winRate(int won, int lost) {
   if (closed == 0) return null;
   return won * 100 / closed;
 }
+
+/// Color de cada etapa por id. Usa el de la API si viene y no se repite; si
+/// no, la paleta por defecto en orden. Ganada es verde y perdida es roja.
+Map<String, Color> stageColors(List<OpportunityStageItem> stages) {
+  final sorted = [...stages]..sort((a, b) => a.order.compareTo(b.order));
+  final palette = [
+    for (final d in defaultWaterStages)
+      if (!d.closed) colorFromHex(d.color),
+  ];
+  final used = <int>{};
+  final result = <String, Color>{};
+  var next = 0;
+  for (final stage in sorted) {
+    if (stage.isClosed) {
+      result[stage.id] = stage.isWon
+          ? NereusTokens.emerald
+          : NereusTokens.danger;
+      continue;
+    }
+    final own = (stage.color ?? '').replaceAll('#', '').length == 6
+        ? colorFromHex(stage.color)
+        : null;
+    if (own != null && !used.contains(own.toARGB32())) {
+      used.add(own.toARGB32());
+      result[stage.id] = own;
+      continue;
+    }
+    var pick = palette[next % palette.length];
+    while (used.contains(pick.toARGB32()) && next < palette.length * 2) {
+      next++;
+      pick = palette[next % palette.length];
+    }
+    next++;
+    used.add(pick.toARGB32());
+    result[stage.id] = pick;
+  }
+  return result;
+}
+
+/// Grupo de oportunidades para una barra de Indicadores.
+class DealBar {
+  const DealBar({
+    required this.key,
+    required this.label,
+    required this.deals,
+    this.color,
+  });
+
+  final String key;
+  final String label;
+  final List<OpportunityItem> deals;
+  final Color? color;
+
+  int get count => deals.length;
+  double get value => deals.fold(0, (sum, d) => sum + d.estimatedValue);
+}
+
+/// Una etapa del embudo con lo que tiene dentro.
+class FunnelRow {
+  const FunnelRow({
+    required this.stage,
+    required this.color,
+    required this.deals,
+    required this.weighted,
+  });
+
+  final OpportunityStageItem stage;
+  final Color color;
+  final List<OpportunityItem> deals;
+  final double weighted;
+
+  int get count => deals.length;
+  double get value => deals.fold(0, (sum, d) => sum + d.estimatedValue);
+}
+
+/// Cifras del Pipeline sobre las oportunidades ya cargadas.
+class PipelineIndicators {
+  PipelineIndicators(
+    this.items,
+    this.stages, {
+    DateTime? now,
+    Map<String, String> sectorNames = const {},
+  }) : now = now ?? DateTime.now(),
+       _sectorNames = sectorNames {
+    final byId = {for (final s in stages) s.id: s};
+    for (final item in items) {
+      final st = byId[item.stageId];
+      final won = item.isWon || (st?.isWon ?? false);
+      final lost = item.isLost || (st?.isLost ?? false);
+      if (won) {
+        this.won.add(item);
+      } else if (lost) {
+        this.lost.add(item);
+      } else {
+        open.add(item);
+        weighted +=
+            item.estimatedValue * ((st?.probability ?? item.probability) / 100);
+      }
+    }
+  }
+
+  final List<OpportunityItem> items;
+  final List<OpportunityStageItem> stages;
+  final DateTime now;
+  final Map<String, String> _sectorNames;
+
+  final open = <OpportunityItem>[];
+  final won = <OpportunityItem>[];
+  final lost = <OpportunityItem>[];
+  double weighted = 0;
+
+  static double _sum(Iterable<OpportunityItem> l) =>
+      l.fold(0, (s, d) => s + d.estimatedValue);
+
+  double get openValue => _sum(open);
+  double get wonValue => _sum(won);
+  double get lostValue => _sum(lost);
+  double? get conversion => winRate(won.length, lost.length);
+
+  /// Valor medio de las abiertas que tienen valor.
+  double get averageTicket {
+    final valued = open.where((d) => d.estimatedValue > 0).toList();
+    return valued.isEmpty ? 0 : _sum(valued) / valued.length;
+  }
+
+  List<OpportunityItem> get needAttention => [
+    for (final d in open)
+      if (dealHealthOf(d, now) != DealHealth.ok) d,
+  ];
+
+  List<OpportunityItem> get closeLate => [
+    for (final d in open)
+      if (dealCloseLate(d, now)) d,
+  ];
+
+  /// Una fila por etapa, en orden, con su color.
+  List<FunnelRow> get funnel {
+    final colors = stageColors(stages);
+    final sorted = [...stages]..sort((a, b) => a.order.compareTo(b.order));
+    return [
+      for (final stage in sorted)
+        () {
+          final deals = [
+            for (final d in items)
+              if (d.stageId == stage.id) d,
+          ];
+          return FunnelRow(
+            stage: stage,
+            color: colors[stage.id] ?? NereusTokens.hydroBlue,
+            deals: deals,
+            weighted: stage.isClosed
+                ? _sum(deals)
+                : _sum(deals) * stage.probability / 100,
+          );
+        }(),
+    ];
+  }
+
+  List<DealBar> _group(
+    Iterable<OpportunityItem> source,
+    String Function(OpportunityItem) keyOf,
+    String Function(String) labelOf,
+  ) {
+    final map = <String, List<OpportunityItem>>{};
+    for (final d in source) {
+      map.putIfAbsent(keyOf(d), () => []).add(d);
+    }
+    final bars = [
+      for (final e in map.entries)
+        DealBar(key: e.key, label: labelOf(e.key), deals: e.value),
+    ]..sort((a, b) => b.count.compareTo(a.count));
+    return bars;
+  }
+
+  List<DealBar> byOwner() => _group(
+    open,
+    (d) => d.assignedToName ?? '',
+    (k) => k.isEmpty ? 'Sin responsable' : k,
+  );
+
+  List<DealBar> bySector() => _group(
+    open,
+    (d) => d.sectorId ?? '',
+    (k) => k.isEmpty ? 'Sin sector' : (_sectorNames[k] ?? 'Otro sector'),
+  );
+
+  List<DealBar> byRegion() => _group(
+    open,
+    (d) => d.region,
+    (k) => k.isEmpty ? 'Sin región' : (chileRegions[k] ?? k),
+  );
+
+  List<DealBar> lostReasons() => _group(
+    lost,
+    (d) => d.lostReasonName ?? d.lostReasonText ?? '',
+    (k) => k.isEmpty ? 'Sin motivo' : k,
+  );
+
+  /// Abiertas según los días desde que se crearon.
+  List<DealBar> ageBars() {
+    const labels = ['0–7 días', '8–30 días', '31–90 días', 'Más de 90 días'];
+    final buckets = List.generate(4, (_) => <OpportunityItem>[]);
+    for (final d in open) {
+      final created = d.createdAt;
+      if (created == null) continue;
+      final days = now.difference(created).inDays;
+      buckets[days <= 7 ? 0 : (days <= 30 ? 1 : (days <= 90 ? 2 : 3))].add(d);
+    }
+    return [
+      for (var i = 0; i < 4; i++)
+        DealBar(key: 'age$i', label: labels[i], deals: buckets[i]),
+    ];
+  }
+
+  /// Cierres estimados de las abiertas, del mes actual a [months] adelante.
+  List<DealBar> closingByMonth({int months = 6}) {
+    const names = [
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
+    ];
+    final bars = <DealBar>[];
+    for (var i = 0; i < months; i++) {
+      final month = DateTime(now.year, now.month + i);
+      final deals = [
+        for (final d in open)
+          if (_closesIn(d, month)) d,
+      ];
+      bars.add(
+        DealBar(
+          key: 'm${month.year}-${month.month}',
+          label: '${names[month.month - 1]} ${month.year}',
+          deals: deals,
+        ),
+      );
+    }
+    return bars;
+  }
+
+  static bool _closesIn(OpportunityItem d, DateTime month) {
+    final close = DateTime.tryParse(d.expectedCloseDate ?? '');
+    return close != null &&
+        close.year == month.year &&
+        close.month == month.month;
+  }
+}
+
+/// Oportunidades creadas dentro del rango (sin fecha: se mantienen).
+List<OpportunityItem> dealsCreatedIn(
+  List<OpportunityItem> items,
+  LeadDateRange range,
+) => [
+  for (final d in items)
+    if (range.contains(d.createdAt)) d,
+];

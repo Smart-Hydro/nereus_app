@@ -249,12 +249,18 @@ class OpportunityItem {
     this.pointsCount = 0,
     this.region = '',
     this.sectorId,
+    this.createdAt,
+    this.modifiedAt,
   });
 
   final String id;
   final String title;
   final String? description;
   final int pointsCount;
+
+  /// Creación y última modificación de la oportunidad.
+  final DateTime? createdAt;
+  final DateTime? modifiedAt;
   final String region;
   final String? sectorId;
   final String? stageId;
@@ -347,6 +353,8 @@ class OpportunityItem {
       pointsCount: asInt(json['points_count']),
       region: asString(json['location']),
       sectorId: asStringOrNull(json['sector']),
+      createdAt: asDateTime(json['created']),
+      modifiedAt: asDateTime(json['modified']),
       probability: stage is Map
           ? (asDoubleOrNull(stage['probability']) ?? 0)
           : (asDoubleOrNull(json['probability']) ?? 0),
