@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
-import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 
 void main() {
   final base = kildeFormQuestions.where((q) => q.id != 'evidencias').toList();
