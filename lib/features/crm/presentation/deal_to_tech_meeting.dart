@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
@@ -36,6 +38,7 @@ Future<bool> showPassToTechMeeting(
   WidgetRef ref, {
   required OpportunityItem deal,
   required OpportunityStageItem target,
+  ClientPoFilePicker? pickFile,
 }) async {
   final repo = ref.read(crmRepositoryProvider);
   var quotes = await repo.quotations(opportunityId: deal.id);
@@ -106,8 +109,20 @@ Future<bool> showPassToTechMeeting(
   }
   final plan = await showDialog<_MeetingPlan>(
     context: context,
-    builder: (context) =>
-        _MeetingDialog(po: withPo!.poNumber ?? '', target: target),
+    builder: (context) => _MeetingDialog(
+      po: withPo!,
+      target: target,
+      pickFile: pickFile ?? pickClientPoFile,
+      upload: (file) async {
+        await repo.uploadClientPoFile(
+          quotationId: withPo!.id,
+          bytes: file.bytes,
+          filename: file.name,
+        );
+        final fresh = await repo.quotations(opportunityId: deal.id);
+        return fresh.where((q) => q.id == withPo!.id).firstOrNull ?? withPo!;
+      },
+    ),
   );
   if (plan == null) return false;
   try {
@@ -137,10 +152,17 @@ class _MeetingPlan {
 }
 
 class _MeetingDialog extends StatefulWidget {
-  const _MeetingDialog({required this.po, required this.target});
+  const _MeetingDialog({
+    required this.po,
+    required this.target,
+    required this.pickFile,
+    required this.upload,
+  });
 
-  final String po;
+  final KildeQuote po;
   final OpportunityStageItem target;
+  final ClientPoFilePicker pickFile;
+  final Future<KildeQuote> Function(ClientPoFile file) upload;
 
   @override
   State<_MeetingDialog> createState() => _MeetingDialogState();
@@ -148,6 +170,11 @@ class _MeetingDialog extends StatefulWidget {
 
 class _MeetingDialogState extends State<_MeetingDialog> {
   DateTime? _date;
+  late KildeQuote _po = widget.po;
+  var _uploading = false;
+  String? _problem;
+
+  bool get _hasFile => (_po.poFile ?? '').isNotEmpty;
 
   Future<void> _pick() async {
     final now = DateTime.now();
@@ -160,36 +187,114 @@ class _MeetingDialogState extends State<_MeetingDialog> {
     if (day != null && mounted) setState(() => _date = day);
   }
 
+  Future<void> _uploadFile() async {
+    setState(() {
+      _problem = null;
+    });
+    final ClientPoFile? file;
+    try {
+      file = await widget.pickFile();
+    } on Object {
+      setState(() => _problem = 'Elige un PDF, JPG o PNG.');
+      return;
+    }
+    if (file == null || !mounted) return;
+    setState(() => _uploading = true);
+    try {
+      final fresh = await widget.upload(file);
+      if (!mounted) return;
+      setState(() => _po = fresh);
+    } on Object catch (error) {
+      if (mounted) setState(() => _problem = userFacingErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final date = _date;
+    final ok = NereusTokens.readable(context, NereusTokens.emerald);
+    final warn = NereusTokens.readable(context, NereusTokens.amber);
     return AlertDialog(
       title: Text('Pasar a ${widget.target.name}'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('OC ${widget.po} registrada.'),
-          const SizedBox(height: 12),
-          const Text('Fecha de la reunión (opcional)'),
-          const SizedBox(height: 6),
-          OutlinedButton.icon(
-            onPressed: _pick,
-            icon: const Icon(Icons.event_outlined, size: 18),
-            label: Text(
-              date == null ? 'Elegir fecha' : NereusFormat.date(date),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('OC ${_po.poNumber ?? ''} registrada.'),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  _hasFile ? Icons.check_circle_outline : Icons.warning_amber,
+                  size: 18,
+                  color: _hasFile ? ok : warn,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _hasFile
+                        ? 'Archivo de la OC adjunto.'
+                        : 'Falta subir el archivo de la OC (PDF o imagen).',
+                    style: TextStyle(
+                      color: _hasFile ? ok : warn,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _uploading ? null : _uploadFile,
+              icon: _uploading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.upload_file, size: 18),
+              label: Text(
+                _hasFile ? 'Cambiar archivo' : 'Subir archivo de la OC',
+              ),
+            ),
+            if (_problem != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  _problem!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            const SizedBox(height: 16),
+            const Text('Fecha de la reunión (opcional)'),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: _pick,
+              icon: const Icon(Icons.event_outlined, size: 18),
+              label: Text(
+                date == null ? 'Elegir fecha' : NereusFormat.date(date),
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _MeetingPlan(date)),
-          child: const Text('Pasar de etapa'),
+        Tooltip(
+          message: _hasFile ? '' : 'Sube primero el archivo de la OC',
+          child: FilledButton(
+            onPressed: _hasFile
+                ? () => Navigator.pop(context, _MeetingPlan(date))
+                : null,
+            child: const Text('Pasar de etapa'),
+          ),
         ),
       ],
     );

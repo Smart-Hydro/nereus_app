@@ -14,6 +14,8 @@ import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_tech_meeting.dart';
+import 'package:nereus_app/features/crm/presentation/client_po_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_screen.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_screen.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
@@ -453,6 +455,71 @@ void main() {
     expect(find.text('Crear cotización'), findsOneWidget);
     expect(find.text('Adjuntar PDF'), findsOneWidget);
     expect(find.text('Después'), findsOneWidget);
+  });
+
+  testWidgets('sin el archivo de la OC no se pasa a la reunión', (
+    tester,
+  ) async {
+    late ProviderContainer container;
+    var moved = false;
+    container = await pump(
+      tester,
+      Consumer(
+        builder: (context, ref, _) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () async {
+                final repo = ref.read(crmRepositoryProvider);
+                final deal = await repo.retrieve('opp-2');
+                final stages = await repo.stages();
+                final target = techMeetingStage(stages)!;
+                moved = await showPassToTechMeeting(
+                  context,
+                  ref,
+                  deal: deal,
+                  target: target,
+                  pickFile: () async => const ClientPoFile(
+                    name: 'oc-77.pdf',
+                    bytes: [1, 2, 3],
+                  ),
+                );
+              },
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final repo = container.read(crmRepositoryProvider);
+    await repo.quoteAction('q-1051', 'approve_discount');
+    await repo.closeRfi('rfi-1');
+    await repo.quoteAction('q-1051', 'send');
+    await repo.quoteAction('q-1051', 'accept');
+    await repo.registerClientPo(
+      quotationId: 'q-1051',
+      number: 'OC-77',
+      receivedOn: '2026-12-18',
+      netAmount: '1000',
+    );
+
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Falta subir el archivo de la OC (PDF o imagen).'),
+      findsOneWidget,
+    );
+    // Sin archivo, el botón para pasar de etapa está apagado.
+    final pass = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Pasar de etapa'),
+    );
+    expect(pass.onPressed, isNull);
+
+    await tester.tap(find.text('Subir archivo de la OC'));
+    await tester.pumpAndSettle();
+    expect(find.text('Archivo de la OC adjunto.'), findsOneWidget);
+    await tester.tap(find.text('Pasar de etapa'));
+    await tester.pumpAndSettle();
+    expect(moved, isTrue);
   });
 
   testWidgets('mover a la reunión técnico-comercial sin OC la pide', (
