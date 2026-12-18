@@ -10,12 +10,19 @@ Future<bool?> showOpportunitySurvey(
   required String surveyId,
   String? clientId,
 }) {
+  final parent = context;
   Widget form(BuildContext context, ValueChanged<bool> setDirty) {
     return LevantamientoFillScreen(
       surveyId: surveyId,
       clientId: clientId,
       onDirtyChanged: setDirty,
       onSaved: () => Navigator.of(context).pop(true),
+      // Otro punto de captación: se cierra este y se abre el nuevo.
+      onOpenSurvey: (id) {
+        Navigator.of(context).pop(true);
+        if (!parent.mounted) return;
+        showOpportunitySurvey(parent, surveyId: id, clientId: clientId);
+      },
     );
   }
 

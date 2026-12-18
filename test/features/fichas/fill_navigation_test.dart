@@ -279,4 +279,51 @@ void main() {
 
     expect(await repo.responses(surveyId: survey.id), hasLength(2));
   });
+
+  testWidgets('desde una oportunidad se agrega otro punto de captación', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = FixtureStore.seeded();
+    final repo = FixtureLevantamientoRepository(store);
+    final survey = await repo.publish(
+      title: 'Levantamiento Kilde',
+      questions: kildeFormQuestions,
+      clientId: '2',
+      plantId: 'p',
+    );
+    store.surveys[survey.id]!['opportunity_id'] = 'opp-1';
+    String? opened;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+          fixtureStoreProvider.overrideWithValue(store),
+          levantamientoRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => LevantamientoFillScreen(
+                  surveyId: survey.id,
+                  onSaved: () {},
+                  onOpenSurvey: (id) => opened = id,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Agregar otro punto de captación'));
+    await tester.pumpAndSettle();
+    expect(opened, isNotNull);
+  });
 }

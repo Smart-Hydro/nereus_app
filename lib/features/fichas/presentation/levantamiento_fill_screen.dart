@@ -40,6 +40,7 @@ class LevantamientoFillScreen extends ConsumerStatefulWidget {
     this.clientId,
     this.onSaved,
     this.onDirtyChanged,
+    this.onOpenSurvey,
   });
 
   final String surveyId;
@@ -47,6 +48,10 @@ class LevantamientoFillScreen extends ConsumerStatefulWidget {
 
   /// Si se pasa, se llama en vez de navegar tras guardar (uso embebido).
   final VoidCallback? onSaved;
+
+  /// Uso embebido: abre otro levantamiento de la misma oportunidad (otro punto
+  /// de captación). Sin él no se ofrece agregar puntos.
+  final ValueChanged<String>? onOpenSurvey;
 
   /// Avisa cuando hay respuestas sin guardar (`true`) o cuando se guardan (`false`).
   final ValueChanged<bool>? onDirtyChanged;
@@ -246,6 +251,14 @@ class _LevantamientoFillScreenState
                   onPressed: _startNewPass,
                   icon: const Icon(LucideIcons.copyPlus, size: 16),
                   label: const Text('Nueva pasada'),
+                ),
+              if (_loaded &&
+                  widget.onOpenSurvey != null &&
+                  (detail.value?.opportunityId ?? '').isNotEmpty)
+                OutlinedButton.icon(
+                  onPressed: () => _addPoint(detail.value!),
+                  icon: const Icon(LucideIcons.plus, size: 16),
+                  label: const Text('Agregar otro punto de captación'),
                 ),
               LevantamientoPdfButton(surveyId: widget.surveyId),
             ],
@@ -493,6 +506,40 @@ class _LevantamientoFillScreenState
       }
     });
     return valid;
+  }
+
+  /// Otro punto de captación de la misma oportunidad: crea su levantamiento y
+  /// lo abre. Lo ya llenado aquí debe estar guardado.
+  Future<void> _addPoint(Levantamiento current) async {
+    if (_dirty) {
+      showFriendlyError(
+        context,
+        const ApiError(
+          message:
+              'Guarda este levantamiento antes de agregar otro punto de '
+              'captación.',
+        ),
+      );
+      return;
+    }
+    try {
+      final opportunityId = current.opportunityId ?? '';
+      final all = await ref.read(levantamientoRepositoryProvider).list();
+      final count = all.where((s) => s.opportunityId == opportunityId).length;
+      final base = current.title.split(' · Punto ').first;
+      final id = await ref
+          .read(crmRepositoryProvider)
+          .openLevantamiento(
+            opportunityId: opportunityId,
+            title: '$base · Punto ${count + 1}',
+          );
+      ref
+        ..invalidate(levantamientosProvider)
+        ..invalidate(opportunityDetailProvider(opportunityId));
+      if (mounted) widget.onOpenSurvey?.call(id);
+    } on Object catch (error) {
+      if (mounted) showFriendlyError(context, error);
+    }
   }
 
   /// Otra visita al mismo punto: parte de lo último respondido y se guarda

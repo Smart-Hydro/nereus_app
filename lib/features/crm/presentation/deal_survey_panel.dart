@@ -222,11 +222,7 @@ class DealSurveyPanel extends ConsumerWidget {
                       number: surveys.length + 1,
                     ),
                     icon: const Icon(Icons.add, size: 16),
-                    label: Text(
-                      total > 1 && surveys.length < total
-                          ? 'Agregar levantamiento (punto ${surveys.length + 1})'
-                          : 'Agregar otro levantamiento',
-                    ),
+                    label: const Text('Agregar otro punto de captación'),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _link(context, ref),
