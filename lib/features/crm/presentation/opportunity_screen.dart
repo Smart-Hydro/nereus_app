@@ -19,6 +19,8 @@ import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.da
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 import 'package:nereus_app/features/crm/presentation/deal_progress_hero.dart';
 import 'package:nereus_app/features/crm/presentation/deal_survey_panel.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/features/crm/presentation/deal_tasks_board.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_client_card.dart';
@@ -95,6 +97,27 @@ class OpportunityScreen extends ConsumerWidget {
             await reload();
           }
           return;
+        }
+      }
+      if (deal != null) {
+        final quoteTarget = quoteTargetStage(stages.value ?? const [], deal);
+        if (quoteTarget != null && quoteTarget.id == stageId) {
+          if (await showPassToQuote(
+            context,
+            ref,
+            deal: deal,
+            target: quoteTarget,
+          )) {
+            await reload();
+          }
+          return;
+        }
+        if (movingToQuoteOrBeyond(stages.value ?? const [], stageId)) {
+          final surveys = await ref.read(levantamientosProvider.future);
+          if (completedSurveyOf(deal, surveys) == null) {
+            if (context.mounted) await showNoSurveyDialog(context);
+            return;
+          }
         }
       }
       String? lostReasonId;

@@ -19,7 +19,9 @@ import 'package:nereus_app/features/crm/presentation/quote_status_chip.dart';
 import 'package:nereus_app/features/crm/domain/quote_file.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/nubox_import_dialog.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 
 class OpportunityQuotesPanel extends ConsumerWidget {
@@ -36,6 +38,10 @@ class OpportunityQuotesPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final quotes = ref.watch(opportunityQuotesProvider(deal.id));
     final demo = ref.watch(dataModeProvider) == NereusDataMode.fixture;
+    final survey = completedSurveyOf(
+      deal,
+      ref.watch(levantamientosProvider).value ?? const [],
+    );
     final rows = quotes.value ?? const <KildeQuote>[];
     final text = Theme.of(context).textTheme;
     final ink = NereusTokens.text(context);
@@ -48,10 +54,20 @@ class OpportunityQuotesPanel extends ConsumerWidget {
       runSpacing: 8,
       children: [
         if (canWrite)
-          FilledButton.icon(
-            onPressed: () => showQuoteCreateDialog(context, ref, deal: deal),
-            icon: const Icon(KildeIcons.newQuote, size: 16),
-            label: const Text('Crear cotización'),
+          Tooltip(
+            message: survey == null ? noSurveyQuoteMessage : '',
+            child: FilledButton.icon(
+              onPressed: survey == null
+                  ? () => showNoSurveyDialog(context)
+                  : () => showQuoteCreateDialog(
+                      context,
+                      ref,
+                      deal: deal,
+                      survey: survey,
+                    ),
+              icon: const Icon(KildeIcons.newQuote, size: 16),
+              label: const Text('Crear cotización'),
+            ),
           ),
         // Sin restricción de rol por ahora: todos pueden subir el PDF.
         OutlinedButton.icon(

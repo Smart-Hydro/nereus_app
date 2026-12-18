@@ -21,7 +21,9 @@ import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_flow.dart';
 import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_agenda.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_indicators_view.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_map.dart';
 import 'package:nereus_app/features/crm/presentation/lead_file_search.dart';
@@ -198,6 +200,27 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
           await _reload();
         }
         return;
+      }
+    }
+    if (deal != null) {
+      final quoteTarget = quoteTargetStage(stages, deal);
+      if (quoteTarget != null && quoteTarget.id == stageId) {
+        if (await showPassToQuote(
+          context,
+          ref,
+          deal: deal,
+          target: quoteTarget,
+        )) {
+          await _reload();
+        }
+        return;
+      }
+      if (movingToQuoteOrBeyond(stages, stageId)) {
+        final surveys = await ref.read(levantamientosProvider.future);
+        if (completedSurveyOf(deal, surveys) == null) {
+          if (mounted) await showNoSurveyDialog(context);
+          return;
+        }
       }
     }
     String? lostReasonId;

@@ -18,9 +18,15 @@ import 'package:nereus_app/features/crm/presentation/opportunity_screen.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_screen.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
 void main() {
-  Future<ProviderContainer> pump(WidgetTester tester, Widget screen) async {
+  Future<ProviderContainer> pump(
+    WidgetTester tester,
+    Widget screen, {
+    String? completedSurveyOf,
+  }) async {
     tester.view.physicalSize = const Size(1600, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -28,9 +34,28 @@ void main() {
       overrides: [
         dataModeProvider.overrideWithValue(NereusDataMode.fixture),
         sessionProvider.overrideWith(_AdminSession.new),
+        if (completedSurveyOf != null)
+          levantamientosProvider.overrideWith(
+            (ref) async => [
+              Levantamiento(
+                id: 'sv-$completedSurveyOf',
+                title: 'Levantamiento',
+                isCompleted: true,
+                opportunityId: completedSurveyOf,
+              ),
+            ],
+          ),
       ],
     );
     addTearDown(container.dispose);
+    if (completedSurveyOf != null) {
+      await container
+          .read(crmRepositoryProvider)
+          .openLevantamiento(
+            opportunityId: completedSurveyOf,
+            title: 'Levantamiento',
+          );
+    }
     final router = GoRouter(
       routes: [GoRoute(path: '/', builder: (_, _) => screen)],
     );
@@ -161,6 +186,7 @@ void main() {
     final container = await pump(
       tester,
       const OpportunityScreen(opportunityId: 'opp-4'),
+      completedSurveyOf: 'opp-4',
     );
     final repo = container.read(crmRepositoryProvider);
 
@@ -181,6 +207,20 @@ void main() {
     final rows = await repo.quotations(opportunityId: 'opp-4');
     expect(rows.map((row) => row.observation), contains('Sensor'));
     expect(find.textContaining('COT-'), findsWidgets);
+  });
+
+  testWidgets('no se puede cotizar una oportunidad sin levantamiento', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-4'));
+    await tester.tap(find.text('Crear cotización').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Falta el levantamiento'), findsOneWidget);
+    expect(
+      find.textContaining('No se puede cotizar sin levantamiento'),
+      findsOneWidget,
+    );
+    expect(find.byType(Dialog).evaluate().length, 1);
   });
 
   testWidgets('la ficha no ofrece mover a una etapa oculta', (tester) async {
