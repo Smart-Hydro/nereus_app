@@ -197,3 +197,15 @@ final kildeEvidenceQuestions = [
   for (final q in kildeFormQuestions)
     if (q.group == _evidencias) q,
 ];
+
+/// Preguntas de un levantamiento Kilde antiguo con la sección de evidencias
+/// (imágenes y documentos) al final. Null si no es del formulario Kilde o si
+/// ya la tiene: los levantamientos creados antes copiaron la plantilla sin ella.
+List<LevantamientoQuestion>? withKildeEvidence(
+  List<LevantamientoQuestion> questions,
+) {
+  final ids = {for (final q in questions) q.id};
+  final isKilde = ids.contains('ejecutivo') && ids.contains('cliente_empresa');
+  if (!isKilde || ids.contains(kildeEvidenceQuestions.first.id)) return null;
+  return [...questions, ...kildeEvidenceQuestions];
+}

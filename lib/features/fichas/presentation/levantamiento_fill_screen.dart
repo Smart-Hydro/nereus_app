@@ -19,6 +19,7 @@ import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
+import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/presentation/ficha_ui.dart';
@@ -114,6 +115,7 @@ class _LevantamientoFillScreenState
   }
 
   Future<void> _loadPrevious() async {
+    await _addEvidenceQuestions();
     try {
       final all = await ref
           .read(levantamientoRepositoryProvider)
@@ -134,6 +136,25 @@ class _LevantamientoFillScreenState
       // Sin respuesta previa legible, se llena desde cero.
     }
     if (mounted) setState(() => _loaded = true);
+  }
+
+  /// Los levantamientos Kilde creados antes no traen las preguntas de
+  /// imágenes y documentos: se agregan al final, sin tocar lo ya respondido.
+  Future<void> _addEvidenceQuestions() async {
+    try {
+      final repo = ref.read(levantamientoRepositoryProvider);
+      final survey = await repo.retrieve(widget.surveyId);
+      final upgraded = withKildeEvidence(survey.questions);
+      if (upgraded == null) return;
+      await repo.save(
+        id: survey.id,
+        title: survey.title,
+        questions: upgraded,
+      );
+      ref.invalidate(levantamientoDetailProvider(widget.surveyId));
+    } on Object {
+      // Si no se puede actualizar, el formulario sigue con sus preguntas.
+    }
   }
 
   @override
