@@ -174,20 +174,8 @@ final kildeFormQuestions = <LevantamientoQuestion>[
   ),
   _q(
     _evidencias,
-    'fotos_punto_captacion',
-    'Fotos del punto de captación',
-    type: LevantamientoQuestionType.image,
-  ),
-  _q(
-    _evidencias,
-    'fotos_instalacion',
-    'Fotos del lugar de instalación y del tablero eléctrico',
-    type: LevantamientoQuestionType.image,
-  ),
-  _q(
-    _evidencias,
-    'documentos',
-    'Documentos (resolución DGA, planos u otros)',
+    'evidencias',
+    'Evidencias: fotos, documentos, planos o lo que quieras adjuntar',
     type: LevantamientoQuestionType.file,
   ),
 ];
@@ -198,14 +186,39 @@ final kildeEvidenceQuestions = [
     if (q.group == _evidencias) q,
 ];
 
-/// Preguntas de un levantamiento Kilde antiguo con la sección de evidencias
-/// (imágenes y documentos) al final. Null si no es del formulario Kilde o si
-/// ya la tiene: los levantamientos creados antes copiaron la plantilla sin ella.
+/// Preguntas de evidencia de la primera versión (una por tipo de archivo).
+/// Se reemplazan por el espacio libre `evidencias`; sus respuestas se juntan.
+const legacyEvidenceIds = [
+  'fotos_punto_captacion',
+  'fotos_instalacion',
+  'documentos',
+];
+
+/// Pone el espacio libre de evidencias al final de un levantamiento Kilde y
+/// quita las preguntas de evidencia antiguas. Null si no es del formulario
+/// Kilde o si ya lo tiene: los levantamientos creados antes copiaron la
+/// plantilla sin él.
 List<LevantamientoQuestion>? withKildeEvidence(
   List<LevantamientoQuestion> questions,
 ) {
   final ids = {for (final q in questions) q.id};
   final isKilde = ids.contains('ejecutivo') && ids.contains('cliente_empresa');
   if (!isKilde || ids.contains(kildeEvidenceQuestions.first.id)) return null;
-  return [...questions, ...kildeEvidenceQuestions];
+  return [
+    for (final q in questions)
+      if (!legacyEvidenceIds.contains(q.id)) q,
+    ...kildeEvidenceQuestions,
+  ];
+}
+
+/// Junta en `evidencias` los archivos que se subieron en las preguntas de
+/// evidencia antiguas, para no perderlos al pasar al espacio libre.
+List<String> mergedEvidenceUrls(Map<String, Object?> answers) {
+  final urls = <String>[];
+  for (final key in [kildeEvidenceQuestions.first.id, ...legacyEvidenceIds]) {
+    for (final url in fileAnswerUrls(answers[key])) {
+      if (!urls.contains(url)) urls.add(url);
+    }
+  }
+  return urls;
 }

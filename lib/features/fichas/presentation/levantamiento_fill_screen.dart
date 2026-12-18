@@ -130,6 +130,8 @@ class _LevantamientoFillScreenState
       if (latest != null) {
         _responseId = latest.id;
         _answers.addAll(latest.answers);
+        final merged = mergedEvidenceUrls(latest.answers);
+        if (merged.isNotEmpty) _answers['evidencias'] = merged;
         _contact.text = latest.contact ?? '';
       }
     } on Object {

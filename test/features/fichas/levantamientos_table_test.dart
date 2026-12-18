@@ -87,7 +87,7 @@ void main() {
 
   test('el formulario oficial sigue la planilla de levantamiento', () {
     // 37 preguntas hoy; el formulario sigue en ajuste (WIP) con la planilla.
-    expect(kildeFormQuestions, hasLength(40));
+    expect(kildeFormQuestions, hasLength(38));
     final required = {
       for (final q in kildeFormQuestions)
         if (q.required) q.id,

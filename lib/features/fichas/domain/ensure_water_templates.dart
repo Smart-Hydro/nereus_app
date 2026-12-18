@@ -98,17 +98,17 @@ Future<void> ensureWaterTemplates({
         }
         handled.add(kildeFormName);
       }
-      // La plantilla Kilde que ya existía no tiene las preguntas de evidencia
-      // (imágenes y documentos): se agregan una sola vez, sin tocar el resto.
+      // La plantilla Kilde que ya existía no tiene el espacio libre de
+      // evidencias: se agrega una sola vez, sin tocar el resto.
       final kilde = templates.where((t) => t.name == kildeFormName).firstOrNull;
-      if (kilde != null &&
-          !kilde.questions.any(
-            (q) => q.id == kildeEvidenceQuestions.first.id,
-          )) {
+      final upgraded = kilde == null
+          ? null
+          : withKildeEvidence(kilde.questions);
+      if (kilde != null && upgraded != null) {
         await levantamientos.saveTemplate(
           id: kilde.id,
           name: kilde.name,
-          questions: [...kilde.questions, ...kildeEvidenceQuestions],
+          questions: upgraded,
         );
       }
       if (prefs != null && handled.isNotEmpty) {
