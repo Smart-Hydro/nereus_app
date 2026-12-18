@@ -41,66 +41,72 @@ Uint8List levantamientoToXlsx({
     out.appendRow([TextCellValue(label), TextCellValue(value)]);
   }
   out.appendRow([TextCellValue('')]);
-  final headerRow = out.maxRows;
-  out.appendRow([
-    TextCellValue('Sección'),
-    TextCellValue('Pregunta'),
-    TextCellValue('Respuesta'),
-  ]);
-  for (var c = 0; c < 3; c++) {
-    out
-            .cell(
-              CellIndex.indexByColumnRow(columnIndex: c, rowIndex: headerRow),
-            )
-            .cellStyle =
-        head();
-  }
   out
-    ..setColumnWidth(0, 30)
-    ..setColumnWidth(1, 52)
-    ..setColumnWidth(2, 60);
+    ..setColumnWidth(0, 54)
+    ..setColumnWidth(1, 62);
+  void styleRow(int row, CellStyle style) {
+    for (var c = 0; c < 2; c++) {
+      out
+              .cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: row))
+              .cellStyle =
+          style;
+    }
+  }
 
   final evidence = <(String, String, String)>[];
   for (final (group, questions) in levantamientoGroups(survey.questions)) {
+    // Título de la sección y debajo sus campos.
+    final titleRow = out.maxRows;
+    out.appendRow([TextCellValue(group), TextCellValue('')]);
+    styleRow(titleRow, head());
     for (final q in questions) {
       final value = answers[q.id];
       final isFile =
           q.type == LevantamientoQuestionType.image ||
           q.type == LevantamientoQuestionType.file;
+      Object answer;
       if (isFile) {
         final urls = fileAnswerUrls(value);
         for (final url in urls) {
           evidence.add((q.label, fileNameOfUrl(url), url));
         }
-        out.appendRow([
-          TextCellValue(group),
-          TextCellValue(q.label),
-          TextCellValue(
-            urls.isEmpty
-                ? '—'
-                : '${urls.length} archivo${urls.length == 1 ? '' : 's'} '
-                      '(ver hoja Evidencias)',
-          ),
-        ]);
-        continue;
+        answer = urls.isEmpty
+            ? '—'
+            : '${urls.length} archivo${urls.length == 1 ? '' : 's'} '
+                  '(ver hoja Evidencias)';
+      } else {
+        final isNumber =
+            q.type == LevantamientoQuestionType.number ||
+            q.type == LevantamientoQuestionType.decimal ||
+            q.type == LevantamientoQuestionType.integer;
+        final number = isBlank(value) || !isNumber
+            ? null
+            : num.tryParse('$value');
+        answer = number ?? levantamientoAnswerText(q, value);
       }
-      final isNumber =
-          q.type == LevantamientoQuestionType.number ||
-          q.type == LevantamientoQuestionType.decimal ||
-          q.type == LevantamientoQuestionType.integer;
-      final number = isBlank(value) || !isNumber
-          ? null
-          : num.tryParse('$value');
+      final row = out.maxRows;
       out.appendRow([
-        TextCellValue(group),
         TextCellValue(q.label),
-        switch (number) {
-          int() => IntCellValue(number),
-          double() => DoubleCellValue(number),
-          _ => TextCellValue(levantamientoAnswerText(q, value)),
+        switch (answer) {
+          int() => IntCellValue(answer),
+          double() => DoubleCellValue(answer),
+          _ => TextCellValue('$answer'),
         },
       ]);
+      out
+          .cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: row))
+          .cellStyle = CellStyle(
+        fontColorHex: ExcelColor.fromHexString('#5D6672'),
+        textWrapping: TextWrapping.WrapText,
+      );
+      out
+          .cell(CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: row))
+          .cellStyle = CellStyle(
+        horizontalAlign: HorizontalAlign.Left,
+        textWrapping: TextWrapping.WrapText,
+      );
     }
+    out.appendRow([TextCellValue('')]);
   }
 
   final files = book['Evidencias'];
