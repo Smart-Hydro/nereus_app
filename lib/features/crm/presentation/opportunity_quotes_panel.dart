@@ -57,10 +57,14 @@ class OpportunityQuotesPanel extends ConsumerWidget {
       children: [
         if (canWrite)
           Tooltip(
-            message: blocked ? noSurveyQuoteMessage : '',
+            message: blocked ? noSurveyMessageFor(deal, surveys) : '',
             child: FilledButton.icon(
               onPressed: blocked
-                  ? () => showNoSurveyDialog(context)
+                  ? () => showNoSurveyDialog(
+                      context,
+                      deal: deal,
+                      surveys: surveys,
+                    )
                   : () => showQuoteCreateDialog(
                       context,
                       ref,
@@ -74,7 +78,7 @@ class OpportunityQuotesPanel extends ConsumerWidget {
         // Sin restricción de rol por ahora: todos pueden subir el PDF.
         OutlinedButton.icon(
           onPressed: blocked
-              ? () => showNoSurveyDialog(context)
+              ? () => showNoSurveyDialog(context, deal: deal, surveys: surveys)
               : () => startNuboxImport(context, ref, deal: deal),
           icon: const Icon(KildeIcons.pdf, size: 16),
           label: const Text('Subir cotización (PDF)'),

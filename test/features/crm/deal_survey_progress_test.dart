@@ -59,4 +59,25 @@ void main() {
       DealSurveyState.pending,
     );
   });
+
+  test('con varios puntos se cuentan los levantamientos completos', () {
+    const deal = OpportunityItem(id: 'o', title: 'x', pointsCount: 3);
+    Levantamiento survey(String id, bool done) =>
+        Levantamiento(id: id, title: id, isCompleted: done, opportunityId: 'o');
+    final partial = dealSurveyProgress(
+      deal,
+      [survey('a', true), survey('b', false)],
+      const [],
+    );
+    expect(partial.state, DealSurveyState.pending);
+    expect(partial.done, 1);
+    expect(partial.total, 3);
+    final all = dealSurveyProgress(
+      deal,
+      [survey('a', true), survey('b', true), survey('c', true)],
+      const [],
+    );
+    expect(all.state, DealSurveyState.done);
+    expect(all.done, 3);
+  });
 }

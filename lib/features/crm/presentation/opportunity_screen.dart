@@ -144,7 +144,8 @@ class OpportunityScreen extends ConsumerWidget {
               .read(levantamientoRepositoryProvider)
               .list();
           if (surveyMissing(deal, surveys)) {
-            if (context.mounted) await showNoSurveyDialog(context);
+            if (context.mounted)
+              await showNoSurveyDialog(context, deal: deal, surveys: surveys);
             return;
           }
         }

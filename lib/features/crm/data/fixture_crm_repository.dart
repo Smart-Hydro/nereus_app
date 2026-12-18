@@ -1855,7 +1855,12 @@ class FixtureCrmRepository extends CrmRepository {
     bool? resolutionMeetingDone,
   }) async {
     final index = _opportunities.indexWhere((item) => item.id == opportunityId);
-    final surveyId = 'sv-$opportunityId';
+    // El primero conserva el id de siempre; los siguientes (otros puntos de
+    // captación) llevan un número, porque una oportunidad puede tener varios.
+    final first = index < 0 || (_opportunities[index].surveyId ?? '').isEmpty;
+    final surveyId = first
+        ? 'sv-$opportunityId'
+        : 'sv-$opportunityId-${DateTime.now().microsecondsSinceEpoch}';
     if (index >= 0) {
       _opportunities[index] = _touch(
         _opportunities[index],

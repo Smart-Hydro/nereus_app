@@ -8,6 +8,7 @@ import 'package:nereus_app/core/theme/kilde_icons.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_survey_panel.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
@@ -37,14 +38,21 @@ class DealSurveyPanel extends ConsumerWidget {
     await onChanged();
   }
 
-  Future<void> _register(BuildContext context, WidgetRef ref) async {
+  Future<void> _register(
+    BuildContext context,
+    WidgetRef ref, {
+    int number = 1,
+  }) async {
     try {
       final id = await ref
           .read(crmRepositoryProvider)
           .openLevantamiento(
             opportunityId: deal.id,
-            title: 'Levantamiento ${deal.title}',
+            title: number <= 1
+                ? 'Levantamiento ${deal.title}'
+                : 'Levantamiento ${deal.title} · Punto $number',
           );
+      ref.invalidate(levantamientosProvider);
       await onChanged();
       if (context.mounted) await _open(context, id);
     } on Object catch (error) {
@@ -118,16 +126,11 @@ class DealSurveyPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tone = NereusTokens.readable(context, NereusTokens.hydroBlue);
     final muted = NereusTokens.text(context).withValues(alpha: 0.7);
-    final surveyId = deal.surveyId ?? '';
-    final has = surveyId.isNotEmpty;
-    final survey = has
-        ? ref
-              .watch(levantamientosProvider)
-              .value
-              ?.where((s) => s.id == surveyId)
-              .firstOrNull
-        : null;
-    final done = survey?.isCompleted ?? false;
+    final all = ref.watch(levantamientosProvider).value ?? const [];
+    final surveys = surveysOfDeal(deal, all);
+    final has = surveys.isNotEmpty || (deal.surveyId ?? '').isNotEmpty;
+    final total = requiredSurveys(deal);
+    final done = completedSurveyCount(deal, all);
     return GlassCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -145,12 +148,14 @@ class DealSurveyPanel extends ConsumerWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                'Levantamiento',
+                surveys.length > 1 || total > 1
+                    ? 'Levantamientos'
+                    : 'Levantamiento',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              if (has) ...[
+              if (has && total > 1) ...[
                 const SizedBox(width: 10),
-                _State(done: done),
+                _Count(done: done, total: total),
               ],
             ],
           ),
@@ -158,9 +163,13 @@ class DealSurveyPanel extends ConsumerWidget {
           _VisitRow(visit: _scheduledVisit(ref)),
           if (!has) ...[
             Text(
-              'Todavía no se registra el levantamiento de esta oportunidad. '
-              'Regístralo para llenar el formulario en terreno, o elige uno '
-              'que ya exista.',
+              total > 1
+                  ? 'Esta oportunidad tiene $total puntos de captación: se '
+                        'registra un levantamiento por cada uno. Empieza por '
+                        'el primero o elige uno que ya exista.'
+                  : 'Todavía no se registra el levantamiento de esta '
+                        'oportunidad. Regístralo para llenar el formulario en '
+                        'terreno, o elige uno que ya exista.',
               style: TextStyle(color: muted, height: 1.4),
             ),
             if (canWrite) ...[
@@ -183,35 +192,152 @@ class DealSurveyPanel extends ConsumerWidget {
               ),
             ],
           ] else ...[
-            Text(
-              survey?.title ?? 'Levantamiento ${deal.title}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            if (survey != null)
-              Text(
-                survey.createdAt == null
-                    ? ''
-                    : 'creado ${NereusFormat.date(survey.createdAt)}',
-                style: TextStyle(color: muted, fontSize: 12.5),
+            if (surveys.isEmpty)
+              _SurveyRow(
+                deal: deal,
+                surveyId: deal.surveyId!,
+                title: 'Levantamiento ${deal.title}',
+                done: false,
+                onOpen: () => _open(context, deal.surveyId!),
               ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => _open(context, surveyId),
-                  icon: const Icon(Icons.assignment_outlined, size: 16),
-                  label: Text(done ? 'Ver formulario' : 'Abrir formulario'),
-                ),
-                LevantamientoPdfButton(
-                  surveyId: surveyId,
-                  opportunityTitle: deal.title,
-                ),
-              ],
-            ),
+            for (final survey in surveys)
+              _SurveyRow(
+                deal: deal,
+                surveyId: survey.id,
+                title: survey.title,
+                done: survey.isCompleted,
+                created: survey.createdAt,
+                onOpen: () => _open(context, survey.id),
+              ),
+            if (canWrite) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _register(
+                      context,
+                      ref,
+                      number: surveys.length + 1,
+                    ),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(
+                      total > 1 && surveys.length < total
+                          ? 'Agregar levantamiento (punto ${surveys.length + 1})'
+                          : 'Agregar otro levantamiento',
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _link(context, ref),
+                    icon: const Icon(Icons.link, size: 16),
+                    label: const Text('Elegir uno existente'),
+                  ),
+                ],
+              ),
+            ],
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Un levantamiento de la oportunidad (un punto de captación).
+class _SurveyRow extends StatelessWidget {
+  const _SurveyRow({
+    required this.deal,
+    required this.surveyId,
+    required this.title,
+    required this.done,
+    required this.onOpen,
+    this.created,
+  });
+
+  final OpportunityItem deal;
+  final String surveyId;
+  final String title;
+  final bool done;
+  final DateTime? created;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = NereusTokens.text(context).withValues(alpha: 0.7);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: NereusTokens.text(context).withValues(alpha: 0.035),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: NereusTokens.hairline(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              _State(done: done),
+            ],
+          ),
+          if (created != null)
+            Text(
+              'creado ${NereusFormat.date(created)}',
+              style: TextStyle(color: muted, fontSize: 12.5),
+            ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: onOpen,
+                icon: const Icon(Icons.assignment_outlined, size: 16),
+                label: Text(done ? 'Ver formulario' : 'Abrir formulario'),
+              ),
+              LevantamientoPdfButton(
+                surveyId: surveyId,
+                opportunityTitle: deal.title,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "2 de 5 puntos": avance de los levantamientos de la oportunidad.
+class _Count extends StatelessWidget {
+  const _Count({required this.done, required this.total});
+
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final complete = done >= total;
+    final color = complete ? NereusTokens.emerald : NereusTokens.amber;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        '$done de $total puntos',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: NereusTokens.readable(context, color),
+        ),
       ),
     );
   }

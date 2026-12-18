@@ -65,6 +65,11 @@ class _LevantamientoFillScreenState
 
   /// Respuesta ya guardada de este levantamiento: se muestra y se corrige.
   String? _responseId;
+
+  /// Pasadas ya guardadas de este levantamiento y si se está llenando una
+  /// nueva (se guarda como otra respuesta, sin pisar las anteriores).
+  var _passes = 0;
+  var _newPass = false;
   bool _loaded = false;
   bool _busy = false;
   bool _dirty = false;
@@ -132,6 +137,7 @@ class _LevantamientoFillScreenState
                 ),
               ))
               .lastOrNull;
+      _passes = all.length;
       if (latest != null) {
         _responseId = latest.id;
         _answers.addAll(latest.answers);
@@ -232,12 +238,26 @@ class _LevantamientoFillScreenState
             backTooltip: 'Volver a levantamientos',
             title: detail.value?.title ?? 'Levantamiento',
             actions: [
+              if (_loaded &&
+                  _passes > 0 &&
+                  !_newPass &&
+                  (detail.value?.status.toUpperCase() ?? '') == 'ACTIVE')
+                OutlinedButton.icon(
+                  onPressed: _startNewPass,
+                  icon: const Icon(LucideIcons.copyPlus, size: 16),
+                  label: const Text('Nueva pasada'),
+                ),
               LevantamientoPdfButton(surveyId: widget.surveyId),
             ],
-            subtitle: (detail.value?.opportunityId ?? '').isNotEmpty
-                ? 'Llénalo en terreno. Queda guardado en la oportunidad.'
-                : 'Llénalo en terreno. Lo que respondas se guarda en la ficha '
-                      'del cliente.',
+            subtitle: [
+              if ((detail.value?.opportunityId ?? '').isNotEmpty)
+                'Llénalo en terreno. Queda guardado en la oportunidad.'
+              else
+                'Llénalo en terreno. Lo que respondas se guarda en la ficha '
+                    'del cliente.',
+              if (_loaded && (_passes > 0 || _newPass))
+                'Pasada ${_newPass ? _passes + 1 : _passes}.',
+            ].join(' '),
           ),
           Expanded(
             child: AsyncBody(
@@ -475,6 +495,16 @@ class _LevantamientoFillScreenState
     return valid;
   }
 
+  /// Otra visita al mismo punto: parte de lo último respondido y se guarda
+  /// como una respuesta nueva, así queda el historial de pasadas.
+  void _startNewPass() {
+    setState(() {
+      _newPass = true;
+      _responseId = null;
+    });
+    _markDirty();
+  }
+
   Future<void> _submit(Levantamiento survey) async {
     // La empresa del levantamiento manda: el API rechaza cualquier otra.
     final clientId = survey.clientId ?? _clientId;
@@ -507,6 +537,8 @@ class _LevantamientoFillScreenState
           contact: _contact.text.trim(),
         );
         _responseId = saved.id;
+        _passes += 1;
+        _newPass = false;
       }
       ref.invalidate(levantamientosProvider);
       ref.invalidate(levantamientoRespuestasProvider);

@@ -83,4 +83,66 @@ void main() {
       isFalse,
     );
   });
+
+  group('varios puntos de captación', () {
+    const multi = OpportunityItem(
+      id: 'o',
+      title: 'x',
+      stageId: 'b',
+      pointsCount: 3,
+    );
+    Levantamiento survey(String id, {bool done = false}) => Levantamiento(
+      id: id,
+      title: id,
+      isCompleted: done,
+      opportunityId: 'o',
+    );
+
+    test('se pide un levantamiento completo por punto', () {
+      expect(requiredSurveys(multi), 3);
+      expect(requiredSurveys(deal), 1);
+      expect(
+        surveyMissing(multi, [
+          survey('a', done: true),
+          survey('b', done: true),
+        ]),
+        isTrue,
+      );
+      expect(
+        surveyMissing(multi, [
+          survey('a', done: true),
+          survey('b', done: true),
+          survey('c', done: true),
+        ]),
+        isFalse,
+      );
+    });
+
+    test('los levantamientos de otra oportunidad no cuentan', () {
+      const other = Levantamiento(
+        id: 'z',
+        title: 'z',
+        isCompleted: true,
+        opportunityId: 'otra',
+      );
+      expect(completedSurveyCount(multi, [other]), 0);
+    });
+
+    test('el aviso dice cuántos faltan', () {
+      final message = noSurveyMessageFor(multi, [survey('a', done: true)]);
+      expect(message, contains('3 puntos'));
+      expect(message, contains('1 de 3'));
+      expect(message, contains('faltan 2'));
+    });
+
+    test('quien no exige levantamiento puede cotizar igual', () {
+      const free = OpportunityItem(
+        id: 'o',
+        title: 'x',
+        pointsCount: 3,
+        requiresSurvey: false,
+      );
+      expect(surveyMissing(free, const []), isFalse);
+    });
+  });
 }

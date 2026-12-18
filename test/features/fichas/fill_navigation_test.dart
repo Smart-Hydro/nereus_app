@@ -214,4 +214,69 @@ void main() {
       expect(find.text('Maule'), findsOneWidget);
     },
   );
+
+  testWidgets('una nueva pasada se guarda aparte y conserva la anterior', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = FixtureStore.seeded();
+    final repo = FixtureLevantamientoRepository(store);
+    final survey = await repo.publish(
+      title: 'Levantamiento Kilde',
+      questions: kildeFormQuestions,
+      clientId: '2',
+      plantId: 'p',
+    );
+    await repo.submit(
+      surveyId: survey.id,
+      clientId: '2',
+      answers: {
+        'pozo': 'Pozo 1',
+        'caudal': '12',
+        'profundidad': '80',
+        'energia': 'Sí',
+        'conectividad': ['4G'],
+      },
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+          fixtureStoreProvider.overrideWithValue(store),
+          levantamientoRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => LevantamientoFillScreen(surveyId: survey.id),
+              ),
+              GoRoute(
+                path: '/levantamientos',
+                builder: (_, _) => const SizedBox(),
+              ),
+              GoRoute(
+                path: '/clients/:id',
+                builder: (_, _) => const SizedBox(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Pasada 1'), findsOneWidget);
+    await tester.tap(find.text('Nueva pasada'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Pasada 2'), findsOneWidget);
+    await tester.tap(find.text('Guardar en la ficha'));
+    await tester.pumpAndSettle();
+
+    expect(await repo.responses(surveyId: survey.id), hasLength(2));
+  });
 }

@@ -588,13 +588,17 @@ class _SurveyTag extends StatelessWidget {
         final color = NereusTokens.readable(context, NereusTokens.emerald);
         return _DealTag(
           icon: Icons.check_circle_outline,
-          label: 'Levantamiento listo',
+          label: progress.total > 1
+              ? 'Levantamientos ${progress.done}/${progress.total}'
+              : 'Levantamiento listo',
           color: color,
         );
       case DealSurveyState.pending:
         final color = NereusTokens.readable(context, NereusTokens.amber);
         return Tooltip(
-          message: 'Levantamiento por completar',
+          message: progress.total > 1
+              ? '${progress.done} de ${progress.total} puntos levantados'
+              : 'Levantamiento por completar',
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -610,7 +614,9 @@ class _SurveyTag extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'Levantamiento ${progress.percent}%',
+                progress.total > 1
+                    ? 'Levantamientos ${progress.done}/${progress.total}'
+                    : 'Levantamiento ${progress.percent}%',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,

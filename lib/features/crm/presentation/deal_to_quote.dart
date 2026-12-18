@@ -20,20 +20,52 @@ const noSurveyQuoteMessage =
     'Si esta oportunidad no lo necesita, desmarca "Exige levantamiento para '
     'cotizar" al editarla.';
 
-/// La oportunidad exige levantamiento y aún no tiene uno completo.
-bool surveyMissing(OpportunityItem deal, List<Levantamiento> surveys) =>
-    deal.requiresSurvey && completedSurveyOf(deal, surveys) == null;
+/// Levantamientos de la oportunidad. Puede haber varios: uno por punto de
+/// captación.
+List<Levantamiento> surveysOfDeal(
+  OpportunityItem deal,
+  List<Levantamiento> all,
+) => [
+  for (final s in all)
+    if (s.opportunityId == deal.id ||
+        ((deal.surveyId ?? '').isNotEmpty && s.id == deal.surveyId))
+      s,
+];
 
-/// Levantamiento de la oportunidad ya guardado con respuestas. Sin él no se
-/// cotiza. Null si falta o si todavía está por completar.
+/// Cuántos levantamientos completos pide la oportunidad: uno por punto de
+/// captación (mínimo uno).
+int requiredSurveys(OpportunityItem deal) =>
+    deal.pointsCount > 1 ? deal.pointsCount : 1;
+
+int completedSurveyCount(OpportunityItem deal, List<Levantamiento> all) =>
+    surveysOfDeal(deal, all).where((s) => s.isCompleted).length;
+
+/// La oportunidad exige levantamiento y aún no tiene completos todos los de
+/// sus puntos de captación.
+bool surveyMissing(OpportunityItem deal, List<Levantamiento> surveys) =>
+    deal.requiresSurvey &&
+    completedSurveyCount(deal, surveys) < requiredSurveys(deal);
+
+/// Un levantamiento ya guardado con respuestas (el más reciente). Sirve para
+/// prellenar la cotización. Null si ninguno está completo.
 Levantamiento? completedSurveyOf(
   OpportunityItem deal,
   List<Levantamiento> surveys,
 ) {
-  final id = deal.surveyId ?? '';
-  if (id.isEmpty) return null;
-  final survey = surveys.where((s) => s.id == id).firstOrNull;
-  return survey != null && survey.isCompleted ? survey : null;
+  final done = surveysOfDeal(deal, surveys).where((s) => s.isCompleted);
+  return done.lastOrNull;
+}
+
+/// Qué falta para poder cotizar, con el avance por punto de captación.
+String noSurveyMessageFor(OpportunityItem deal, List<Levantamiento> surveys) {
+  final total = requiredSurveys(deal);
+  if (total <= 1) return noSurveyQuoteMessage;
+  final done = completedSurveyCount(deal, surveys);
+  return 'Esta oportunidad tiene $total puntos de captación y hay un '
+      'levantamiento por cada uno. Van $done de $total completos; faltan '
+      '${total - done}. Regístralos desde el cuadro Levantamiento. Si esta '
+      'oportunidad no los necesita, desmarca "Exige levantamiento para '
+      'cotizar" al editarla.';
 }
 
 /// Etapa Cotización a la que se pasa desde una etapa anterior. Null si la
@@ -70,11 +102,21 @@ bool movingToQuoteOrBeyond(
   return target.order >= quote.order;
 }
 
-Future<void> showNoSurveyDialog(BuildContext context) => showDialog<void>(
+Future<void> showNoSurveyDialog(
+  BuildContext context, {
+  OpportunityItem? deal,
+  List<Levantamiento> surveys = const [],
+}) => showDialog<void>(
   context: context,
   builder: (context) => AlertDialog(
-    title: const Text('Falta el levantamiento'),
-    content: const Text(noSurveyQuoteMessage),
+    title: Text(
+      deal != null && requiredSurveys(deal) > 1
+          ? 'Faltan levantamientos'
+          : 'Falta el levantamiento',
+    ),
+    content: Text(
+      deal == null ? noSurveyQuoteMessage : noSurveyMessageFor(deal, surveys),
+    ),
     actions: [
       FilledButton(
         onPressed: () => Navigator.pop(context),
@@ -97,7 +139,7 @@ Future<bool> showPassToQuote(
   final survey = completedSurveyOf(deal, surveys);
   if (!context.mounted) return false;
   if (surveyMissing(deal, surveys)) {
-    await showNoSurveyDialog(context);
+    await showNoSurveyDialog(context, deal: deal, surveys: surveys);
     return false;
   }
   final result = await showEntitySheet<_QuoteNext>(

@@ -235,7 +235,8 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       if (movingToQuoteOrBeyond(stages, stageId)) {
         final surveys = await ref.read(levantamientoRepositoryProvider).list();
         if (surveyMissing(deal, surveys)) {
-          if (mounted) await showNoSurveyDialog(context);
+          if (mounted)
+            await showNoSurveyDialog(context, deal: deal, surveys: surveys);
           return;
         }
       }
