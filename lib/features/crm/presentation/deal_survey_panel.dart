@@ -100,6 +100,19 @@ class DealSurveyPanel extends ConsumerWidget {
     }
   }
 
+  /// Visita de levantamiento agendada: la pendiente más próxima o, si ya
+  /// pasaron todas, la última.
+  FollowUpItem? _scheduledVisit(WidgetRef ref) {
+    final items =
+        ref.watch(opportunityActivitiesProvider(deal.id)).value ?? const [];
+    final visits = [
+      for (final a in items)
+        if (a.activityType == 'VISIT' && a.scheduledAt != null) a,
+    ]..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
+    final pending = visits.where((v) => !v.isCompleted);
+    return pending.firstOrNull ?? visits.lastOrNull;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tone = NereusTokens.readable(context, NereusTokens.hydroBlue);
@@ -141,6 +154,7 @@ class DealSurveyPanel extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
+          _VisitRow(visit: _scheduledVisit(ref)),
           if (!has) ...[
             Text(
               'Todavía no se registra el levantamiento de esta oportunidad. '
@@ -186,6 +200,55 @@ class DealSurveyPanel extends ConsumerWidget {
               label: Text(done ? 'Ver formulario' : 'Abrir formulario'),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Visita programada: 18-12-2026 10:00 · Responsable".
+class _VisitRow extends StatelessWidget {
+  const _VisitRow({required this.visit});
+
+  final FollowUpItem? visit;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = visit;
+    if (v == null) return const SizedBox.shrink();
+    final done = v.isCompleted;
+    final late = !done && v.scheduledAt!.isBefore(DateTime.now());
+    final color = done
+        ? NereusTokens.emerald
+        : late
+        ? NereusTokens.danger
+        : NereusTokens.hydroBlue;
+    final tone = NereusTokens.readable(context, color);
+    final who = (v.assignedToName ?? '').isEmpty
+        ? ''
+        : ' · ${v.assignedToName}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.event_outlined, size: 18, color: tone),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${done
+                  ? 'Visita realizada'
+                  : late
+                  ? 'Visita vencida'
+                  : 'Visita programada'}: '
+              '${NereusFormat.dateTime(v.scheduledAt!.toIso8601String())}$who',
+              style: TextStyle(color: tone, fontWeight: FontWeight.w700),
+            ),
+          ),
         ],
       ),
     );
