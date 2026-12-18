@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
 import 'package:nereus_app/features/auth/domain/session_models.dart';
@@ -486,7 +487,12 @@ void main() {
     expect(find.widgetWithText(Tab, 'Historial'), findsOneWidget);
     await _openHistoryTab(tester);
     expect(find.text('Estaba evaluando presupuesto.'), findsOneWidget);
-    expect(find.text('20-11-2026 10:30 · Reunión'), findsOneWidget);
+    expect(
+      find.text(
+        '${NereusFormat.dateTime(DateTime(2026, 11, 20, 10, 30))} · Reunión',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('el historial muestra error, reintenta y queda vacío', (
