@@ -127,7 +127,15 @@ class DealSurveyPanel extends ConsumerWidget {
     final tone = NereusTokens.readable(context, NereusTokens.hydroBlue);
     final muted = NereusTokens.text(context).withValues(alpha: 0.7);
     final all = ref.watch(levantamientosProvider).value ?? const [];
-    final surveys = surveysOfDeal(deal, all);
+    // Del primero al último, para que «Punto 1» vaya arriba.
+    final surveys = surveysOfDeal(deal, all)
+      ..sort(
+        (a, b) => (a.createdAt ?? DateTime(0)).compareTo(
+          b.createdAt ?? DateTime(0),
+        ),
+      );
+    final responses =
+        ref.watch(levantamientoRespuestasProvider).value ?? const [];
     final has = surveys.isNotEmpty || (deal.surveyId ?? '').isNotEmpty;
     final total = requiredSurveys(deal);
     final done = completedSurveyCount(deal, all);
@@ -196,18 +204,19 @@ class DealSurveyPanel extends ConsumerWidget {
               _SurveyRow(
                 deal: deal,
                 surveyId: deal.surveyId!,
-                title: 'Levantamiento ${deal.title}',
+                title: 'Levantamiento · Punto 1',
                 done: false,
                 onOpen: () => _open(context, deal.surveyId!),
               ),
-            for (final survey in surveys)
+            for (var i = 0; i < surveys.length; i++)
               _SurveyRow(
                 deal: deal,
-                surveyId: survey.id,
-                title: survey.title,
-                done: survey.isCompleted,
-                created: survey.createdAt,
-                onOpen: () => _open(context, survey.id),
+                surveyId: surveys[i].id,
+                title: 'Levantamiento · Punto ${i + 1}',
+                pointName: _pointName(surveys[i].id, responses),
+                done: surveys[i].isCompleted,
+                created: surveys[i].createdAt,
+                onOpen: () => _open(context, surveys[i].id),
               ),
             if (canWrite) ...[
               const SizedBox(height: 12),
@@ -239,6 +248,21 @@ class DealSurveyPanel extends ConsumerWidget {
   }
 }
 
+/// Nombre del punto de captación: la respuesta «Nombre del punto de captación»
+/// de la última pasada del levantamiento. Null si aún no se escribe.
+String? _pointName(String surveyId, List<LevantamientoRespuesta> responses) {
+  final mine =
+      [
+        for (final r in responses)
+          if (r.surveyId == surveyId) r,
+      ]..sort(
+        (a, b) =>
+            (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0)),
+      );
+  final name = '${mine.lastOrNull?.answers['pozo'] ?? ''}'.trim();
+  return name.isEmpty ? null : name;
+}
+
 /// Un levantamiento de la oportunidad (un punto de captación).
 class _SurveyRow extends StatelessWidget {
   const _SurveyRow({
@@ -248,6 +272,7 @@ class _SurveyRow extends StatelessWidget {
     required this.done,
     required this.onOpen,
     this.created,
+    this.pointName,
   });
 
   final OpportunityItem deal;
@@ -255,6 +280,7 @@ class _SurveyRow extends StatelessWidget {
   final String title;
   final bool done;
   final DateTime? created;
+  final String? pointName;
   final VoidCallback onOpen;
 
   @override
@@ -281,6 +307,24 @@ class _SurveyRow extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               _State(done: done),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(Icons.place_outlined, size: 16, color: muted),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  pointName ?? 'Punto de captación sin nombre',
+                  style: TextStyle(
+                    fontWeight: pointName == null
+                        ? FontWeight.w400
+                        : FontWeight.w700,
+                    color: pointName == null ? muted : null,
+                  ),
+                ),
+              ),
             ],
           ),
           if (created != null)
