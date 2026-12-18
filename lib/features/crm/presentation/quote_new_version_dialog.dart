@@ -100,7 +100,9 @@ class _NewVersionDialogState extends State<_NewVersionDialog> {
         setState(() => _error = true);
         return;
       }
-      final discount = double.tryParse(line.discount.text.trim().replaceAll(',', '.'));
+      final discount = double.tryParse(
+        line.discount.text.trim().replaceAll(',', '.'),
+      );
       if (discount == null || discount < 0 || discount > 100) {
         setState(() => _error = true);
         return;
@@ -116,7 +118,11 @@ class _NewVersionDialogState extends State<_NewVersionDialog> {
     }
     Navigator.pop(
       context,
-      QuoteVersionDraft(validUntil: _until.text.trim(), total: total, items: items),
+      QuoteVersionDraft(
+        validUntil: _until.text.trim(),
+        total: total,
+        items: items,
+      ),
     );
   }
 
@@ -149,7 +155,9 @@ class _NewVersionDialogState extends State<_NewVersionDialog> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
                   ],
-                  decoration: const InputDecoration(labelText: 'Precio unitario'),
+                  decoration: const InputDecoration(
+                    labelText: 'Precio unitario',
+                  ),
                 ),
                 TextField(
                   controller: line.discount,

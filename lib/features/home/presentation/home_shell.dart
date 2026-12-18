@@ -53,82 +53,96 @@ const shellDestinations = [
     section: 'Activos',
   ),
   ShellDest(
+    path: '/kilde/pendientes',
+    label: 'Mis pendientes',
+    icon: Icons.assignment_late_outlined,
+    selectedIcon: Icons.assignment_late,
+    section: 'Hoy',
+  ),
+  ShellDest(
     path: '/prospectos',
     label: 'Prospectos',
     icon: Icons.person_add_alt_1_outlined,
     selectedIcon: Icons.person_add_alt_1,
-    section: 'Kilde',
-  ),
-  ShellDest(
-    path: '/levantamientos',
-    label: 'Levantamientos',
-    icon: Icons.fact_check_outlined,
-    selectedIcon: Icons.assignment_turned_in,
-    section: 'Kilde',
-  ),
-  ShellDest(
-    path: '/kilde/cotizaciones',
-    label: 'Cotizaciones',
-    icon: Icons.request_quote_outlined,
-    selectedIcon: Icons.request_quote,
-    section: 'Kilde',
-  ),
-  ShellDest(
-    path: '/clients',
-    label: 'Cliente',
-    icon: Icons.apartment_outlined,
-    selectedIcon: Icons.apartment_rounded,
-    section: 'Kilde',
+    section: 'Venta',
   ),
   ShellDest(
     path: '/pipeline',
     label: 'Pipeline',
     icon: Icons.view_kanban_outlined,
     selectedIcon: Icons.view_kanban,
-    section: 'Kilde',
+    section: 'Venta',
   ),
   ShellDest(
-    path: '/kilde/indicadores',
-    label: 'Indicadores',
-    icon: Icons.insights_outlined,
-    selectedIcon: Icons.insights,
-    section: 'Kilde',
+    path: '/levantamientos',
+    label: 'Levantamientos',
+    icon: Icons.fact_check_outlined,
+    selectedIcon: Icons.assignment_turned_in,
+    section: 'Venta',
   ),
   ShellDest(
-    path: '/kilde/equipo',
-    label: 'Equipo',
-    icon: Icons.groups_outlined,
-    selectedIcon: Icons.groups,
-    section: 'Kilde',
-    leadOnly: true,
+    path: '/kilde/cotizaciones',
+    label: 'Cotizaciones',
+    icon: Icons.request_quote_outlined,
+    selectedIcon: Icons.request_quote,
+    section: 'Venta',
   ),
   ShellDest(
-    path: '/kilde/consultas',
-    label: 'Consulta',
-    icon: Icons.forum_outlined,
-    selectedIcon: Icons.forum,
-    section: 'Kilde',
-  ),
-  ShellDest(
-    path: '/fichas',
-    label: 'Fichas',
-    icon: Icons.assignment_outlined,
-    selectedIcon: Icons.assignment,
-    section: 'Kilde',
+    path: '/clients',
+    label: 'Cliente',
+    icon: Icons.apartment_outlined,
+    selectedIcon: Icons.apartment_rounded,
+    section: 'Postventa',
   ),
   ShellDest(
     path: '/kilde/renovaciones',
     label: 'Renovaciones',
     icon: Icons.event_repeat_outlined,
     selectedIcon: Icons.event_repeat,
-    section: 'Kilde',
+    section: 'Postventa',
+  ),
+  ShellDest(
+    path: '/kilde/consultas',
+    label: 'Consulta',
+    icon: Icons.forum_outlined,
+    selectedIcon: Icons.forum,
+    section: 'Postventa',
+  ),
+  ShellDest(
+    path: '/kilde/resumen-semanal',
+    label: 'Resumen semanal',
+    icon: Icons.summarize_outlined,
+    selectedIcon: Icons.summarize,
+    section: 'Seguimiento',
+  ),
+  ShellDest(
+    path: '/kilde/indicadores',
+    label: 'Indicadores',
+    icon: Icons.insights_outlined,
+    selectedIcon: Icons.insights,
+    section: 'Seguimiento',
+  ),
+  ShellDest(
+    path: '/kilde/equipo',
+    label: 'Equipo',
+    icon: Icons.groups_outlined,
+    selectedIcon: Icons.groups,
+    section: 'Configuración',
+    leadOnly: true,
+  ),
+  ShellDest(
+    path: '/fichas',
+    label: 'Fichas',
+    icon: Icons.assignment_outlined,
+    selectedIcon: Icons.assignment,
+    section: 'Configuración',
   ),
   ShellDest(
     path: '/kilde/motivos',
-    label: 'Motivos',
+    label: 'Catálogos',
     icon: Icons.playlist_remove_outlined,
     selectedIcon: Icons.playlist_remove,
-    section: 'Kilde',
+    section: 'Configuración',
     leadOnly: true,
   ),
   ShellDest(
@@ -273,47 +287,48 @@ const shellDestinations = [
   ),
 ];
 
-/// Destinations shown in the mobile bottom navigation.
-const mobileDestinations = [0, 16, 7, 6, 33];
+int _indexOf(String path) =>
+    shellDestinations.indexWhere((d) => d.path == path);
+
+/// Kilde primero en la barra inferior; el resto queda en "Más".
+final mobileDestinations = [
+  for (final p in const [
+    '/kilde/pendientes',
+    '/prospectos',
+    '/pipeline',
+    '/kilde/cotizaciones',
+  ])
+    _indexOf(p),
+];
 
 /// Destinations shown in the tablet rail when it is collapsed.
-const railDestinations = [0, 16, 3, 6, 7, 11, 17];
+final railDestinations = [
+  for (final p in const [
+    '/home',
+    '/devices',
+    '/prospectos',
+    '/clients',
+    '/pipeline',
+    '/fichas',
+    '/tickets',
+  ])
+    _indexOf(p),
+];
 
+/// Índice del destino de una ruta: gana el prefijo más largo.
 int destinationIndexFor(String path) {
-  if (path.startsWith('/catalog')) return 1;
-  if (path.startsWith('/inventory')) return 2;
-  if (path.startsWith('/clients')) return 6;
-  if (path.startsWith('/fichas')) return 11;
-  if (path.startsWith('/levantamientos')) return 4;
-  if (path.startsWith('/prospectos')) return 3;
-  if (path.startsWith('/pipeline')) return 7;
-  if (path.startsWith('/kilde/indicadores')) return 8;
-  if (path.startsWith('/kilde/equipo')) return 9;
-  if (path.startsWith('/kilde/cotizaciones')) return 5;
-  if (path.startsWith('/kilde/consultas')) return 10;
-  if (path.startsWith('/kilde/renovaciones')) return 12;
-  if (path.startsWith('/kilde/motivos')) return 13;
-  if (path.startsWith('/points')) return 14;
-  if (path.startsWith('/equipment')) return 15;
-  if (path.startsWith('/devices') || path.startsWith('/alerts')) return 16;
-  if (path.startsWith('/tickets')) return 17;
-  if (path.startsWith('/strom/dev')) return 18;
-  if (path.startsWith('/strom/instalaciones')) return 20;
-  if (path.startsWith('/strom/ordenes')) return 21;
-  if (path.startsWith('/strom/visitas')) return 22;
-  if (path.startsWith('/strom/actividades')) return 23;
-  if (path.startsWith('/strom/terreno')) return 24;
-  if (path.startsWith('/strom/tecnico')) return 25;
-  if (path.startsWith('/strom/rts')) return 26;
-  if (path.startsWith('/strom/informes')) return 27;
-  if (path.startsWith('/strom/aclaraciones')) return 28;
-  if (path.startsWith('/strom/costos')) return 29;
-  if (path.startsWith('/strom/auditoria')) return 30;
-  if (path.startsWith('/strom/indicadores')) return 31;
-  if (path.startsWith('/strom/configuracion')) return 32;
-  if (path.startsWith('/strom')) return 19;
-  if (path.startsWith('/profile') || path.startsWith('/settings')) return 33;
-  return 0;
+  if (path.startsWith('/alerts')) return _indexOf('/devices');
+  if (path.startsWith('/settings')) return _indexOf('/profile');
+  var best = 0;
+  var bestLength = 0;
+  for (var i = 0; i < shellDestinations.length; i++) {
+    final prefix = shellDestinations[i].path;
+    if (path.startsWith(prefix) && prefix.length > bestLength) {
+      best = i;
+      bestLength = prefix.length;
+    }
+  }
+  return best;
 }
 
 List<String> breadcrumbsFor(String path) {
@@ -323,7 +338,10 @@ List<String> breadcrumbsFor(String path) {
     return ['Kilde', shellDestinations[destinationIndexFor(path)].label];
   }
   if (path.startsWith('/strom')) {
-    return ['Strøm — Operaciones', shellDestinations[destinationIndexFor(path)].label];
+    return [
+      'Strøm — Operaciones',
+      shellDestinations[destinationIndexFor(path)].label,
+    ];
   }
   if (path.startsWith('/clients/') && path != '/clients') {
     return ['Cliente', 'Ficha 360'];

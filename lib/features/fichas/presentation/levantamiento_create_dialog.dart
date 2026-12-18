@@ -14,13 +14,19 @@ import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 /// Pide empresa y planta, crea el levantamiento y abre el formulario.
 Future<void> startLevantamiento(
   BuildContext context, {
-  required String title,
-  required List<LevantamientoQuestion> questions,
+  String? title,
+  List<LevantamientoQuestion>? questions,
+
+  /// Si se pasan, la persona elige la plantilla dentro del diálogo.
+  List<LevantamientoTemplate> templates = const [],
 }) async {
   final created = await showDialog<Levantamiento>(
     context: context,
-    builder: (context) =>
-        _LevantamientoDialog(title: title, questions: questions),
+    builder: (context) => _LevantamientoDialog(
+      title: title,
+      questions: questions,
+      templates: templates,
+    ),
   );
   if (created == null || !context.mounted) return;
   showFriendlyOk(context, 'Formulario listo para terreno');
@@ -28,10 +34,15 @@ Future<void> startLevantamiento(
 }
 
 class _LevantamientoDialog extends ConsumerStatefulWidget {
-  const _LevantamientoDialog({required this.title, required this.questions});
+  const _LevantamientoDialog({
+    required this.title,
+    required this.questions,
+    required this.templates,
+  });
 
-  final String title;
-  final List<LevantamientoQuestion> questions;
+  final String? title;
+  final List<LevantamientoQuestion>? questions;
+  final List<LevantamientoTemplate> templates;
 
   @override
   ConsumerState<_LevantamientoDialog> createState() =>
@@ -40,15 +51,33 @@ class _LevantamientoDialog extends ConsumerStatefulWidget {
 
 class _LevantamientoDialogState extends ConsumerState<_LevantamientoDialog> {
   CompanyOption? _company;
+  LevantamientoTemplate? _template;
   String? _plantId;
   String? _businessLineId;
   var _errors = const <String, String>{};
   String? _error;
   var _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.title == null && widget.templates.isNotEmpty) {
+      _template = widget.templates.first;
+    }
+  }
+
+  String get _title => widget.title ?? _template?.name ?? 'Levantamiento';
+
+  List<LevantamientoQuestion> get _questions =>
+      widget.questions ?? _template?.questions ?? const [];
+
   Future<void> _save() async {
     final company = _company;
     final plantId = _plantId;
+    if (widget.title == null && _template == null) {
+      setState(() => _error = 'Elige la plantilla.');
+      return;
+    }
     if (company == null || plantId == null) {
       setState(() {
         _error = null;
@@ -68,8 +97,8 @@ class _LevantamientoDialogState extends ConsumerState<_LevantamientoDialog> {
       final created = await ref
           .read(levantamientoRepositoryProvider)
           .publish(
-            title: widget.title,
-            questions: widget.questions,
+            title: _title,
+            questions: _questions,
             clientId: company.id,
             plantId: plantId,
             businessLineId: _businessLineId,
@@ -104,7 +133,25 @@ class _LevantamientoDialogState extends ConsumerState<_LevantamientoDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.title),
+              if (widget.title != null)
+                Text(widget.title!)
+              else
+                DropdownButtonFormField<LevantamientoTemplate>(
+                  isExpanded: true,
+                  initialValue: _template,
+                  decoration: const InputDecoration(labelText: 'Plantilla *'),
+                  items: [
+                    for (final template in widget.templates)
+                      DropdownMenuItem(
+                        value: template,
+                        child: Text(
+                          '${template.name} · '
+                          '${template.questions.length} preguntas',
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _template = value),
+                ),
               const SizedBox(height: 12),
               CompanyField(
                 label: 'Empresa *',

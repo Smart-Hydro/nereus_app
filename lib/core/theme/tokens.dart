@@ -87,6 +87,13 @@ abstract final class NereusTokens {
     return Color.lerp(tone, darkInk, 0.82)!;
   }
 
+  /// Color de estado (alerta, aviso) que conserva su tono en oscuro: solo se
+  /// aclara lo justo para leerse, sin volverse casi blanco como [readable].
+  static Color status(BuildContext context, Color tone) {
+    if (Theme.of(context).brightness != Brightness.dark) return tone;
+    return Color.lerp(tone, darkInk, 0.38)!;
+  }
+
   static Color text(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? darkInk : navy;
 

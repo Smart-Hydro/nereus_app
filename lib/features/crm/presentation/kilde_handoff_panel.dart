@@ -23,8 +23,16 @@ class KildeHandoffPanel extends StatelessWidget {
         const SizedBox(height: 8),
         Text('No se vuelve a escribir.', style: style),
         const SizedBox(height: 8),
-        _block(heading, style, 'Cliente', [handoff.clientName ?? 'Sin cliente']),
-        _block(heading, style, 'Contactos', handoff.contacts, empty: 'Sin contactos'),
+        _block(heading, style, 'Cliente', [
+          handoff.clientName ?? 'Sin cliente',
+        ]),
+        _block(
+          heading,
+          style,
+          'Contactos',
+          handoff.contacts,
+          empty: 'Sin contactos',
+        ),
         _block(heading, style, 'Pozos', handoff.wells, empty: 'Sin pozos'),
         _block(
           heading,
@@ -32,7 +40,13 @@ class KildeHandoffPanel extends StatelessWidget {
           'Cotización',
           [handoff.quotation ?? 'Sin cotización'],
         ),
-        _block(heading, style, 'Equipos', handoff.equipment, empty: 'Sin equipos'),
+        _block(
+          heading,
+          style,
+          'Equipos',
+          handoff.equipment,
+          empty: 'Sin equipos',
+        ),
         _block(
           heading,
           style,
@@ -49,7 +63,8 @@ class KildeHandoffPanel extends StatelessWidget {
                 rfi.question,
                 if (rfi.answer.isNotEmpty) rfi.answer,
                 if ((rfi.answeredBy ?? '').isNotEmpty) rfi.answeredBy!,
-                if ((rfi.answeredAt ?? '').isNotEmpty) NereusFormat.dateTime(rfi.answeredAt),
+                if ((rfi.answeredAt ?? '').isNotEmpty)
+                  NereusFormat.dateTime(rfi.answeredAt),
               ].join(' · '),
               style: style,
             ),

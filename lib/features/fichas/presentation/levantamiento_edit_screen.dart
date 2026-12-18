@@ -144,7 +144,6 @@ class _LevantamientoEditScreenState
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Kilde',
             title: widget.isNew ? 'Nueva plantilla' : 'Editar formulario',
             subtitle: surveyId == null
                 ? (widget.isNew

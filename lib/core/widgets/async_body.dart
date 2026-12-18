@@ -253,12 +253,16 @@ class StatusChip extends StatelessWidget {
     required this.tone,
     this.dot = false,
     this.pulse = false,
+    this.icon,
   });
 
   final String label;
   final Color tone;
   final bool dot;
   final bool pulse;
+
+  /// Icono opcional: el estado nunca depende solo del color.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -277,6 +281,10 @@ class StatusChip extends StatelessWidget {
           if (dot) ...[
             _StatusDot(color: ink, pulse: pulse),
             const SizedBox(width: 6),
+          ],
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: ink),
+            const SizedBox(width: 4),
           ],
           Text(
             label,

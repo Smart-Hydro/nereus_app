@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nereus_app/core/theme/glass.dart';
+import 'package:nereus_app/core/widgets/section_block.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/follow_up_groups.dart';
@@ -33,7 +33,7 @@ class FollowUpsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final groups = groupFollowUps(items);
-    return GlassCard(
+    return FlatPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -53,7 +53,8 @@ class _QuoteVersionsPanelState extends State<QuoteVersionsPanel> {
         style: TextStyle(color: ink, fontSize: 14),
       );
     }
-    final selected = widget.versions[_index.clamp(0, widget.versions.length - 1)];
+    final selected =
+        widget.versions[_index.clamp(0, widget.versions.length - 1)];
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,18 +108,29 @@ class QuoteVersionDiffView extends StatelessWidget {
         else ...[
           Text('Cambios respecto de la versión anterior', style: style),
           const SizedBox(height: 6),
-          if (diff.added.isEmpty && diff.removed.isEmpty && diff.changed.isEmpty)
+          if (diff.added.isEmpty &&
+              diff.removed.isEmpty &&
+              diff.changed.isEmpty)
             Text('Sin cambios de líneas.', style: style),
           if (diff.added.isNotEmpty) ...[
-            Text('Agregadas', style: style.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Agregadas',
+              style: style.copyWith(fontWeight: FontWeight.w700),
+            ),
             for (final line in diff.added) Text(_line(line), style: style),
           ],
           if (diff.removed.isNotEmpty) ...[
-            Text('Quitadas', style: style.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Quitadas',
+              style: style.copyWith(fontWeight: FontWeight.w700),
+            ),
             for (final line in diff.removed) Text(_line(line), style: style),
           ],
           if (diff.changed.isNotEmpty) ...[
-            Text('Cambiadas', style: style.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Cambiadas',
+              style: style.copyWith(fontWeight: FontWeight.w700),
+            ),
             for (final change in diff.changed)
               Text(
                 '${change.productName} · ${quoteDiffFieldLabel(change.field)}: '

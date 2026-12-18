@@ -54,8 +54,9 @@ class _Ikolu3MarkPainter extends CustomPainter {
     }
 
     final onDark = showBadge || dark;
-    final navyNodeColor =
-        onDark ? const Color(0xFFC7D8F3) : const Color(0xFF193665);
+    final navyNodeColor = onDark
+        ? const Color(0xFFC7D8F3)
+        : const Color(0xFF193665);
     final linePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.7
@@ -122,13 +123,11 @@ class NereusBrandLockup extends StatelessWidget {
     super.key,
     this.markSize = 24,
     this.compact = false,
-    this.showBrandLogo = false,
     this.subtitle,
   });
 
   final double markSize;
   final bool compact;
-  final bool showBrandLogo;
   final String? subtitle;
 
   @override
@@ -140,26 +139,6 @@ class NereusBrandLockup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showBrandLogo && !compact) ...[
-          Container(
-            padding: dark
-                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
-                : EdgeInsets.zero,
-            decoration: dark
-                ? BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(8),
-                  )
-                : null,
-            child: Image.asset(
-              'assets/images/brand_logo.png',
-              height: 28,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -209,67 +188,6 @@ class NereusBrandLockup extends StatelessWidget {
   }
 }
 
-/// Exact bottom attribution from `nereus_smarthydro/src/routes/conexion.tsx`:
-/// `brand-logo.png` + `"Un producto de Smart Hydro"`.
-class SmartHydroAttribution extends StatelessWidget {
-  const SmartHydroAttribution({super.key, this.logoHeight = 28});
-
-  final double logoHeight;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Opacity(
-          opacity: 0.9,
-          child: Container(
-            padding: dark
-                ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
-                : EdgeInsets.zero,
-            decoration: dark
-                ? BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(8),
-                  )
-                : null,
-            child: Image.asset(
-              'assets/images/brand_logo.png',
-              height: logoHeight,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  NereusLogoMark(size: 18),
-                  SizedBox(width: 6),
-                  Text(
-                    'Smart Hydro',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: NereusTokens.navy,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Un producto de Smart Hydro',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 11,
-            color: dark ? NereusTokens.darkMuted : NereusTokens.inkMuted,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Exact port of `WaterField` (`nereus_smarthydro/src/components/fluid.tsx`).
 ///
 /// 18 radial streams converging into the central IKOLU3 core triangle with
@@ -300,7 +218,8 @@ class WaterBasinPainter extends CustomPainter {
     int index,
     double t,
   ) {
-    final baseAngle = (index / _streamCount) * math.pi * 2 -
+    final baseAngle =
+        (index / _streamCount) * math.pi * 2 -
         math.pi +
         (index.isOdd ? 0.08 : -0.06);
     final bend = ((index % 5) - 2) * 0.28;

@@ -199,7 +199,8 @@ class _OpportunityField extends ConsumerWidget {
       value: selected,
       decoration: const InputDecoration(
         labelText: 'Oportunidad',
-        helperText: 'Opcional: lígala para que la OC, el descuento y '
+        helperText:
+            'Opcional: lígala para que la OC, el descuento y '
             'Derivar a Strøm usen esta cotización.',
       ),
       items: [

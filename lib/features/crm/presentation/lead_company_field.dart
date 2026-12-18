@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/providers/lead_company_providers.dart';
+import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 
 /// Campo que abre el buscador de empresas por nombre o RUT.
 class CompanyField extends StatelessWidget {
@@ -134,7 +135,9 @@ class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
       final company = await ref
           .read(leadCompanyRepositoryProvider)
           .createProspect(name: name, dni: _dni.text.trim());
-      if (mounted) Navigator.pop(context, company);
+      if (!mounted) return;
+      refreshCrm(ref);
+      Navigator.pop(context, company);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -210,9 +213,7 @@ class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
                 onPressed: _busy || name.isEmpty ? null : _create,
                 icon: const Icon(Icons.add, size: 16),
                 label: Text(
-                  name.isEmpty
-                      ? 'Crear empresa nueva'
-                      : 'Crear «$name»',
+                  name.isEmpty ? 'Crear empresa nueva' : 'Crear «$name»',
                 ),
               ),
               if (name.isEmpty)

@@ -56,4 +56,37 @@ void main() {
     expect(error.message, 'Credenciales Invalidas');
     expect(error.statusCode, 400);
   });
+
+  DioException quoteFailure(int code, Map<String, dynamic> body) =>
+      DioException(
+        requestOptions: RequestOptions(path: '/send'),
+        type: DioExceptionType.badResponse,
+        response: Response<Map<String, dynamic>>(
+          requestOptions: RequestOptions(path: '/send'),
+          statusCode: code,
+          data: body,
+        ),
+      );
+
+  test('un descuento pendiente se explica con palabras', () {
+    final error = ApiError.fromDio(
+      quoteFailure(400, {'discount_approval_status': 'pending'}),
+    );
+    expect(error.message, contains('pendiente de aprobación'));
+    final rejected = ApiError.fromDio(
+      quoteFailure(400, {'discount_approval_status': 'rejected'}),
+    );
+    expect(rejected.message, contains('rechazó el descuento'));
+  });
+
+  test('las consultas bloqueantes listan su número', () {
+    final error = ApiError.fromDio(
+      quoteFailure(409, {
+        'rfis': [
+          {'id': '1', 'number': 'RFI-14', 'question': '¿Energía?'},
+        ],
+      }),
+    );
+    expect(error.message, contains('RFI-14'));
+  });
 }

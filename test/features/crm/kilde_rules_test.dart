@@ -3,28 +3,37 @@ import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 
 void main() {
-  test('el ejecutivo no aprueba descuentos y el pendiente bloquea el envío', () {
-    expect(
-      showDiscountDecision(roleCode: kildeSalesRep, discountStatus: 'pending'),
-      isFalse,
-    );
-    expect(
-      showDiscountDecision(roleCode: kildeSalesLead, discountStatus: 'pending'),
-      isTrue,
-    );
-    expect(
-      quoteSendBlocked(discountStatus: 'pending', blockingRfiOpen: false),
-      isTrue,
-    );
-    expect(
-      quoteSendBlocked(discountStatus: 'approved', blockingRfiOpen: true),
-      isTrue,
-    );
-    expect(
-      quoteSendBlocked(discountStatus: '', blockingRfiOpen: false),
-      isFalse,
-    );
-  });
+  test(
+    'el ejecutivo no aprueba descuentos y el pendiente bloquea el envío',
+    () {
+      expect(
+        showDiscountDecision(
+          roleCode: kildeSalesRep,
+          discountStatus: 'pending',
+        ),
+        isFalse,
+      );
+      expect(
+        showDiscountDecision(
+          roleCode: kildeSalesLead,
+          discountStatus: 'pending',
+        ),
+        isTrue,
+      );
+      expect(
+        quoteSendBlocked(discountStatus: 'pending', blockingRfiOpen: false),
+        isTrue,
+      );
+      expect(
+        quoteSendBlocked(discountStatus: 'approved', blockingRfiOpen: true),
+        isTrue,
+      );
+      expect(
+        quoteSendBlocked(discountStatus: '', blockingRfiOpen: false),
+        isFalse,
+      );
+    },
+  );
 
   test('derivar exige líder, ficha y OC de una cotización aceptada', () {
     expect(
@@ -107,47 +116,56 @@ void main() {
     expect(quote.validUntil, '2026-12-01');
   });
 
-  test('la OC de la versión mayor habilita derivar aunque la v1 no la tenga', () {
-    const v1 = KildeQuote(
-      id: 'v1',
-      number: 'B1-261122-0001',
-      status: 'accepted',
-      version: 1,
-      opportunityId: 'opp',
-    );
-    const v2 = KildeQuote(
-      id: 'v2',
-      number: 'B1-261122-0002',
-      status: 'accepted',
-      version: 2,
-      opportunityId: 'opp',
-      poNumber: 'OC-PRUEBA',
-      poNet: 1000,
-    );
-    const draft = KildeQuote(
-      id: 'v3',
-      number: 'B1-261122-0003',
-      status: 'draft',
-      version: 3,
-      opportunityId: 'opp',
-      poNumber: 'NO',
-      poNet: 1,
-    );
-    final chosen = acceptedQuoteWithPo([v1, draft, v2], opportunityId: 'opp');
-    expect(chosen?.number, 'B1-261122-0002');
-    expect(
-      deriveEnabled(
-        roleCode: kildeSalesLead,
-        hasSurvey: true,
-        hasAcceptedQuoteWithPo: chosen != null,
-      ),
-      isTrue,
-    );
-    expect(acceptedQuoteWithPo([v1], opportunityId: 'opp'), isNull);
-    expect(showLeadOnlyDestination(roleCode: kildeSalesRep, leadOnly: true), isFalse);
-    expect(showLeadOnlyDestination(roleCode: kildeSalesLead, leadOnly: true), isTrue);
-    expect(showLeadOnlyDestination(roleCode: null, leadOnly: true), isTrue);
-  });
+  test(
+    'la OC de la versión mayor habilita derivar aunque la v1 no la tenga',
+    () {
+      const v1 = KildeQuote(
+        id: 'v1',
+        number: 'B1-261122-0001',
+        status: 'accepted',
+        version: 1,
+        opportunityId: 'opp',
+      );
+      const v2 = KildeQuote(
+        id: 'v2',
+        number: 'B1-261122-0002',
+        status: 'accepted',
+        version: 2,
+        opportunityId: 'opp',
+        poNumber: 'OC-PRUEBA',
+        poNet: 1000,
+      );
+      const draft = KildeQuote(
+        id: 'v3',
+        number: 'B1-261122-0003',
+        status: 'draft',
+        version: 3,
+        opportunityId: 'opp',
+        poNumber: 'NO',
+        poNet: 1,
+      );
+      final chosen = acceptedQuoteWithPo([v1, draft, v2], opportunityId: 'opp');
+      expect(chosen?.number, 'B1-261122-0002');
+      expect(
+        deriveEnabled(
+          roleCode: kildeSalesLead,
+          hasSurvey: true,
+          hasAcceptedQuoteWithPo: chosen != null,
+        ),
+        isTrue,
+      );
+      expect(acceptedQuoteWithPo([v1], opportunityId: 'opp'), isNull);
+      expect(
+        showLeadOnlyDestination(roleCode: kildeSalesRep, leadOnly: true),
+        isFalse,
+      );
+      expect(
+        showLeadOnlyDestination(roleCode: kildeSalesLead, leadOnly: true),
+        isTrue,
+      );
+      expect(showLeadOnlyDestination(roleCode: null, leadOnly: true), isTrue);
+    },
+  );
 
   test('las consultas pendientes se agrupan por persona y oportunidad', () {
     final indicators = KildeIndicators.fromJson(const {
@@ -226,7 +244,11 @@ void main() {
     expect(canRegisterClientPo('accepted'), isTrue);
     expect(canRegisterClientPo('sent'), isFalse);
     expect(
-      quoteShowsExpired(status: 'expired', validUntil: '2026-12-01', today: today),
+      quoteShowsExpired(
+        status: 'expired',
+        validUntil: '2026-12-01',
+        today: today,
+      ),
       isTrue,
     );
   });

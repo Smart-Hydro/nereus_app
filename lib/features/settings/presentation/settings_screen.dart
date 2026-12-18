@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/theme/glass.dart';
+import 'package:nereus_app/core/theme/motion.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/settings/providers/settings_controller.dart';
 
@@ -69,6 +70,47 @@ class SettingsScreen extends ConsumerWidget {
                       RadioListTile<Locale>(
                         value: Locale('en'),
                         title: Text('English'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Efectos de movimiento'),
+                const SizedBox(height: 4),
+                Text(
+                  'Ondas, transiciones y brillo de carga. Desactívalos si tu '
+                  'equipo va lento.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                RadioGroup<EffectsMode>(
+                  groupValue: settings.effects,
+                  onChanged: (value) {
+                    if (value != null) {
+                      ref.read(settingsProvider.notifier).setEffects(value);
+                    }
+                  },
+                  child: const Column(
+                    children: [
+                      RadioListTile<EffectsMode>(
+                        value: EffectsMode.auto,
+                        title: Text(
+                          'Automático (respeta "reducir movimiento")',
+                        ),
+                      ),
+                      RadioListTile<EffectsMode>(
+                        value: EffectsMode.on,
+                        title: Text('Siempre activos'),
+                      ),
+                      RadioListTile<EffectsMode>(
+                        value: EffectsMode.off,
+                        title: Text('Desactivados'),
                       ),
                     ],
                   ),

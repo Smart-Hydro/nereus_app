@@ -165,7 +165,6 @@ class Client360Screen extends ConsumerWidget {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Kilde',
             onBack: () => context.go('/clients'),
             backTooltip: 'Volver a clientes',
             title: client?.name ?? 'Ficha del cliente',

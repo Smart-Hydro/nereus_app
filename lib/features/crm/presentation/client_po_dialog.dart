@@ -131,41 +131,124 @@ class _ClientPoDialogState extends State<_ClientPoDialog> {
     );
   }
 
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(_date.text) ?? now,
+      firstDate: DateTime(now.year - 2),
+      lastDate: now.add(const Duration(days: 30)),
+    );
+    if (picked == null || !mounted) return;
+    final month = picked.month.toString().padLeft(2, '0');
+    final day = picked.day.toString().padLeft(2, '0');
+    setState(() => _date.text = '${picked.year}-$month-$day');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final file = _file;
     return AlertDialog(
       title: const Text('Orden de compra'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _number,
-            decoration: const InputDecoration(labelText: 'Número'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Registra la OC del cliente y sube su archivo: con eso la '
+                'venta queda cerrada.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _number,
+                autofocus: true,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Número'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _date,
+                decoration: InputDecoration(
+                  labelText: 'Fecha de recepción (AAAA-MM-DD)',
+                  suffixIcon: IconButton(
+                    tooltip: 'Elegir fecha',
+                    icon: const Icon(Icons.event_outlined),
+                    onPressed: _pickDate,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _amount,
+                decoration: const InputDecoration(
+                  labelText: 'Monto neto',
+                  prefixText: r'$ ',
+                ),
+                keyboardType: TextInputType.number,
+                onSubmitted: (_) => _save(),
+              ),
+              const SizedBox(height: 14),
+              InkWell(
+                onTap: _attach,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: file == null
+                          ? scheme.outline
+                          : scheme.primary.withValues(alpha: 0.6),
+                    ),
+                    color: file == null
+                        ? null
+                        : scheme.primary.withValues(alpha: 0.06),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        file == null
+                            ? Icons.upload_file
+                            : Icons.check_circle_outline,
+                        color: file == null ? null : scheme.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              file == null
+                                  ? 'Adjuntar archivo'
+                                  : 'Archivo: ${file.name}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              file == null
+                                  ? 'PDF, JPG o PNG de la orden de compra'
+                                  : 'Toca para cambiarlo',
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!, style: TextStyle(color: scheme.error)),
+              ],
+            ],
           ),
-          TextField(
-            controller: _date,
-            decoration: const InputDecoration(
-              labelText: 'Fecha de recepción (AAAA-MM-DD)',
-            ),
-          ),
-          TextField(
-            controller: _amount,
-            decoration: const InputDecoration(labelText: 'Monto neto'),
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _attach,
-            child: Text(
-              _file == null ? 'Adjuntar archivo' : 'Archivo: ${_file!.name}',
-            ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(_error!),
-          ],
-        ],
+        ),
       ),
       actions: [
         TextButton(

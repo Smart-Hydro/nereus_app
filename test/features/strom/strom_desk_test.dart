@@ -5,6 +5,7 @@ import 'package:nereus_app/features/home/presentation/home_shell.dart';
 import 'package:nereus_app/features/home/presentation/shell_sidebar.dart';
 import 'package:nereus_app/features/strom/presentation/strom_chrome.dart';
 import 'package:nereus_app/features/strom/presentation/strom_dev_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('operaciones lists its eight screens', () {
@@ -53,7 +54,8 @@ void main() {
   });
 
   testWidgets('strom stays closed until the menu is opened', (tester) async {
-    tester.view.physicalSize = const Size(1440, 900);
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1440, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(

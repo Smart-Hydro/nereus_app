@@ -48,7 +48,7 @@ final class CrmRepositoryProvider
   }
 }
 
-String _$crmRepositoryHash() => r'946101a82892317ce122b24849ec12225dc664d5';
+String _$crmRepositoryHash() => r'19f5ad911f6dc104f52596d4a865edad08032e0d';
 
 @ProviderFor(crmSummary)
 const crmSummaryProvider = CrmSummaryProvider._();
@@ -175,7 +175,7 @@ String _$followUpCategoriesHash() =>
     r'0732fa0d901ef9cecf984944f32248ef4520405e';
 
 @ProviderFor(leads)
-const leadsProvider = LeadsProvider._();
+const leadsProvider = LeadsFamily._();
 
 final class LeadsProvider
     extends
@@ -185,19 +185,26 @@ final class LeadsProvider
           FutureOr<List<LeadItem>>
         >
     with $FutureModifier<List<LeadItem>>, $FutureProvider<List<LeadItem>> {
-  const LeadsProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: nereusNoRetry,
-        name: r'leadsProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
+  const LeadsProvider._({
+    required LeadsFamily super.from,
+    required LeadCreatedRange super.argument,
+  }) : super(
+         retry: nereusNoRetry,
+         name: r'leadsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
 
   @override
   String debugGetCreateSourceHash() => _$leadsHash();
+
+  @override
+  String toString() {
+    return r'leadsProvider'
+        ''
+        '($argument)';
+  }
 
   @$internal
   @override
@@ -207,11 +214,386 @@ final class LeadsProvider
 
   @override
   FutureOr<List<LeadItem>> create(Ref ref) {
-    return leads(ref);
+    final argument = this.argument as LeadCreatedRange;
+    return leads(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is LeadsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
   }
 }
 
-String _$leadsHash() => r'c53756df1b9f6fe0218f3feaf70103f73736785c';
+String _$leadsHash() => r'9b6a2750cb1ad12eb331bcc37edf3423eb825368';
+
+final class LeadsFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<LeadItem>>, LeadCreatedRange> {
+  const LeadsFamily._()
+    : super(
+        retry: nereusNoRetry,
+        name: r'leadsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  LeadsProvider call(LeadCreatedRange range) =>
+      LeadsProvider._(argument: range, from: this);
+
+  @override
+  String toString() => r'leadsProvider';
+}
+
+@ProviderFor(myPending)
+const myPendingProvider = MyPendingProvider._();
+
+final class MyPendingProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<LeadPendingItem>>,
+          List<LeadPendingItem>,
+          FutureOr<List<LeadPendingItem>>
+        >
+    with
+        $FutureModifier<List<LeadPendingItem>>,
+        $FutureProvider<List<LeadPendingItem>> {
+  const MyPendingProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: nereusNoRetry,
+        name: r'myPendingProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$myPendingHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<LeadPendingItem>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<LeadPendingItem>> create(Ref ref) {
+    return myPending(ref);
+  }
+}
+
+String _$myPendingHash() => r'b4d70bc034c1dd87be8ca4b92a0bdf8059da8e51';
+
+@ProviderFor(weeklySummary)
+const weeklySummaryProvider = WeeklySummaryFamily._();
+
+final class WeeklySummaryProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<WeeklySummary>,
+          WeeklySummary,
+          FutureOr<WeeklySummary>
+        >
+    with $FutureModifier<WeeklySummary>, $FutureProvider<WeeklySummary> {
+  const WeeklySummaryProvider._({
+    required WeeklySummaryFamily super.from,
+    required int super.argument,
+  }) : super(
+         retry: nereusNoRetry,
+         name: r'weeklySummaryProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$weeklySummaryHash();
+
+  @override
+  String toString() {
+    return r'weeklySummaryProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<WeeklySummary> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<WeeklySummary> create(Ref ref) {
+    final argument = this.argument as int;
+    return weeklySummary(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is WeeklySummaryProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$weeklySummaryHash() => r'bd82b3001fa0084374bd91253bcbf40c5c758d8e';
+
+final class WeeklySummaryFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<WeeklySummary>, int> {
+  const WeeklySummaryFamily._()
+    : super(
+        retry: nereusNoRetry,
+        name: r'weeklySummaryProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  WeeklySummaryProvider call(int days) =>
+      WeeklySummaryProvider._(argument: days, from: this);
+
+  @override
+  String toString() => r'weeklySummaryProvider';
+}
+
+@ProviderFor(leadFunnel)
+const leadFunnelProvider = LeadFunnelFamily._();
+
+final class LeadFunnelProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<LeadFunnel>,
+          LeadFunnel,
+          FutureOr<LeadFunnel>
+        >
+    with $FutureModifier<LeadFunnel>, $FutureProvider<LeadFunnel> {
+  const LeadFunnelProvider._({
+    required LeadFunnelFamily super.from,
+    required LeadCreatedRange super.argument,
+  }) : super(
+         retry: nereusNoRetry,
+         name: r'leadFunnelProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$leadFunnelHash();
+
+  @override
+  String toString() {
+    return r'leadFunnelProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<LeadFunnel> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<LeadFunnel> create(Ref ref) {
+    final argument = this.argument as LeadCreatedRange;
+    return leadFunnel(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is LeadFunnelProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$leadFunnelHash() => r'14d28b6fc0e69596ce9b9f6876fb49b84a6931dc';
+
+final class LeadFunnelFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<LeadFunnel>, LeadCreatedRange> {
+  const LeadFunnelFamily._()
+    : super(
+        retry: nereusNoRetry,
+        name: r'leadFunnelProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  LeadFunnelProvider call(LeadCreatedRange range) =>
+      LeadFunnelProvider._(argument: range, from: this);
+
+  @override
+  String toString() => r'leadFunnelProvider';
+}
+
+@ProviderFor(calendarEvents)
+const calendarEventsProvider = CalendarEventsFamily._();
+
+final class CalendarEventsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<LeadCalendarEvent>>,
+          List<LeadCalendarEvent>,
+          FutureOr<List<LeadCalendarEvent>>
+        >
+    with
+        $FutureModifier<List<LeadCalendarEvent>>,
+        $FutureProvider<List<LeadCalendarEvent>> {
+  const CalendarEventsProvider._({
+    required CalendarEventsFamily super.from,
+    required LeadCalendarQuery super.argument,
+  }) : super(
+         retry: nereusNoRetry,
+         name: r'calendarEventsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$calendarEventsHash();
+
+  @override
+  String toString() {
+    return r'calendarEventsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<LeadCalendarEvent>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<LeadCalendarEvent>> create(Ref ref) {
+    final argument = this.argument as LeadCalendarQuery;
+    return calendarEvents(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CalendarEventsProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$calendarEventsHash() => r'1d47a14d518a46254671db638b2a767e4c5aa85f';
+
+final class CalendarEventsFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          FutureOr<List<LeadCalendarEvent>>,
+          LeadCalendarQuery
+        > {
+  const CalendarEventsFamily._()
+    : super(
+        retry: nereusNoRetry,
+        name: r'calendarEventsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  CalendarEventsProvider call(LeadCalendarQuery query) =>
+      CalendarEventsProvider._(argument: query, from: this);
+
+  @override
+  String toString() => r'calendarEventsProvider';
+}
+
+@ProviderFor(leadPerformance)
+const leadPerformanceProvider = LeadPerformanceFamily._();
+
+final class LeadPerformanceProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<LeadPerformance>,
+          LeadPerformance,
+          FutureOr<LeadPerformance>
+        >
+    with $FutureModifier<LeadPerformance>, $FutureProvider<LeadPerformance> {
+  const LeadPerformanceProvider._({
+    required LeadPerformanceFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: nereusNoRetry,
+         name: r'leadPerformanceProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$leadPerformanceHash();
+
+  @override
+  String toString() {
+    return r'leadPerformanceProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<LeadPerformance> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<LeadPerformance> create(Ref ref) {
+    final argument = this.argument as String;
+    return leadPerformance(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is LeadPerformanceProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$leadPerformanceHash() => r'624ff06e79ad10054091aabb77c9083b133159f2';
+
+final class LeadPerformanceFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<LeadPerformance>, String> {
+  const LeadPerformanceFamily._()
+    : super(
+        retry: nereusNoRetry,
+        name: r'leadPerformanceProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  LeadPerformanceProvider call(String leadId) =>
+      LeadPerformanceProvider._(argument: leadId, from: this);
+
+  @override
+  String toString() => r'leadPerformanceProvider';
+}
 
 @ProviderFor(opportunityStages)
 const opportunityStagesProvider = OpportunityStagesProvider._();

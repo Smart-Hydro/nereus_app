@@ -82,7 +82,38 @@ const defaultWaterStages =
     ];
 
 /// Etapas que se crean ocultas, igual que en el API.
-const hiddenStageNames = {'Captación'};
+const hiddenStageNames = {'Captación', 'Reunión de programación'};
+
+/// Orden y visibilidad del Pipeline: oculta las etapas que aún no se usan y
+/// deja la aprobada (Ganada) justo después de Negociación/Cierre, antes de la
+/// reunión técnico-comercial.
+List<OpportunityStageItem> presentStages(List<OpportunityStageItem> raw) {
+  final sorted = [...raw]..sort((a, b) => a.order.compareTo(b.order));
+  final won = sorted.where((s) => s.isWon).firstOrNull;
+  final close = sorted
+      .where((s) => !s.isWon && s.name.toLowerCase().contains('cierre'))
+      .firstOrNull;
+  if (won != null && close != null) {
+    sorted
+      ..remove(won)
+      ..insert(sorted.indexOf(close) + 1, won);
+  }
+  return [
+    for (var i = 0; i < sorted.length; i++)
+      OpportunityStageItem(
+        id: sorted[i].id,
+        name: sorted[i].name,
+        description: sorted[i].description,
+        order: i + 1,
+        probability: sorted[i].probability,
+        color: sorted[i].color,
+        isClosed: sorted[i].isClosed,
+        isWon: sorted[i].isWon,
+        isVisible:
+            sorted[i].isVisible && !hiddenStageNames.contains(sorted[i].name),
+      ),
+  ];
+}
 
 const leadStatusLabels = <String, String>{
   'NEW': 'Nuevo',
@@ -238,6 +269,8 @@ class OpportunityItem {
     this.nextActionAt,
     this.nextActionType,
     this.surveyId,
+    this.quoteCount = 0,
+    this.latestQuoteStatus,
     this.derivationStatus,
     this.stromProjectId,
     this.lostReasonId,
@@ -247,12 +280,22 @@ class OpportunityItem {
     this.pointsCount = 0,
     this.region = '',
     this.sectorId,
+    this.requiresSurvey = true,
+    this.createdAt,
+    this.modifiedAt,
   });
 
   final String id;
   final String title;
   final String? description;
   final int pointsCount;
+
+  /// La oportunidad exige un levantamiento completo antes de cotizar.
+  final bool requiresSurvey;
+
+  /// Creación y última modificación de la oportunidad.
+  final DateTime? createdAt;
+  final DateTime? modifiedAt;
   final String region;
   final String? sectorId;
   final String? stageId;
@@ -270,6 +313,10 @@ class OpportunityItem {
   final String? nextActionAt;
   final String? nextActionType;
   final String? surveyId;
+
+  /// Cotizaciones de la oportunidad y estado de la última (lista del pipeline).
+  final int quoteCount;
+  final String? latestQuoteStatus;
   final String? derivationStatus;
   final String? stromProjectId;
   final String? lostReasonId;
@@ -329,6 +376,8 @@ class OpportunityItem {
           ? asStringOrNull((json['next_action'] as Map)['type'])
           : null,
       surveyId: asStringOrNull(json['survey_id']),
+      quoteCount: asIntOrNull(json['quote_count']) ?? 0,
+      latestQuoteStatus: asStringOrNull(json['latest_quote_status']),
       derivationStatus: asStringOrNull(json['kilde_derivation_status']),
       stromProjectId: asStringOrNull(json['strom_project_id']),
       lostReasonId: lost is Map
@@ -337,8 +386,11 @@ class OpportunityItem {
       lostReasonName: lost is Map ? asStringOrNull(lost['name']) : null,
       lostReasonText: asStringOrNull(json['lost_reason_text']),
       pointsCount: asInt(json['points_count']),
+      requiresSurvey: json['requires_survey'] != false,
       region: asString(json['location']),
       sectorId: asStringOrNull(json['sector']),
+      createdAt: asDateTime(json['created']),
+      modifiedAt: asDateTime(json['modified']),
       probability: stage is Map
           ? (asDoubleOrNull(stage['probability']) ?? 0)
           : (asDoubleOrNull(json['probability']) ?? 0),
@@ -355,6 +407,8 @@ class LeadItem {
     this.email,
     this.phone,
     this.company,
+    this.jobTitleId,
+    this.jobTitleName,
     this.status = 'NEW',
     this.score = 0,
     this.sourceId,
@@ -369,7 +423,21 @@ class LeadItem {
     this.requirementDueDate,
     this.requirementAssignedToId,
     this.requirementAssignedToName,
+    this.lastContactChannel,
+    this.lastContactChannelName,
+    this.openRequirements,
+    this.closedRequirements,
+    this.hasOpportunity = false,
     this.links = const LeadLinks(),
+    this.createdAt,
+    this.lastContactAt,
+    this.priority = 'NORMAL',
+    this.hasSurvey = false,
+    this.surveyId,
+    this.surveyStatus,
+    this.region = '',
+    this.commune = '',
+    this.regionEffective,
   });
 
   final String id;
@@ -378,6 +446,8 @@ class LeadItem {
   final String? email;
   final String? phone;
   final String? company;
+  final String? jobTitleId;
+  final String? jobTitleName;
   final String status;
   final int score;
   final String? sourceId;
@@ -392,7 +462,77 @@ class LeadItem {
   final DateTime? requirementDueDate;
   final String? requirementAssignedToId;
   final String? requirementAssignedToName;
+  final String? lastContactChannel;
+
+  /// Nombre legible del canal (incluye los creados por la sucursal).
+  final String? lastContactChannelName;
+
+  /// Requerimientos con necesidad, abiertos y cerrados. Null si la API no los
+  /// informa (versión anterior): ahí manda `requirementOutcome`.
+  final int? openRequirements;
+  final int? closedRequirements;
+  final bool hasOpportunity;
   final LeadLinks links;
+  final DateTime? createdAt;
+  final DateTime? lastContactAt;
+
+  /// Código de prioridad del API: URGENT, HIGH, NORMAL o LOW.
+  final String priority;
+
+  /// Levantamiento vinculado (contrato real del API).
+  final bool hasSurvey;
+  final String? surveyId;
+  final String? surveyStatus;
+
+  /// Región propia del prospecto (código) y comuna.
+  final String region;
+  final String commune;
+
+  /// Región para el mapa: la propia o la de la planta o empresa vinculada.
+  final String? regionEffective;
+
+  /// Perdido, archivado o ya cliente: no admite nuevos contactos.
+  bool get isClosed => const {'CONVERTED', 'LOST', 'ARCHIVED'}.contains(status);
+
+  LeadItem withOpportunity() => LeadItem(
+    id: id,
+    firstName: firstName,
+    lastName: lastName,
+    email: email,
+    phone: phone,
+    company: company,
+    jobTitleId: jobTitleId,
+    jobTitleName: jobTitleName,
+    status: status,
+    score: score,
+    sourceId: sourceId,
+    sourceName: sourceName,
+    sourceDetail: sourceDetail,
+    assignedToName: assignedToName,
+    notes: notes,
+    convertedClientId: convertedClientId,
+    requirementOutcome: requirementOutcome,
+    requirementText: requirementText,
+    noRequirementReason: noRequirementReason,
+    requirementDueDate: requirementDueDate,
+    requirementAssignedToId: requirementAssignedToId,
+    requirementAssignedToName: requirementAssignedToName,
+    lastContactChannel: lastContactChannel,
+    lastContactChannelName: lastContactChannelName,
+    openRequirements: openRequirements,
+    closedRequirements: closedRequirements,
+    hasOpportunity: true,
+    links: links,
+    createdAt: createdAt,
+    lastContactAt: lastContactAt,
+    priority: priority,
+    hasSurvey: hasSurvey,
+    surveyId: surveyId,
+    surveyStatus: surveyStatus,
+    region: region,
+    commune: commune,
+    regionEffective: regionEffective,
+  );
 
   String? get originLabel => leadOriginLabels[links.originType] ?? sourceName;
 
@@ -421,6 +561,8 @@ class LeadItem {
       email: asStringOrNull(json['email']),
       phone: asStringOrNull(json['phone']),
       company: asStringOrNull(json['company']),
+      jobTitleId: asStringOrNull(json['job_title']),
+      jobTitleName: asStringOrNull(json['job_title_name']),
       status: asString(json['status'], fallback: 'NEW'),
       score: asInt(json['score']),
       sourceId: source is Map
@@ -445,7 +587,23 @@ class LeadItem {
       requirementAssignedToName: asStringOrNull(
         json['requirement_assigned_to_name'],
       ),
+      lastContactChannel: asStringOrNull(json['last_contact_channel']),
+      lastContactChannelName: asStringOrNull(
+        json['last_contact_channel_display'],
+      ),
+      openRequirements: asIntOrNull(json['open_requirements_count']),
+      closedRequirements: asIntOrNull(json['closed_requirements_count']),
+      hasOpportunity: json['has_opportunity'] == true,
       links: LeadLinks.fromJson(json),
+      createdAt: DateTime.tryParse(asString(json['created'])),
+      lastContactAt: DateTime.tryParse(asString(json['last_contact_at'])),
+      priority: asString(json['priority'], fallback: 'NORMAL'),
+      hasSurvey: json['has_survey'] == true,
+      surveyId: asStringOrNull(json['survey_id']),
+      surveyStatus: asStringOrNull(json['survey_status']),
+      region: asString(json['region']),
+      commune: asString(json['commune']),
+      regionEffective: asStringOrNull(json['region_effective']),
     );
   }
 }
@@ -467,8 +625,29 @@ class FollowUpItem {
     this.opportunityId,
     this.endAt,
     this.createdAt,
+    this.status = 'todo',
+    this.priority = 'normal',
+    this.completionNote = '',
+    this.filesCount = 0,
+    this.typeLabel,
+    this.points = 0,
+    this.value = 0,
+    this.assignedToId,
   });
 
+  /// Columna del mini kanban: `todo`, `doing` o `done`.
+  final String status;
+
+  /// `low`, `normal` o `high`.
+  final String priority;
+  final String completionNote;
+  final int filesCount;
+
+  /// Nombre del tipo (incluye los propios de la sucursal).
+  final String? typeLabel;
+  final int points;
+  final double value;
+  final String? assignedToId;
   final DateTime? endAt;
   final DateTime? createdAt;
   final String id;
@@ -510,8 +689,101 @@ class FollowUpItem {
       opportunityId: opportunity is Map
           ? asStringOrNull(opportunity['id'])
           : asStringOrNull(opportunity),
+      status: json['is_completed'] == true
+          ? 'done'
+          : asString(json['status'], fallback: 'todo'),
+      priority: asString(json['priority'], fallback: 'normal'),
+      completionNote: asString(json['completion_note']),
+      filesCount: (json['files_count'] as num?)?.toInt() ?? 0,
+      typeLabel: asStringOrNull(json['activity_type_label']),
+      points: (json['task_points'] as num?)?.toInt() ?? 0,
+      value: double.tryParse('${json['task_value'] ?? 0}') ?? 0,
+      assignedToId: asStringOrNull(json['assigned_to']),
     );
   }
+
+  String get label => typeLabel ?? activityTypeLabel(activityType);
+
+  /// Columna del tablero: una tarea completada siempre está en Hecha.
+  String get taskStatus => isCompleted ? 'done' : status;
+
+  FollowUpItem copyWith({
+    String? status,
+    String? completionNote,
+    int? filesCount,
+    bool? isCompleted,
+    DateTime? completedAt,
+  }) => FollowUpItem(
+    id: id,
+    description: description,
+    activityType: activityType,
+    categoryId: categoryId,
+    categoryName: categoryName,
+    categoryColor: categoryColor,
+    scheduledAt: scheduledAt,
+    completedAt: completedAt ?? this.completedAt,
+    isCompleted: isCompleted ?? this.isCompleted,
+    createdByName: createdByName,
+    assignedToName: assignedToName,
+    opportunityId: opportunityId,
+    endAt: endAt,
+    createdAt: createdAt,
+    status: status ?? this.status,
+    priority: priority,
+    completionNote: completionNote ?? this.completionNote,
+    filesCount: filesCount ?? this.filesCount,
+    typeLabel: typeLabel,
+    points: points,
+    value: value,
+    assignedToId: assignedToId,
+  );
+}
+
+/// Tipo de tarea: base o propio de la sucursal, con su valor y puntos.
+@immutable
+class TaskTypeItem {
+  const TaskTypeItem({
+    required this.key,
+    required this.label,
+    this.custom = false,
+    this.rowId,
+    this.value = 0,
+    this.points = 0,
+    this.color,
+  });
+
+  final String key;
+  final String label;
+  final bool custom;
+
+  /// Id de la fila de configuración (null si el tipo base no tiene valor aún).
+  final String? rowId;
+  final double value;
+  final int points;
+  final String? color;
+}
+
+/// Archivo de evidencia de una tarea.
+@immutable
+class TaskFileItem {
+  const TaskFileItem({
+    required this.id,
+    required this.name,
+    this.sizeBytes = 0,
+    this.contentType = '',
+  });
+
+  final String id;
+  final String name;
+  final int sizeBytes;
+  final String contentType;
+
+  factory TaskFileItem.fromJson(Map<String, dynamic> json) => TaskFileItem(
+    id: asString(json['id']),
+    name: asString(json['name']),
+    sizeBytes: (json['size_bytes'] as num?)?.toInt() ?? 0,
+    contentType: asString(json['content_type']),
+  );
 }
 
 @immutable
@@ -1472,7 +1744,6 @@ String? visiblePersonName(Object? preferred, [Object? raw]) {
   }
   return null;
 }
-
 
 /// Fecha y hora del texto ISO en hora de Santiago (dd-mm-aaaa HH:mm).
 String formatKildeStamp(String raw) => NereusFormat.dateTime(raw, empty: '');

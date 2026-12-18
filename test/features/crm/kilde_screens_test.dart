@@ -68,7 +68,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Indicadores'), findsOneWidget);
-    expect(find.text('4'), findsWidgets);
+    expect(find.textContaining('4 contactados'), findsOneWidget);
     expect(find.textContaining('4.500.000'), findsOneWidget);
   });
 

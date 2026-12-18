@@ -10,6 +10,7 @@ const _cliente = '2. Cliente';
 const _dga = '3. RES DGA 1238';
 const _captacion = '4. Punto de captación';
 const _instalacion = '5. Instalación';
+const _evidencias = '6. Evidencias';
 
 const _decimal = LevantamientoQuestionType.decimal;
 const _fecha = LevantamientoQuestionType.date;
@@ -29,6 +30,20 @@ LevantamientoQuestion _q(
   required: required,
   options: options,
   group: group,
+);
+
+final _coordCaptacion = _q(
+  _captacion,
+  'coordenadas_captacion',
+  'Coordenadas del punto de captación',
+  type: LevantamientoQuestionType.location,
+);
+
+final _coordInstalacion = _q(
+  _instalacion,
+  'coordenadas_instalacion',
+  'Coordenadas del lugar de instalación',
+  type: LevantamientoQuestionType.location,
 );
 
 /// `pozo`, `caudal`, `profundidad`, `energia` y `conectividad` conservan su id
@@ -86,6 +101,7 @@ final kildeFormQuestions = <LevantamientoQuestion>[
     type: LevantamientoQuestionType.select,
     options: const ['Pozo', 'Puntera', 'Noria', 'Superficial'],
   ),
+  _coordCaptacion,
   _q(_captacion, 'calidad_agua', 'Calidad del agua'),
   _q(_captacion, 'tiene_daa', '¿Cuenta con DAA?', type: _siNo),
   _q(
@@ -143,6 +159,7 @@ final kildeFormQuestions = <LevantamientoQuestion>[
     required: true,
     options: const ['Sí', 'No'],
   ),
+  _coordInstalacion,
   _q(_instalacion, 'energia_detalle', 'Detalle de la factibilidad eléctrica'),
   _q(
     _instalacion,
@@ -171,4 +188,66 @@ final kildeFormQuestions = <LevantamientoQuestion>[
     'observaciones',
     'Observaciones (acceso, limpieza, calidad del agua, vandalismo, otro)',
   ),
+  _q(
+    _evidencias,
+    'evidencias',
+    'Evidencias: fotos, documentos, planos o lo que quieras adjuntar',
+    type: LevantamientoQuestionType.file,
+  ),
 ];
+
+/// Preguntas de evidencia que se agregan a la plantilla que ya existe.
+final kildeEvidenceQuestions = [
+  for (final q in kildeFormQuestions)
+    if (q.group == _evidencias) q,
+];
+
+/// Preguntas de evidencia de la primera versión (una por tipo de archivo).
+/// Se reemplazan por el espacio libre `evidencias`; sus respuestas se juntan.
+const legacyEvidenceIds = [
+  'fotos_punto_captacion',
+  'fotos_instalacion',
+  'documentos',
+];
+
+/// Deja un levantamiento Kilde antiguo al día: agrega las coordenadas (junto
+/// al punto de captación y a la instalación) y pone el espacio libre de
+/// evidencias al final, quitando las preguntas de evidencia de la primera
+/// versión. Null si no es del formulario Kilde o si ya está al día: los
+/// levantamientos creados antes copiaron la plantilla sin esas preguntas.
+List<LevantamientoQuestion>? withKildeEvidence(
+  List<LevantamientoQuestion> questions,
+) {
+  final ids = {for (final q in questions) q.id};
+  final isKilde = ids.contains('ejecutivo') && ids.contains('cliente_empresa');
+  if (!isKilde) return null;
+  final needsEvidence = !ids.contains(kildeEvidenceQuestions.first.id);
+  final needsCoords =
+      !ids.contains(_coordCaptacion.id) || !ids.contains(_coordInstalacion.id);
+  if (!needsEvidence && !needsCoords) return null;
+  final result = <LevantamientoQuestion>[];
+  for (final q in questions) {
+    if (legacyEvidenceIds.contains(q.id) && needsEvidence) continue;
+    result.add(q);
+    if (q.id == 'punto_tipo' && !ids.contains(_coordCaptacion.id)) {
+      result.add(_coordCaptacion);
+    }
+    if (q.id == 'energia' && !ids.contains(_coordInstalacion.id)) {
+      result.add(_coordInstalacion);
+    }
+  }
+  if (needsEvidence) result.addAll(kildeEvidenceQuestions);
+  return result;
+}
+
+/// Junta en `evidencias` los archivos que se subieron en las preguntas de
+/// evidencia antiguas, para no perderlos al pasar al espacio libre.
+List<String> mergedEvidenceUrls(Map<String, Object?> answers) {
+  final urls = <String>[];
+  for (final key in [kildeEvidenceQuestions.first.id, ...legacyEvidenceIds]) {
+    for (final url in fileAnswerUrls(answers[key])) {
+      if (!urls.contains(url)) urls.add(url);
+    }
+  }
+  return urls;
+}

@@ -3,7 +3,7 @@ part of 'login_screen.dart';
 /// Exact frosted stage from `nereus_smarthydro/src/routes/conexion.tsx`:
 /// `rounded-[22px] border border-white/75 bg-white/45 p-6 shadow-[0_24px_60px_rgba(25,54,101,0.14)] backdrop-blur-2xl`
 /// with `.login-ring` and `.login-ring-late`, centered `ikolu3-mark.svg`,
-/// `IKOLU3`, lime `Entrar` pill button (`#D6DB12`), and `SmartHydroAttribution`.
+/// `IKOLU3`, lime `Entrar` pill button (`#D6DB12`).
 class _LoginStageCard extends StatelessWidget {
   const _LoginStageCard({
     required this.formKey,
@@ -79,7 +79,9 @@ class _LoginStageCard extends StatelessWidget {
                       color: dark
                           ? NereusTokens.darkPanel.withValues(alpha: 0.78)
                           : Colors.white.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(NereusTokens.radiusXl),
+                      borderRadius: BorderRadius.circular(
+                        NereusTokens.radiusXl,
+                      ),
                       border: Border.all(
                         color: dark
                             ? NereusTokens.darkLine
@@ -128,8 +130,8 @@ class _LoginStageCard extends StatelessWidget {
                               ),
                               validator: (value) =>
                                   (value == null || !value.contains('@'))
-                                      ? 'Ingresa un correo válido'
-                                      : null,
+                                  ? 'Ingresa un correo válido'
+                                  : null,
                             ),
                             const SizedBox(height: 10),
                             TextFormField(
@@ -159,8 +161,8 @@ class _LoginStageCard extends StatelessWidget {
                               ),
                               validator: (value) =>
                                   (value == null || value.isEmpty)
-                                      ? 'Ingresa tu contraseña'
-                                      : null,
+                                  ? 'Ingresa tu contraseña'
+                                  : null,
                             ),
                             if (error != null) ...[
                               const SizedBox(height: 10),
@@ -242,8 +244,6 @@ class _LoginStageCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 20),
-        const SmartHydroAttribution(),
       ],
     );
   }
@@ -303,15 +303,6 @@ class _SmartHydroDeskPitch extends StatelessWidget {
       children: [
         Row(
           children: [
-            Image.asset(
-              'assets/images/brand_logo.png',
-              height: 34,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-            const SizedBox(width: 14),
-            Container(width: 1, height: 24, color: NereusTokens.line),
-            const SizedBox(width: 14),
             const NereusLogoMark(size: 26),
             const SizedBox(width: 8),
             Text(

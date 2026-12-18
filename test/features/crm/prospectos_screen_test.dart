@@ -19,12 +19,39 @@ void main() {
     expect(find.text('Nuevo prospecto'), findsWidgets);
     expect(find.text('Sin prospectos'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Nuevo prospecto').first);
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Nuevo prospecto').first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Nombre'), findsOneWidget);
   });
 
-  testWidgets('a reloaded session without a role still offers create', (tester) async {
+  testWidgets('la vista sale de la URL y la miga de pan la nombra', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_AdminSession.new),
+          leadsProvider.overrideWith((ref, range) async => const []),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const ProspectosScreen(vista: 'agenda'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('VENTA / PROSPECTOS / AGENDA'), findsOneWidget);
+
+    await tester.tap(find.text('Calendario'));
+    await tester.pumpAndSettle();
+    expect(find.text('VENTA / PROSPECTOS / CALENDARIO'), findsOneWidget);
+  });
+
+  testWidgets('a reloaded session without a role still offers create', (
+    tester,
+  ) async {
     await _pump(tester, _TokenSession.new);
     expect(find.text('Nuevo prospecto'), findsWidgets);
   });
@@ -36,7 +63,7 @@ void main() {
           sessionProvider.overrideWith(_AdminSession.new),
           // El listado del API no trae `notes`.
           leadsProvider.overrideWith(
-            (ref) async => const [LeadItem(id: 'l1', firstName: 'Ana')],
+            (ref, range) async => const [LeadItem(id: 'l1', firstName: 'Ana')],
           ),
           crmRepositoryProvider.overrideWithValue(_DetailRepo()),
         ],
@@ -47,8 +74,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _showList(tester);
 
-    await tester.tap(find.text('Editar'));
+    await tester.tap(find.byTooltip('Editar prospecto'));
     await tester.pumpAndSettle();
 
     expect(find.text('Llamar después de cosecha'), findsOneWidget);
@@ -68,7 +96,7 @@ void main() {
         overrides: [
           sessionProvider.overrideWith(_AdminSession.new),
           leadsProvider.overrideWith(
-            (ref) async => [
+            (ref, range) async => [
               LeadItem(
                 id: 'l1',
                 firstName: 'Ana',
@@ -87,12 +115,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _showList(tester);
 
-    expect(find.text('Requerimiento: Telemetría en 3 pozos'), findsOneWidget);
-    expect(
-      find.text('Atiende: Martín Soto · Fecha: 20/12/2026'),
-      findsOneWidget,
-    );
+    // La tabla muestra vencimiento y responsable; el texto va en la ficha.
+    expect(find.text('20-12-2026'), findsOneWidget);
+    expect(find.text('Martín Soto'), findsOneWidget);
   });
 
   testWidgets('no ofrece Calificar: el requerimiento basta para convertir', (
@@ -103,7 +130,7 @@ void main() {
         overrides: [
           sessionProvider.overrideWith(_AdminSession.new),
           leadsProvider.overrideWith(
-            (ref) async => const [
+            (ref, range) async => const [
               LeadItem(
                 id: 'l1',
                 firstName: 'Ana',
@@ -121,8 +148,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _showList(tester);
 
     expect(find.text('Calificar'), findsNothing);
+    await tester.tap(find.byTooltip('Acciones del prospecto').first);
+    await tester.pumpAndSettle();
     expect(find.text('Convertir en cliente'), findsOneWidget);
   });
 
@@ -136,10 +166,12 @@ void main() {
           sessionProvider.overrideWith(_AdminSession.new),
           crmRepositoryProvider.overrideWithValue(repo),
           kildeTeamProvider.overrideWith(
-            (ref) async => const [KildeMember(userId: '7', name: 'Martín Soto')],
+            (ref) async => const [
+              KildeMember(userId: '7', name: 'Martín Soto'),
+            ],
           ),
           leadsProvider.overrideWith(
-            (ref) async => const [LeadItem(id: 'l1', firstName: 'Ana')],
+            (ref, range) async => const [LeadItem(id: 'l1', firstName: 'Ana')],
           ),
         ],
         child: MaterialApp(
@@ -149,8 +181,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _showList(tester);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Requerimiento'));
+    await tester.tap(find.byTooltip('Acciones del prospecto').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Registrar requerimiento'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Requerimiento'),
@@ -180,6 +215,7 @@ class _RegisterRepo extends CrmRepository {
     required String channel,
     required String outcome,
     String? requirementText,
+    String? priority,
     String? reason,
     DateTime? requirementDueDate,
     String? requirementAssignedToId,
@@ -195,10 +231,15 @@ class _DetailRepo extends CrmRepository {
 
   @override
   Future<LeadItem> lead(String id) async => const LeadItem(
-        id: 'l1',
-        firstName: 'Ana',
-        notes: 'Llamar después de cosecha',
-      );
+    id: 'l1',
+    firstName: 'Ana',
+    notes: 'Llamar después de cosecha',
+  );
+}
+
+Future<void> _showList(WidgetTester tester) async {
+  await tester.tap(find.text('Lista'));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pump(WidgetTester tester, Session Function() create) async {
@@ -206,7 +247,7 @@ Future<void> _pump(WidgetTester tester, Session Function() create) async {
     ProviderScope(
       overrides: [
         sessionProvider.overrideWith(create),
-        leadsProvider.overrideWith((ref) async => const []),
+        leadsProvider.overrideWith((ref, range) async => const []),
       ],
       child: MaterialApp(
         theme: AppTheme.light(),
@@ -220,11 +261,11 @@ Future<void> _pump(WidgetTester tester, Session Function() create) async {
 class _AdminSession extends Session {
   @override
   FutureOr<AuthSession> build() => const AuthSession(
-        token: 't',
-        branchId: '1',
-        enabledApps: ['customers'],
-        branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
-      );
+    token: 't',
+    branchId: '1',
+    enabledApps: ['customers'],
+    branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
+  );
 }
 
 class _TokenSession extends Session {
@@ -235,8 +276,8 @@ class _TokenSession extends Session {
 class _ClientSession extends Session {
   @override
   FutureOr<AuthSession> build() => const AuthSession(
-        token: 't',
-        branchId: '1',
-        branches: [BranchAssignment(branchId: 1, roleCode: 'CL')],
-      );
+    token: 't',
+    branchId: '1',
+    branches: [BranchAssignment(branchId: 1, roleCode: 'CL')],
+  );
 }

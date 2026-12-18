@@ -163,6 +163,8 @@ enum LevantamientoQuestionType {
   phone,
   file,
   image,
+  // Coordenadas «lat, lng», tomadas del GPS o escritas a mano.
+  location,
 }
 
 class LevantamientoQuestion {
@@ -361,4 +363,77 @@ class ApplyAnswersResult {
 
   final int applied;
   final int skipped;
+}
+
+/// Evidencia subida a un levantamiento: la URL se guarda como respuesta.
+class SurveyFile {
+  const SurveyFile({required this.url, required this.name});
+
+  final String url;
+  final String name;
+
+  factory SurveyFile.fromJson(Map<String, dynamic> json) => SurveyFile(
+    url: asString(json['url'] ?? json['file']),
+    name: asString(json['original_filename'], fallback: 'archivo'),
+  );
+}
+
+/// Extensiones que se muestran como imagen.
+bool isImageName(String name) {
+  final clean = name.split('?').first.toLowerCase();
+  return const ['.jpg', '.jpeg', '.png', '.webp', '.gif'].any(clean.endsWith);
+}
+
+/// Nombre legible de un archivo a partir de su URL.
+String fileNameOfUrl(String url) =>
+    Uri.decodeComponent(url.split('?').first.split('/').last)
+        .replaceAll('_', ' ');
+
+/// Nombre con el que se sube un archivo: el que escribió la persona más la
+/// extensión del archivo original. Sin nombre escrito queda el original.
+String evidenceUploadName(String typed, String original) {
+  final clean = typed.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
+  if (clean.isEmpty) return original;
+  final dot = original.lastIndexOf('.');
+  final ext = dot > 0 ? original.substring(dot).toLowerCase() : '';
+  return ext.isEmpty || clean.toLowerCase().endsWith(ext)
+      ? clean
+      : '$clean$ext';
+}
+
+/// Nombre sugerido para un archivo recién elegido: el original sin extensión.
+String evidenceSuggestedName(String original) {
+  final dot = original.lastIndexOf('.');
+  return dot > 0 ? original.substring(0, dot) : original;
+}
+
+/// Las respuestas de archivo guardan una URL o una lista de URLs.
+List<String> fileAnswerUrls(Object? value) {
+  if (value is List) {
+    return [
+      for (final item in value)
+        if ('$item'.trim().isNotEmpty) '$item',
+    ];
+  }
+  final text = '${value ?? ''}'.trim();
+  return text.isEmpty ? const [] : [text];
+}
+
+/// Coordenadas guardadas como «lat, lng» con 6 decimales (≈ 10 cm).
+String formatCoordinates(double lat, double lng) =>
+    '${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}';
+
+/// Lee «lat, lng» (con coma o espacio). Null si no es una coordenada válida.
+({double lat, double lng})? parseCoordinates(String? text) {
+  final parts = (text ?? '')
+      .trim()
+      .split(RegExp(r'[,;\s]+'))
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.length != 2) return null;
+  final lat = double.tryParse(parts[0].replaceAll(',', '.'));
+  final lng = double.tryParse(parts[1].replaceAll(',', '.'));
+  if (lat == null || lng == null) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return (lat: lat, lng: lng);
 }

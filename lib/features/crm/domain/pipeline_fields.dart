@@ -23,8 +23,15 @@ const chileRegions = <String, String>{
 
 @immutable
 class OpportunityExtras {
-  const OpportunityExtras({this.points = 0, this.region = '', this.sectorId});
+  const OpportunityExtras({
+    this.points = 0,
+    this.region = '',
+    this.sectorId,
+    this.requiresSurvey = true,
+  });
 
+  /// Si no hay levantamiento completo, no se puede cotizar.
+  final bool requiresSurvey;
   final int points;
   final String region;
   final String? sectorId;
@@ -33,6 +40,7 @@ class OpportunityExtras {
     'points_count': points,
     'location': region,
     'sector': sectorId,
+    'requires_survey': requiresSurvey,
   };
 }
 

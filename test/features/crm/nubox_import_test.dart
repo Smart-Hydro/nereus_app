@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/core/cache/read_cache.dart';
 import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
@@ -65,6 +67,7 @@ const _previewJson = <String, dynamic>{
 
 const _deal = OpportunityItem(
   id: 'opp-3',
+  surveyId: 'sv-opp-3',
   title: 'Telemetría pozo norte',
   clientId: 'cli-1',
   clientName: 'APR Valle del Itata',
@@ -209,6 +212,11 @@ void main() {
             crmRepositoryProvider.overrideWithValue(FixtureCrmRepository()),
             sessionProvider.overrideWith(_ExecSession.new),
             nuboxPdfPickerProvider.overrideWithValue(() async => _pdf),
+            levantamientosProvider.overrideWith(
+              (ref) async => const [
+                Levantamiento(id: 'sv-opp-3', title: 'L', isCompleted: true),
+              ],
+            ),
           ],
           child: MaterialApp(
             theme: AppTheme.light(),

@@ -33,6 +33,13 @@ abstract final class NereusFormat {
   /// Día de calendario de un [DateTime] elegido por la persona (sin cambio de zona).
   static String dateOf(DateTime day) => _dmy(day);
 
+  /// Día de calendario (Santiago) de una fecha/hora del API, sin hora.
+  static DateTime? calendarDay(Object? value) {
+    final parsed = _parse(value);
+    if (parsed == null) return null;
+    return DateTime(parsed.wall.year, parsed.wall.month, parsed.wall.day);
+  }
+
   /// `dd-mm-aaaa HH:mm` (solo la fecha si el dato no trae hora).
   static String dateTime(Object? value, {String empty = placeholder}) {
     final parsed = _parse(value);
