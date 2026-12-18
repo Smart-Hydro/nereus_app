@@ -918,16 +918,24 @@ class _FileAnswerFieldState extends ConsumerState<_FileAnswerField> {
       type: widget.image ? FileType.image : FileType.any,
     );
     if (picked == null || !mounted) return;
+    final withData = [
+      for (final file in picked.files)
+        if (file.bytes != null) file,
+    ];
+    if (withData.isEmpty) return;
+    // Cada archivo se identifica con un nombre que se escribe al subirlo.
+    final names = await _askNames([for (final f in withData) f.name]);
+    if (names == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      for (final file in picked.files) {
-        final bytes = file.bytes;
-        if (bytes == null) continue;
+      for (var i = 0; i < withData.length; i++) {
+        final file = withData[i];
+        final bytes = file.bytes!;
         final saved = await ref
             .read(levantamientoRepositoryProvider)
             .uploadAttachment(
               surveyId: surveyId,
-              name: file.name,
+              name: evidenceUploadName(names[i], file.name),
               bytes: bytes,
               clientId: widget.clientId,
             );
@@ -940,6 +948,12 @@ class _FileAnswerFieldState extends ConsumerState<_FileAnswerField> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<List<String>?> _askNames(List<String> originals) =>
+      showDialog<List<String>>(
+        context: context,
+        builder: (context) => _EvidenceNamesDialog(originals: originals),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1197,6 +1211,81 @@ class _LocationFieldState extends ConsumerState<_LocationField> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Pide un nombre para cada archivo elegido, para identificarlo después en la
+/// ficha, el PDF y el Excel («Bomba del pozo 1», «Tablero eléctrico»…).
+class _EvidenceNamesDialog extends StatefulWidget {
+  const _EvidenceNamesDialog({required this.originals});
+
+  final List<String> originals;
+
+  @override
+  State<_EvidenceNamesDialog> createState() => _EvidenceNamesDialogState();
+}
+
+class _EvidenceNamesDialogState extends State<_EvidenceNamesDialog> {
+  late final List<TextEditingController> _controllers = [
+    for (final name in widget.originals)
+      TextEditingController(text: evidenceSuggestedName(name)),
+  ];
+
+  @override
+  void dispose() {
+    for (final controller in _controllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nombra los archivos'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'El nombre sirve para identificar cada evidencia. Por '
+                'ejemplo: «Bomba del pozo 1» o «Tablero eléctrico».',
+              ),
+              const SizedBox(height: 12),
+              for (var i = 0; i < _controllers.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TextField(
+                    controller: _controllers[i],
+                    autofocus: i == 0,
+                    decoration: InputDecoration(
+                      labelText: 'Nombre',
+                      helperText: widget.originals[i],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, [
+            for (final controller in _controllers) controller.text,
+          ]),
+          child: Text(
+            _controllers.length == 1 ? 'Subir' : 'Subir ${_controllers.length}',
+          ),
+        ),
       ],
     );
   }

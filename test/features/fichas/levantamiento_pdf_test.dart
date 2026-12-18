@@ -24,6 +24,21 @@ void main() {
     expect(fileNameOfUrl('/media/foto%201.jpg'), 'foto 1.jpg');
   });
 
+  test('el archivo se sube con el nombre que se le puso', () {
+    expect(
+      evidenceUploadName('Bomba del pozo 1', 'IMG_2031.JPG'),
+      'Bomba del pozo 1.jpg',
+    );
+    expect(evidenceUploadName('plano.pdf', 'x.pdf'), 'plano.pdf');
+    expect(evidenceUploadName('  ', 'IMG_2031.jpg'), 'IMG_2031.jpg');
+    expect(evidenceUploadName('a/b:c', 'f.png'), 'a b c.png');
+    expect(evidenceSuggestedName('IMG_2031.jpg'), 'IMG_2031');
+    expect(
+      fileNameOfUrl('/media/Bomba_del_pozo_1.jpg'),
+      'Bomba del pozo 1.jpg',
+    );
+  });
+
   test('el PDF del levantamiento se arma con respuestas e imágenes', () async {
     final survey = Levantamiento(
       id: 's1',

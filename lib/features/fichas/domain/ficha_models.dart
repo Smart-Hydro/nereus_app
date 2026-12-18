@@ -386,7 +386,26 @@ bool isImageName(String name) {
 
 /// Nombre legible de un archivo a partir de su URL.
 String fileNameOfUrl(String url) =>
-    Uri.decodeComponent(url.split('?').first.split('/').last);
+    Uri.decodeComponent(url.split('?').first.split('/').last)
+        .replaceAll('_', ' ');
+
+/// Nombre con el que se sube un archivo: el que escribió la persona más la
+/// extensión del archivo original. Sin nombre escrito queda el original.
+String evidenceUploadName(String typed, String original) {
+  final clean = typed.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
+  if (clean.isEmpty) return original;
+  final dot = original.lastIndexOf('.');
+  final ext = dot > 0 ? original.substring(dot).toLowerCase() : '';
+  return ext.isEmpty || clean.toLowerCase().endsWith(ext)
+      ? clean
+      : '$clean$ext';
+}
+
+/// Nombre sugerido para un archivo recién elegido: el original sin extensión.
+String evidenceSuggestedName(String original) {
+  final dot = original.lastIndexOf('.');
+  return dot > 0 ? original.substring(0, dot) : original;
+}
 
 /// Las respuestas de archivo guardan una URL o una lista de URLs.
 List<String> fileAnswerUrls(Object? value) {
