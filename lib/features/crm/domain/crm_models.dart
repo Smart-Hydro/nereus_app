@@ -82,7 +82,38 @@ const defaultWaterStages =
     ];
 
 /// Etapas que se crean ocultas, igual que en el API.
-const hiddenStageNames = {'Captación'};
+const hiddenStageNames = {'Captación', 'Reunión de programación'};
+
+/// Orden y visibilidad del Pipeline: oculta las etapas que aún no se usan y
+/// deja la aprobada (Ganada) justo después de Negociación/Cierre, antes de la
+/// reunión técnico-comercial.
+List<OpportunityStageItem> presentStages(List<OpportunityStageItem> raw) {
+  final sorted = [...raw]..sort((a, b) => a.order.compareTo(b.order));
+  final won = sorted.where((s) => s.isWon).firstOrNull;
+  final close = sorted
+      .where((s) => !s.isWon && s.name.toLowerCase().contains('cierre'))
+      .firstOrNull;
+  if (won != null && close != null) {
+    sorted
+      ..remove(won)
+      ..insert(sorted.indexOf(close) + 1, won);
+  }
+  return [
+    for (var i = 0; i < sorted.length; i++)
+      OpportunityStageItem(
+        id: sorted[i].id,
+        name: sorted[i].name,
+        description: sorted[i].description,
+        order: i + 1,
+        probability: sorted[i].probability,
+        color: sorted[i].color,
+        isClosed: sorted[i].isClosed,
+        isWon: sorted[i].isWon,
+        isVisible:
+            sorted[i].isVisible && !hiddenStageNames.contains(sorted[i].name),
+      ),
+  ];
+}
 
 const leadStatusLabels = <String, String>{
   'NEW': 'Nuevo',

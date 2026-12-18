@@ -471,10 +471,9 @@ class CrmRepository {
         '/api/crm/opportunity-stages/',
         queryParameters: {'page_size': 100, 'ordering': 'order'},
       );
-      return asResults(response.data)
-          .map(OpportunityStageItem.fromJson)
-          .toList()
-        ..sort((a, b) => a.order.compareTo(b.order));
+      return presentStages(
+        asResults(response.data).map(OpportunityStageItem.fromJson).toList(),
+      );
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }

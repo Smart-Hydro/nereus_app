@@ -913,7 +913,7 @@ class FixtureCrmRepository extends CrmRepository {
 
   @override
   Future<List<OpportunityStageItem>> stages() async =>
-      List.unmodifiable(_stages);
+      List.unmodifiable(presentStages(_stages));
 
   @override
   Future<void> seedWaterStages() async {}
