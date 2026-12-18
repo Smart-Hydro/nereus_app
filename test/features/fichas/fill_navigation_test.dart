@@ -161,4 +161,57 @@ void main() {
     expect(find.text('Maule'), findsOneWidget);
     expect(find.text('contacto@lonquen.cl'), findsOneWidget);
   });
+
+  testWidgets(
+    'los datos del CRM aparecen aunque lleguen después del formulario',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = FixtureStore.seeded();
+      final repo = FixtureLevantamientoRepository(store);
+      final survey = await repo.publish(
+        title: 'Levantamiento Kilde',
+        questions: kildeFormQuestions,
+        clientId: '2',
+        plantId: 'p',
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+            fixtureStoreProvider.overrideWithValue(store),
+            levantamientoRepositoryProvider.overrideWithValue(repo),
+            customerClientsProvider.overrideWith((ref) async {
+              await Future<void>.delayed(const Duration(seconds: 2));
+              return const [
+                ClientItem(id: '2', name: 'Viña Lonquén SpA', region: 'Maule'),
+              ];
+            }),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (_, _) =>
+                      LevantamientoFillScreen(surveyId: survey.id),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      // Aún no se muestra un formulario vacío.
+      expect(find.text('Nombre de la empresa'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Maule'), findsOneWidget);
+    },
+  );
 }

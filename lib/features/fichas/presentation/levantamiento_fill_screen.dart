@@ -243,7 +243,10 @@ class _LevantamientoFillScreenState
             child: AsyncBody(
               isLoading: detail.isLoading || !_loaded,
               hasError: detail.hasError,
-              isEmpty: detail.value == null,
+              // Hasta terminar de cargar las respuestas y los datos del CRM no
+              // se dibuja el formulario: los campos de texto toman su valor
+              // inicial una sola vez y quedarían vacíos.
+              isEmpty: detail.value == null || !_loaded,
               onRetry: () =>
                   ref.invalidate(levantamientoDetailProvider(widget.surveyId)),
               emptyMessage: 'No encontramos este formulario.',
