@@ -273,6 +273,21 @@ void main() {
     },
   );
 
+  testWidgets('antes de Cotización no sale el cuadro de cotizaciones', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-5'));
+    expect(find.text('Crear cotización'), findsNothing);
+    expect(find.text('Subir cotización (PDF)'), findsNothing);
+  });
+
+  testWidgets('desde la etapa Cotización sale el cuadro de cotizaciones', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-2'));
+    expect(find.text('Crear cotización'), findsWidgets);
+  });
+
   testWidgets('mover una tarjeta a Cotización sin levantamiento avisa', (
     tester,
   ) async {

@@ -52,6 +52,23 @@ bool _inSurveyStage(List<OpportunityStageItem> stages, OpportunityItem deal) {
   return current.order >= survey.order;
 }
 
+/// Las cotizaciones se ven desde la etapa de Cotización en adelante, o antes
+/// si la oportunidad ya tiene alguna.
+bool _showQuotes(
+  List<OpportunityStageItem> stages,
+  OpportunityItem deal, {
+  required bool hasQuotes,
+}) {
+  if (hasQuotes || deal.quoteCount > 0) return true;
+  final quote = stages
+      .where((s) => s.name.toLowerCase().contains('cotiz'))
+      .firstOrNull;
+  if (quote == null) return true;
+  final current = stages.where((s) => s.id == deal.stageId).firstOrNull;
+  if (current == null) return false;
+  return current.order >= quote.order;
+}
+
 class OpportunityScreen extends ConsumerWidget {
   const OpportunityScreen({super.key, required this.opportunityId});
 
@@ -114,7 +131,9 @@ class OpportunityScreen extends ConsumerWidget {
           return;
         }
         if (movingToQuoteOrBeyond(stages.value ?? const [], stageId)) {
-          final surveys = await ref.read(levantamientoRepositoryProvider).list();
+          final surveys = await ref
+              .read(levantamientoRepositoryProvider)
+              .list();
           if (surveyMissing(deal, surveys)) {
             if (context.mounted) await showNoSurveyDialog(context);
             return;
@@ -303,10 +322,15 @@ class OpportunityScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 16),
                           ],
-                          OpportunityQuotesPanel(
-                            deal: deal,
-                            canWrite: canWrite,
-                          ),
+                          if (_showQuotes(
+                            stages.value ?? const [],
+                            deal,
+                            hasQuotes: (quotes.value ?? const []).isNotEmpty,
+                          ))
+                            OpportunityQuotesPanel(
+                              deal: deal,
+                              canWrite: canWrite,
+                            ),
                         ];
                         if (box.maxWidth < 1100) {
                           return Column(
