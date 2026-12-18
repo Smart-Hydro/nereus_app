@@ -49,7 +49,10 @@ class _CotizacionPublicScreenState
   void initState() {
     super.initState();
     if (widget.demo) {
-      ref.read(dataModeProvider.notifier).useFixture();
+      // No se puede cambiar un provider mientras se arma el árbol.
+      Future(() {
+        if (mounted) ref.read(dataModeProvider.notifier).useFixture();
+      });
     }
   }
 
@@ -309,6 +312,14 @@ class _Brand extends StatelessWidget {
   }
 }
 
+class _Notice {
+  const _Notice(this.icon, this.color, this.text);
+
+  final IconData icon;
+  final Color color;
+  final String text;
+}
+
 /// Aviso según el estado: aprobada, vencida, rechazada o descuento por aprobar.
 class _Banner extends StatelessWidget {
   const _Banner({required this.quote, required this.expired});
@@ -318,49 +329,53 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final info = quote.status == 'accepted'
-        ? (
-            LucideIcons.circleCheck,
-            NereusTokens.emerald,
-            'Esta cotización ya fue aprobada. ¡Gracias por tu confianza!',
-          )
-        : quote.status == 'rejected'
-        ? (
-            LucideIcons.circleX,
-            NereusTokens.danger,
-            'Esta cotización fue rechazada.'
-                '${(quote.rejectionReason ?? '').isEmpty ? '' : ' Motivo: ${quote.rejectionReason}'}',
-          )
-        : expired
-        ? (
-            LucideIcons.clockAlert,
-            NereusTokens.danger,
-            'Esta cotización venció. Pide una nueva vigencia a tu ejecutivo.',
-          )
-        : quote.discountStatus == 'pending'
-        ? (
-            LucideIcons.hourglass,
-            NereusTokens.amber,
-            'El descuento de esta cotización está pendiente de aprobación.',
-          )
-        : null;
+    final _Notice? info;
+    if (quote.status == 'accepted') {
+      info = const _Notice(
+        LucideIcons.circleCheck,
+        NereusTokens.emerald,
+        'Esta cotización ya fue aprobada. ¡Gracias por tu confianza!',
+      );
+    } else if (quote.status == 'rejected') {
+      final reason = quote.rejectionReason ?? '';
+      info = _Notice(
+        LucideIcons.circleX,
+        NereusTokens.danger,
+        'Esta cotización fue rechazada.'
+        '${reason.isEmpty ? '' : ' Motivo: $reason'}',
+      );
+    } else if (expired) {
+      info = const _Notice(
+        LucideIcons.clockAlert,
+        NereusTokens.danger,
+        'Esta cotización venció. Pide una nueva vigencia a tu ejecutivo.',
+      );
+    } else if (quote.discountStatus == 'pending') {
+      info = const _Notice(
+        LucideIcons.hourglass,
+        NereusTokens.amber,
+        'El descuento de esta cotización está pendiente de aprobación.',
+      );
+    } else {
+      info = null;
+    }
     if (info == null) return const SizedBox.shrink();
-    final tone = NereusTokens.readable(context, info.$2);
+    final tone = NereusTokens.readable(context, info.color);
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: info.$2.withValues(alpha: 0.12),
+        color: info.color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: info.$2.withValues(alpha: 0.3)),
+        border: Border.all(color: info.color.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
-          Icon(info.$1, size: 20, color: tone),
+          Icon(info.icon, size: 20, color: tone),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              info.$3,
+              info.text,
               style: TextStyle(color: tone, fontWeight: FontWeight.w700),
             ),
           ),
