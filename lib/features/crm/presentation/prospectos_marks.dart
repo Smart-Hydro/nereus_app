@@ -49,7 +49,7 @@ class _LogEntry extends StatelessWidget {
             ),
           if (text.isNotEmpty)
             Text(
-              '${withRequirement ? 'Requerimiento' : 'Motivo'}: $text',
+              '${withRequirement ? 'Acción' : 'Motivo'}: $text',
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13, height: 1.35),

@@ -86,13 +86,13 @@ class _SummaryGrid extends StatelessWidget {
       ),
       KpiFigure(
         value: _count(s.openRequirements),
-        label: 'Requerimientos abiertos',
-        help: 'Prospectos con requerimiento que aún no se cierra.',
+        label: 'Acciones abiertas',
+        help: 'Prospectos con acción que aún no se cierra.',
       ),
       KpiFigure(
         value: _count(s.overdue),
         label: 'Vencidos',
-        help: 'Requerimientos con fecha comprometida ya pasada.',
+        help: 'Acciones con fecha comprometida ya pasada.',
         alert: (s.overdue ?? 0) > 0,
       ),
       KpiFigure(

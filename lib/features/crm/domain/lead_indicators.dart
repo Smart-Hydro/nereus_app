@@ -114,7 +114,7 @@ class LeadIndicators {
     ),
     IndicatorStage(
       key: 'requirement',
-      label: 'Con requerimiento',
+      label: 'Con acción',
       count: leads.where(_hasRequirement).length,
     ),
     IndicatorStage(

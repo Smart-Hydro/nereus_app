@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/widgets/form_fields.dart';
+import 'package:nereus_app/features/crm/domain/commune_options.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_extra_fields.dart';
@@ -20,6 +21,8 @@ class OpportunityForm extends ConsumerStatefulWidget {
     this.initialClientName,
     this.initialLeadId,
     this.initialTitle,
+    this.initialRegion,
+    this.initialCommune,
     this.lockStage = false,
   });
 
@@ -30,6 +33,10 @@ class OpportunityForm extends ConsumerStatefulWidget {
   final String? initialClientName;
   final String? initialLeadId;
   final String? initialTitle;
+
+  /// Región (código del prospecto) y comuna con que nace la oportunidad.
+  final String? initialRegion;
+  final String? initialCommune;
 
   /// La etapa viene dada (Prospección al crear desde un prospecto).
   final bool lockStage;
@@ -47,7 +54,17 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
         ? '${widget.initial!.pointsCount}'
         : '',
   );
-  late var _region = widget.initial?.region ?? '';
+  late var _region =
+      widget.initial?.region ?? pipelineRegionOfLead(widget.initialRegion);
+  late final _commune = TextEditingController(
+    text:
+        widget.initial?.commune ??
+        (matchCommune(
+              communesOfPipelineRegion(_region),
+              widget.initialCommune ?? '',
+            ) ??
+            ''),
+  );
   late String? _sectorId = widget.initial?.sectorId;
   late final _stages = [
     for (final stage in widget.stages)
@@ -75,6 +92,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
     _value.dispose();
     _notes.dispose();
     _points.dispose();
+    _commune.dispose();
     super.dispose();
   }
 
@@ -99,6 +117,15 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
       setState(() => _error = 'Título y etapa son obligatorios.');
       return;
     }
+    final commune = checkedCommune(
+      communesOfPipelineRegion(_region),
+      _commune.text,
+      saved: widget.initial?.commune ?? '',
+    );
+    if (commune == null) {
+      setState(() => _error = 'Elige una comuna de la región seleccionada.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -115,6 +142,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
       final extras = OpportunityExtras(
         points: int.tryParse(_points.text) ?? 0,
         region: _region,
+        commune: commune,
         sectorId: _sectorId,
         requiresSurvey: _requiresSurvey,
       );
@@ -216,17 +244,12 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
                 ? (value) => setState(() => _clientId = value)
                 : null,
           ),
-        TextField(
-          controller: _value,
-          decoration: const InputDecoration(labelText: 'Valor estimado (CLP)'),
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        ),
         OpportunityExtraFields(
           points: _points,
           region: _region,
+          commune: _commune,
           sectorId: _sectorId,
-          onRegion: (value) => _region = value,
+          onRegion: (value) => setState(() => _region = value),
           onSector: (value) => _sectorId = value,
         ),
         ListTile(

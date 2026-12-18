@@ -27,7 +27,7 @@ class MyPendingScreen extends ConsumerWidget {
         children: [
           const PageHeader(
             title: 'Mis pendientes',
-            subtitle: 'Requerimientos asignados a ti, los vencidos primero',
+            subtitle: 'Acciones asignadas a ti, las vencidas primero',
           ),
           Expanded(
             child: AsyncBody(
@@ -36,7 +36,7 @@ class MyPendingScreen extends ConsumerWidget {
               isEmpty: items.isEmpty,
               errorMessage: userFacingErrorMessage(async.error ?? 'Error'),
               isNetworkError: isNetworkFailure(async.error ?? 'Error'),
-              emptyMessage: 'No tienes requerimientos pendientes',
+              emptyMessage: 'No tienes acciones pendientes',
               onRetry: () => ref.invalidate(myPendingProvider),
               child: _PendingList(items: items),
             ),
@@ -118,7 +118,7 @@ class _PendingRow extends StatelessWidget {
       if ((item.requirementAssignedToName ?? '').isNotEmpty)
         'Atiende: ${item.requirementAssignedToName}',
       if (item.lastContactAt != null)
-        'Último requerimiento: ${NereusFormat.date(item.lastContactAt)}',
+        'Última acción: ${NereusFormat.date(item.lastContactAt)}',
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

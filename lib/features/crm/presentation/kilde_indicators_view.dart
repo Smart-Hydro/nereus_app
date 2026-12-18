@@ -25,12 +25,12 @@ class KildeIndicatorsBody extends StatelessWidget {
           '${data.contacted} contactados de ${data.contacted + data.notContacted}',
       segments: [
         _Segment(
-          'Con requerimiento',
+          'Con acción',
           data.withRequirement,
           NereusTokens.hydroBlue,
         ),
         _Segment(
-          'Sin requerimiento',
+          'Sin acción',
           data.withoutRequirement,
           NereusTokens.amber,
         ),

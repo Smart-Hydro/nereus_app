@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
+import 'package:nereus_app/features/crm/domain/commune_options.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/presentation/commune_field.dart';
 import 'package:nereus_app/features/crm/presentation/name_dialog.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 
@@ -14,6 +16,7 @@ class OpportunityExtraFields extends ConsumerWidget {
   const OpportunityExtraFields({
     required this.points,
     required this.region,
+    required this.commune,
     required this.sectorId,
     required this.onRegion,
     required this.onSector,
@@ -22,6 +25,7 @@ class OpportunityExtraFields extends ConsumerWidget {
 
   final TextEditingController points;
   final String region;
+  final TextEditingController commune;
   final String? sectorId;
   final ValueChanged<String> onRegion;
   final ValueChanged<String?> onSector;
@@ -50,7 +54,17 @@ class OpportunityExtraFields extends ConsumerWidget {
             for (final entry in chileRegions.entries)
               DropdownMenuItem(value: entry.key, child: Text(entry.value)),
           ],
-          onChanged: (value) => onRegion(value ?? ''),
+          onChanged: (value) {
+            final code = value ?? '';
+            // La comuna de otra región ya no corresponde.
+            final options = communesOfPipelineRegion(code);
+            if (matchCommune(options, commune.text) == null) commune.clear();
+            onRegion(code);
+          },
+        ),
+        CommuneField(
+          controller: commune,
+          options: communesOfPipelineRegion(region),
         ),
         DropdownButtonFormField<String?>(
           key: ValueKey('sector-$sectorId-${sectors.length}'),

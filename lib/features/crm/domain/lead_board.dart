@@ -5,11 +5,11 @@ import 'package:nereus_app/features/crm/domain/crm_models.dart';
 /// Columnas del tablero de prospectos.
 enum LeadColumn {
   notContacted('No contactado'),
-  withRequirement('Requerimiento activo'),
-  closedRequirement('Requerimientos cerrados'),
-  withoutRequirement('Sin requerimiento'),
-  converted('Convertido a oportunidad'),
-  lost('Perdido/Archivado');
+  withoutRequirement('Sin acción'),
+  converted('Oportunidad'),
+  withRequirement('Acción activa'),
+  closedRequirement('Acciones cerradas'),
+  lost('Archivar');
 
   const LeadColumn(this.label);
 
@@ -104,16 +104,16 @@ String leadInitials(String name) {
 /// dice tal cual; si no hay dato, null.
 String? leadLastRequirementLabel(LeadItem lead) {
   final detail = lead.requirementOutcome == 'without_requirement'
-      ? 'sin requerimiento'
+      ? 'sin acción'
       : contactChannelLabels[lead.lastContactChannel] ??
             lead.lastContactChannelName;
-  return detail == null ? null : 'Último requerimiento: $detail';
+  return detail == null ? null : 'Última acción: $detail';
 }
 
 /// Fecha del último registro para tabla y CSV (vacío si no hay dato).
 String leadLastRequirementValue(LeadItem lead) => [
   if (lead.lastContactAt != null) NereusFormat.date(lead.lastContactAt),
-  if (lead.requirementOutcome == 'without_requirement') 'sin requerimiento',
+  if (lead.requirementOutcome == 'without_requirement') 'sin acción',
 ].join(' · ');
 
 const contactChannelLabels = <String, String>{

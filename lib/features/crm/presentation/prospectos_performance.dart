@@ -256,7 +256,7 @@ class _EffortCounters extends StatelessWidget {
         : NereusTokens.inkMuted;
     final items = [
       ('Contactos', perf.contactsCount),
-      ('Con requerimiento', perf.requirementsWithCount),
+      ('Con acción', perf.requirementsWithCount),
       ('Actividades', perf.activitiesCount),
       ('Oportunidades', perf.opportunitiesCount),
     ];

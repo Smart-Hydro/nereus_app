@@ -90,8 +90,8 @@ class _IndicatorsViewState extends ConsumerState<_IndicatorsView> {
           if (leadRequirementOverdue(lead, now: now)) lead,
       ],
       definition:
-          'Requerimientos abiertos cuya fecha comprometida ya pasó. Se '
-          'resuelven registrando el contacto o cerrando el requerimiento.',
+          'Acciones abiertas cuya fecha comprometida ya pasó. Se '
+          'resuelven registrando el contacto o cerrando la acción.',
     );
   }
 
@@ -108,14 +108,14 @@ class _IndicatorsViewState extends ConsumerState<_IndicatorsView> {
     IndicatorDim.source =>
       'Prospectos del rango agrupados por cómo llegaron (origen).',
     IndicatorDim.owner =>
-      'Prospectos agrupados por quien atiende el requerimiento o, si no '
+      'Prospectos agrupados por quien atiende la acción o, si no '
           'hay, por su responsable.',
     IndicatorDim.priority =>
       'Prospectos agrupados por la urgencia que se les asignó.',
     IndicatorDim.stage =>
       'Prospectos agrupados por la columna del Kanban en que están hoy.',
     IndicatorDim.age =>
-      'Requerimientos abiertos agrupados por los días desde el último '
+      'Acciones abiertas agrupados por los días desde el último '
           'movimiento (último contacto o, si no hay, la creación).',
     IndicatorDim.funnel => '',
   };
@@ -123,7 +123,7 @@ class _IndicatorsViewState extends ConsumerState<_IndicatorsView> {
   static String _stageDefinition(String key) => switch (key) {
     'all' => 'Todos los prospectos creados en el rango de fechas.',
     'contacted' => 'Prospectos con al menos un contacto registrado.',
-    'requirement' => 'Prospectos cuyo último contacto dejó un requerimiento.',
+    'requirement' => 'Prospectos cuyo último contacto dejó una acción.',
     'opportunity' =>
       'Prospectos con una oportunidad abierta o ya convertidos en cliente.',
     'won' => 'Prospectos convertidos en cliente.',
@@ -188,15 +188,15 @@ class _IndicatorsViewState extends ConsumerState<_IndicatorsView> {
       ),
       KpiFigure(
         value: '${base.openRequirements.length}',
-        label: 'Requerimientos abiertos',
-        help: 'Con requerimiento sin cerrar.',
+        label: 'Acciones abiertas',
+        help: 'Con acción sin cerrar.',
         onTap: base.openRequirements.isEmpty
             ? null
             : () => _showDetail(
-                title: 'Requerimientos abiertos',
+                title: 'Acciones abiertas',
                 leads: base.openRequirements,
                 definition:
-                    'Prospectos con requerimiento que aún no se cierra y que '
+                    'Prospectos con acción que aún no se cierra y que '
                     'siguen en gestión.',
               ),
       ),
@@ -223,7 +223,7 @@ class _IndicatorsViewState extends ConsumerState<_IndicatorsView> {
           title: 'Embudo',
           help:
               'Cuántos prospectos del rango llegan a cada etapa: contactados, '
-              'con requerimiento, con oportunidad y ganados.',
+              'con acción, con oportunidad y ganados.',
           child: FunnelBars(
             stages: base.funnel,
             active: selected,
@@ -321,7 +321,7 @@ class _IndicatorsViewState extends ConsumerState<_IndicatorsView> {
                   active: selected,
                   animate: animate,
                   onTap: _openBar,
-                  emptyText: 'No hay requerimientos abiertos en el rango.',
+                  emptyText: 'No hay acciones abiertas en el rango.',
                 ),
               ),
             ]),

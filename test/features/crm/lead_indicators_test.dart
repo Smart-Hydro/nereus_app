@@ -157,7 +157,7 @@ void main() {
       });
     });
 
-    test('excluye cerrados y sin requerimiento', () {
+    test('excluye cerrados y sin acción', () {
       expect(ind.openRequirements.length, 5);
     });
 

@@ -56,7 +56,7 @@ class FunnelStage {
 List<FunnelStage> funnelStages(LeadFunnel f) => [
   FunnelStage('Prospectos', f.prospects, 'ALL'),
   FunnelStage('Contactados', f.contacted, 'CONTACTED_ONLY'),
-  FunnelStage('Con requerimiento', f.withRequirement, 'WITH_REQUIREMENT'),
+  FunnelStage('Con acción', f.withRequirement, 'WITH_REQUIREMENT'),
   FunnelStage('Con oportunidad', f.withOpportunity, 'WITH_OPPORTUNITY'),
   FunnelStage('Cotizados', f.quoted, null),
   FunnelStage('Ganados', f.won, 'CONVERTED'),

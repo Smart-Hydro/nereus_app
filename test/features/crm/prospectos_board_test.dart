@@ -223,7 +223,7 @@ void main() {
           lastContactChannel: 'CALL',
         ),
       ),
-      'Último requerimiento: sin requerimiento',
+      'Última acción: sin acción',
     );
   });
 
@@ -244,7 +244,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      _inColumn(LeadColumn.withRequirement, 'Último requerimiento: Reunión'),
+      _inColumn(LeadColumn.withRequirement, 'Última acción: Reunión'),
       findsOneWidget,
     );
   });
@@ -253,8 +253,8 @@ void main() {
     await _pump(tester);
 
     await _drag(tester, _andres, LeadColumn.withoutRequirement);
-    // El diálogo llega con "sin requerimiento" preseleccionado.
-    expect(find.text('Nuevo requerimiento'), findsOneWidget);
+    // El diálogo llega con "sin acción" preseleccionado.
+    expect(find.text('Nueva acción'), findsOneWidget);
     expect(
       tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
       isFalse,
@@ -265,7 +265,7 @@ void main() {
     expect(_inColumn(LeadColumn.notContacted, _andres), findsOneWidget);
   });
 
-  testWidgets('arrastrar y guardar mueve a Con requerimiento', (tester) async {
+  testWidgets('arrastrar y guardar mueve a Con acción', (tester) async {
     await _pump(tester);
 
     await _drag(tester, _andres, LeadColumn.withRequirement);
@@ -275,9 +275,9 @@ void main() {
     );
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
-    expect(find.text('Escribe el requerimiento'), findsOneWidget);
+    expect(find.text('Escribe la acción'), findsOneWidget);
     await tester.enterText(
-      find.widgetWithText(TextField, 'Requerimiento'),
+      find.widgetWithText(TextField, 'Acción'),
       'Sensor de nivel',
     );
     await tester.tap(find.text('Guardar'));
@@ -347,10 +347,10 @@ void main() {
     await _pump(tester, repository: repo);
     await tester.tap(find.text(_andres));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Registrar requerimiento'));
+    await tester.tap(find.text('Registrar acción'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Requerimiento'),
+      find.widgetWithText(TextField, 'Acción'),
       'Sensor de nivel',
     );
     await tester.tap(find.text('Guardar'));
@@ -381,7 +381,7 @@ void main() {
     await _pump(tester);
     await tester.tap(find.text(_andres));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Registrar requerimiento'));
+    await tester.tap(find.text('Registrar acción'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Agregar canal'));
@@ -395,7 +395,7 @@ void main() {
     expect(find.text('WhatsApp'), findsOneWidget);
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'Requerimiento'),
+      find.widgetWithText(TextField, 'Acción'),
       'Cotizar sensor',
     );
     await tester.tap(find.text('Guardar'));
@@ -417,10 +417,10 @@ void main() {
 
     await tester.tap(find.text('Detalle'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Registrar requerimiento'));
+    await tester.tap(find.text('Registrar acción'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Requerimiento'),
+      find.widgetWithText(TextField, 'Acción'),
       'Nuevo',
     );
     await tester.tap(find.text('Guardar'));
@@ -449,7 +449,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ana'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Requerimiento'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Acción'), findsNothing);
     expect(find.text('Perdido'), findsNothing);
     await tester.tap(find.text('Ana'));
     await tester.pumpAndSettle();
@@ -464,7 +464,7 @@ void main() {
     expect(find.byType(Draggable<LeadItem>), findsNothing);
     await tester.tap(find.byTooltip('Acciones del prospecto').first);
     await tester.pumpAndSettle();
-    expect(find.text('Registrar con requerimiento'), findsOneWidget);
+    expect(find.text('Registrar con acción'), findsOneWidget);
     expect(find.text('Crear oportunidad'), findsOneWidget);
     expect(find.text('Marcar como perdido'), findsOneWidget);
   });

@@ -83,7 +83,7 @@ void main() {
                 event(
                   '1',
                   'requirement',
-                  'Requerimiento: primer requerimiento',
+                  'Acción: primer requerimiento',
                 ),
                 event('2', 'contact', 'Contacto: Llamada'),
                 event('3', 'activity', 'Reunión de negociación'),
@@ -105,10 +105,10 @@ void main() {
       await tester.pumpAndSettle();
       // Las tres acciones contadas aparecen en el detalle, no solo el requerimiento.
       expect(
-        find.text('1 requerimiento · 1 contacto · 1 actividad'),
+        find.text('1 acción · 1 contacto · 1 actividad'),
         findsOneWidget,
       );
-      expect(find.text('Requerimiento: primer requerimiento'), findsWidgets);
+      expect(find.text('Acción: primer requerimiento'), findsWidgets);
       expect(find.text('Contacto: Llamada'), findsWidgets);
       expect(find.text('Reunión de negociación'), findsWidgets);
     },

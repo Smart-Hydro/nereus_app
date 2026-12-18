@@ -134,7 +134,7 @@ class _ContactDialogState extends State<_ContactDialog> {
         ? 640.0
         : (screenWidth - 48).clamp(280.0, 640.0);
     final dialog = AlertDialog(
-      title: const Text('Nuevo requerimiento'),
+      title: const Text('Nueva acción'),
       constraints: BoxConstraints(minWidth: dialogWidth, maxWidth: dialogWidth),
       content: SingleChildScrollView(
         child: Column(
@@ -151,18 +151,18 @@ class _ContactDialogState extends State<_ContactDialog> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Hay requerimiento'),
+              title: const Text('Hay acción'),
               value: _withRequirement,
               onChanged: (value) => setState(() => _withRequirement = value),
             ),
             TextField(
               controller: _text,
               decoration: InputDecoration(
-                labelText: _withRequirement ? 'Requerimiento' : 'Motivo',
+                labelText: _withRequirement ? 'Acción' : 'Motivo',
                 errorText: !_missing
                     ? null
                     : _withRequirement
-                    ? 'Escribe el requerimiento'
+                    ? 'Escribe la acción'
                     : 'Escribe el motivo',
               ),
               maxLines: 3,
@@ -170,7 +170,7 @@ class _ContactDialogState extends State<_ContactDialog> {
             if (_withRequirement) ...[
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Fecha del requerimiento'),
+                title: const Text('Fecha de la acción'),
                 subtitle: Text(
                   due == null ? 'Sin fecha' : NereusFormat.dateOf(due),
                 ),

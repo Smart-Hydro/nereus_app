@@ -33,7 +33,7 @@ void main() {
       now: now,
     );
     expect(step.urgent, isTrue);
-    expect(step.title, 'Requerimiento vencido');
+    expect(step.title, 'Acción vencida');
   });
 
   test('requerimiento vigente muestra la fecha con día/mes', () {

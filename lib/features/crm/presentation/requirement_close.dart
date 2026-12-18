@@ -79,7 +79,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
-        title: const Text('Cerrar requerimiento'),
+        title: const Text('Cerrar acción'),
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
@@ -133,7 +133,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
           ),
           FilledButton(
             onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Guardando...' : 'Cerrar requerimiento'),
+            child: Text(_saving ? 'Guardando...' : 'Cerrar acción'),
           ),
         ],
       ),

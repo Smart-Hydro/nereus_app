@@ -157,7 +157,7 @@ class _TableHeader extends StatelessWidget {
         cell(2, 'Prioridad', _LeadSort.priority),
         cell(3, 'Vence', _LeadSort.due),
         cell(4, 'Responsable', _LeadSort.owner),
-        cell(5, 'Último requerimiento', _LeadSort.contact),
+        cell(5, 'Última acción', _LeadSort.contact),
         SizedBox(
           width: _actionsWidth,
           child: Padding(

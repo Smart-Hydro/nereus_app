@@ -137,6 +137,8 @@ class _LeadActions {
           initialClientId: links.clientId ?? lead.convertedClientId,
           initialClientName: company,
           initialLeadId: lead.id,
+          initialRegion: lead.regionEffective ?? lead.region,
+          initialCommune: lead.commune,
           initialTitle: company.isNotEmpty ? company : lead.firstName,
         ),
       );
