@@ -280,6 +280,7 @@ class OpportunityItem {
     this.pointsCount = 0,
     this.region = '',
     this.sectorId,
+    this.requiresSurvey = true,
     this.createdAt,
     this.modifiedAt,
   });
@@ -288,6 +289,9 @@ class OpportunityItem {
   final String title;
   final String? description;
   final int pointsCount;
+
+  /// La oportunidad exige un levantamiento completo antes de cotizar.
+  final bool requiresSurvey;
 
   /// Creación y última modificación de la oportunidad.
   final DateTime? createdAt;
@@ -382,6 +386,7 @@ class OpportunityItem {
       lostReasonName: lost is Map ? asStringOrNull(lost['name']) : null,
       lostReasonText: asStringOrNull(json['lost_reason_text']),
       pointsCount: asInt(json['points_count']),
+      requiresSurvey: json['requires_survey'] != false,
       region: asString(json['location']),
       sectorId: asStringOrNull(json['sector']),
       createdAt: asDateTime(json['created']),

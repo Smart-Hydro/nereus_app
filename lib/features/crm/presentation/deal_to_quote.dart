@@ -15,7 +15,13 @@ import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
 const noSurveyQuoteMessage =
     'No se puede cotizar sin levantamiento. Registra el levantamiento de '
-    'esta oportunidad y guárdalo completo; con eso queda lista para cotizar.';
+    'esta oportunidad y guárdalo completo; con eso queda lista para cotizar. '
+    'Si esta oportunidad no lo necesita, desmarca "Exige levantamiento para '
+    'cotizar" al editarla.';
+
+/// La oportunidad exige levantamiento y aún no tiene uno completo.
+bool surveyMissing(OpportunityItem deal, List<Levantamiento> surveys) =>
+    deal.requiresSurvey && completedSurveyOf(deal, surveys) == null;
 
 /// Levantamiento de la oportunidad ya guardado con respuestas. Sin él no se
 /// cotiza. Null si falta o si todavía está por completar.
@@ -89,7 +95,7 @@ Future<bool> showPassToQuote(
   final surveys = await ref.read(levantamientoRepositoryProvider).list();
   final survey = completedSurveyOf(deal, surveys);
   if (!context.mounted) return false;
-  if (survey == null) {
+  if (surveyMissing(deal, surveys)) {
     await showNoSurveyDialog(context);
     return false;
   }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 
@@ -56,6 +57,30 @@ void main() {
         [done],
       ),
       isNull,
+    );
+  });
+
+  test('una oportunidad que no exige levantamiento puede cotizar sin él', () {
+    const free = OpportunityItem(id: 'o', title: 'x', requiresSurvey: false);
+    expect(surveyMissing(free, const []), isFalse);
+    expect(surveyMissing(deal, const []), isTrue);
+    expect(
+      surveyMissing(
+        deal,
+        const [Levantamiento(id: 's1', title: 'L', isCompleted: true)],
+      ),
+      isFalse,
+    );
+    expect(OpportunityItem.fromJson(const {'id': 'a'}).requiresSurvey, isTrue);
+    expect(
+      OpportunityItem.fromJson(const {'id': 'a', 'requires_survey': false})
+          .requiresSurvey,
+      isFalse,
+    );
+    expect(
+      const OpportunityExtras(requiresSurvey: false)
+          .toBody()['requires_survey'],
+      isFalse,
     );
   });
 }

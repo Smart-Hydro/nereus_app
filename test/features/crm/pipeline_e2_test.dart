@@ -228,6 +228,51 @@ void main() {
     expect(find.text('Falta el levantamiento'), findsOneWidget);
   });
 
+  testWidgets(
+    'el formulario exige levantamiento por defecto y se puede quitar',
+    (
+      tester,
+    ) async {
+      final container = await pump(tester, const PipelineScreen());
+      final repo = container.read(crmRepositoryProvider);
+      final stages = await repo.stages();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: OpportunityForm(stages: stages, clients: const []),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tile = find.widgetWithText(
+        SwitchListTile,
+        'Exige levantamiento para cotizar',
+      );
+      await tester.ensureVisible(tile);
+      expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Título'),
+        'Sin levantamiento',
+      );
+      final before = (await repo.opportunities()).length;
+      await tester.ensureVisible(find.text('Crear'));
+      await tester.tap(find.text('Crear'));
+      await tester.pumpAndSettle();
+      final rows = await repo.opportunities();
+      expect(rows.length, before + 1);
+      expect(
+        rows.firstWhere((r) => r.title == 'Sin levantamiento').requiresSurvey,
+        isFalse,
+      );
+    },
+  );
+
   testWidgets('mover una tarjeta a Cotización sin levantamiento avisa', (
     tester,
   ) async {

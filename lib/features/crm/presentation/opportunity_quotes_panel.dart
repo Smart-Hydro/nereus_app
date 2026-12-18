@@ -38,10 +38,9 @@ class OpportunityQuotesPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final quotes = ref.watch(opportunityQuotesProvider(deal.id));
     final demo = ref.watch(dataModeProvider) == NereusDataMode.fixture;
-    final survey = completedSurveyOf(
-      deal,
-      ref.watch(levantamientosProvider).value ?? const [],
-    );
+    final surveys = ref.watch(levantamientosProvider).value ?? const [];
+    final survey = completedSurveyOf(deal, surveys);
+    final blocked = surveyMissing(deal, surveys);
     final rows = quotes.value ?? const <KildeQuote>[];
     final text = Theme.of(context).textTheme;
     final ink = NereusTokens.text(context);
@@ -55,9 +54,9 @@ class OpportunityQuotesPanel extends ConsumerWidget {
       children: [
         if (canWrite)
           Tooltip(
-            message: survey == null ? noSurveyQuoteMessage : '',
+            message: blocked ? noSurveyQuoteMessage : '',
             child: FilledButton.icon(
-              onPressed: survey == null
+              onPressed: blocked
                   ? () => showNoSurveyDialog(context)
                   : () => showQuoteCreateDialog(
                       context,
@@ -71,7 +70,7 @@ class OpportunityQuotesPanel extends ConsumerWidget {
           ),
         // Sin restricción de rol por ahora: todos pueden subir el PDF.
         OutlinedButton.icon(
-          onPressed: survey == null
+          onPressed: blocked
               ? () => showNoSurveyDialog(context)
               : () => startNuboxImport(context, ref, deal: deal),
           icon: const Icon(KildeIcons.pdf, size: 16),

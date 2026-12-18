@@ -65,6 +65,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
   late DateTime? _closeDate = widget.initial?.expectedCloseDate != null
       ? DateTime.tryParse(widget.initial!.expectedCloseDate!)
       : null;
+  late var _requiresSurvey = widget.initial?.requiresSurvey ?? true;
   var _busy = false;
   String? _error;
 
@@ -115,6 +116,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
         points: int.tryParse(_points.text) ?? 0,
         region: _region,
         sectorId: _sectorId,
+        requiresSurvey: _requiresSurvey,
       );
       if (widget.initial == null) {
         await repo.createOpportunity(
@@ -230,6 +232,16 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           ),
           trailing: const Icon(Icons.event),
           onTap: _pickDate,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Exige levantamiento para cotizar'),
+          subtitle: const Text(
+            'Con esto activo no se cotiza hasta tener el levantamiento '
+            'completo. Desmárcalo si esta oportunidad no lo necesita.',
+          ),
+          value: _requiresSurvey,
+          onChanged: _busy ? null : (v) => setState(() => _requiresSurvey = v),
         ),
         TextField(
           controller: _notes,

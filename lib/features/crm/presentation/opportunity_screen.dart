@@ -115,7 +115,7 @@ class OpportunityScreen extends ConsumerWidget {
         }
         if (movingToQuoteOrBeyond(stages.value ?? const [], stageId)) {
           final surveys = await ref.read(levantamientoRepositoryProvider).list();
-          if (completedSurveyOf(deal, surveys) == null) {
+          if (surveyMissing(deal, surveys)) {
             if (context.mounted) await showNoSurveyDialog(context);
             return;
           }

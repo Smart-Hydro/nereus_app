@@ -975,6 +975,7 @@ class FixtureCrmRepository extends CrmRepository {
       pointsCount: extras?.points ?? 0,
       region: extras?.region ?? '',
       sectorId: extras?.sectorId,
+      requiresSurvey: extras?.requiresSurvey ?? true,
     );
     _opportunities.insert(0, item);
     return item;
@@ -2422,6 +2423,7 @@ class FixtureCrmRepository extends CrmRepository {
       pointsCount: extras?.points ?? prev.pointsCount,
       region: extras?.region ?? prev.region,
       sectorId: extras != null ? extras.sectorId : prev.sectorId,
+      requiresSurvey: extras?.requiresSurvey ?? prev.requiresSurvey,
       id: prev.id,
       title: title ?? prev.title,
       description: description ?? prev.description,
