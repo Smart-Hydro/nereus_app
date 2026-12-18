@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
+import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/core/cache/read_cache.dart';
 import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
@@ -37,6 +39,11 @@ void main() {
             readCacheProvider.overrideWithValue(ReadCache.memory()),
             crmRepositoryProvider.overrideWithValue(FixtureCrmRepository()),
             sessionProvider.overrideWith(_ExecSession.new),
+            levantamientosProvider.overrideWith(
+              (ref) async => const [
+                Levantamiento(id: 'sv-opp-3', title: 'L', isCompleted: true),
+              ],
+            ),
             nuboxPdfPickerProvider.overrideWithValue(
               () async => NuboxPdf(
                 name: 'cotizacion_901.pdf',
