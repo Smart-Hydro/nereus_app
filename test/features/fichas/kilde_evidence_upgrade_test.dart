@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
+import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 
 void main() {
   final base = kildeFormQuestions.where((q) => q.id != 'evidencias').toList();
@@ -40,6 +41,36 @@ void main() {
       ]),
       isNull,
     );
+  });
+
+  test('un levantamiento sin coordenadas las recibe junto a cada punto', () {
+    final withoutCoords = [
+      for (final q in kildeFormQuestions)
+        if (q.type != LevantamientoQuestionType.location) q,
+    ];
+    final upgraded = withKildeEvidence(withoutCoords)!;
+    final ids = [for (final q in upgraded) q.id];
+    expect(ids, contains('coordenadas_captacion'));
+    expect(ids, contains('coordenadas_instalacion'));
+    expect(
+      ids.indexOf('coordenadas_captacion'),
+      ids.indexOf('punto_tipo') + 1,
+    );
+    expect(
+      ids.indexOf('coordenadas_instalacion'),
+      ids.indexOf('energia') + 1,
+    );
+  });
+
+  test('las coordenadas se leen y se formatean', () {
+    expect(formatCoordinates(-36.6066, -72.1034), '-36.606600, -72.103400');
+    final point = parseCoordinates('-36.6066, -72.1034')!;
+    expect(point.lat, -36.6066);
+    expect(point.lng, -72.1034);
+    expect(parseCoordinates('-36,6066 -72,1034'), isNull);
+    expect(parseCoordinates('95, 10'), isNull);
+    expect(parseCoordinates('hola'), isNull);
+    expect(parseCoordinates(''), isNull);
   });
 
   test('los archivos de las preguntas antiguas pasan al espacio libre', () {

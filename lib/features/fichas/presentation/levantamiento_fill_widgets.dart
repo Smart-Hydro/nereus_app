@@ -97,6 +97,7 @@ IconData _questionIcon(LevantamientoQuestionType type) => switch (type) {
   LevantamientoQuestionType.decimal => LucideIcons.hash,
   LevantamientoQuestionType.file => LucideIcons.paperclip,
   LevantamientoQuestionType.image => LucideIcons.image,
+  LevantamientoQuestionType.location => LucideIcons.mapPin,
   _ => LucideIcons.textCursorInput,
 };
 
@@ -737,6 +738,14 @@ class _QuestionFieldState extends State<_QuestionField> {
           enabled: enabled,
           onChanged: widget.onChanged,
         );
+      case LevantamientoQuestionType.location:
+        return _LocationField(
+          label: _label,
+          enabled: enabled,
+          error: widget.error,
+          initial: _initialText ?? '',
+          onChanged: widget.onChanged,
+        );
       case LevantamientoQuestionType.file:
       case LevantamientoQuestionType.image:
         return _FileAnswerField(
@@ -1064,6 +1073,131 @@ class _FileChip extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Coordenadas «lat, lng»: se escriben o se toman del GPS con un botón, para
+/// registrar el punto exacto cuando se está físicamente en terreno.
+class _LocationField extends ConsumerStatefulWidget {
+  const _LocationField({
+    required this.label,
+    required this.enabled,
+    required this.error,
+    required this.initial,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool enabled;
+  final String? error;
+  final String initial;
+  final ValueChanged<String> onChanged;
+
+  @override
+  ConsumerState<_LocationField> createState() => _LocationFieldState();
+}
+
+class _LocationFieldState extends ConsumerState<_LocationField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+  var _busy = false;
+  String? _problem;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _useMine() async {
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      final here = await ref.read(deviceLocationProvider)();
+      final text = formatCoordinates(here.lat, here.lng);
+      _controller.text = text;
+      widget.onChanged(text);
+    } on LocationFailure catch (error) {
+      _problem = error.message;
+    } on Object {
+      _problem = 'No pudimos obtener tu ubicación.';
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _openMap(({double lat, double lng}) point) => launchUrl(
+    Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lng}',
+    ),
+    mode: LaunchMode.externalApplication,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final point = parseCoordinates(_controller.text);
+    final typed = _controller.text.trim().isNotEmpty;
+    final invalid = typed && point == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          controller: _controller,
+          enabled: widget.enabled,
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+            signed: true,
+          ),
+          decoration: InputDecoration(
+            labelText: widget.label,
+            hintText: 'Latitud, longitud',
+            errorText:
+                widget.error ??
+                (invalid ? 'Usa el formato latitud, longitud' : null),
+            prefixIcon: const Icon(LucideIcons.mapPin, size: 18),
+          ),
+          onChanged: (value) {
+            widget.onChanged(value);
+            setState(() {});
+          },
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (widget.enabled)
+              FilledButton.tonalIcon(
+                onPressed: _busy ? null : _useMine,
+                icon: _busy
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.locateFixed, size: 16),
+                label: const Text('Usar mi ubicación'),
+              ),
+            if (point != null)
+              OutlinedButton.icon(
+                onPressed: () => _openMap(point),
+                icon: const Icon(LucideIcons.map, size: 16),
+                label: const Text('Ver en el mapa'),
+              ),
+          ],
+        ),
+        if (_problem != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              _problem!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
     );
   }
 }

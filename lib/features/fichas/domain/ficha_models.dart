@@ -163,6 +163,8 @@ enum LevantamientoQuestionType {
   phone,
   file,
   image,
+  // Coordenadas «lat, lng», tomadas del GPS o escritas a mano.
+  location,
 }
 
 class LevantamientoQuestion {
@@ -396,4 +398,23 @@ List<String> fileAnswerUrls(Object? value) {
   }
   final text = '${value ?? ''}'.trim();
   return text.isEmpty ? const [] : [text];
+}
+
+/// Coordenadas guardadas como «lat, lng» con 6 decimales (≈ 10 cm).
+String formatCoordinates(double lat, double lng) =>
+    '${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}';
+
+/// Lee «lat, lng» (con coma o espacio). Null si no es una coordenada válida.
+({double lat, double lng})? parseCoordinates(String? text) {
+  final parts = (text ?? '')
+      .trim()
+      .split(RegExp(r'[,;\s]+'))
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.length != 2) return null;
+  final lat = double.tryParse(parts[0].replaceAll(',', '.'));
+  final lng = double.tryParse(parts[1].replaceAll(',', '.'));
+  if (lat == null || lng == null) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return (lat: lat, lng: lng);
 }

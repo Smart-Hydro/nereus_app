@@ -7,6 +7,7 @@ import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
 import 'package:nereus_app/features/fichas/data/fixture_levantamiento_repository.dart';
 import 'package:nereus_app/features/fichas/data/fixture_store.dart';
+import 'package:nereus_app/features/fichas/domain/device_location.dart';
 import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
 import 'package:nereus_app/features/fichas/presentation/levantamiento_fill_screen.dart';
 
@@ -58,5 +59,53 @@ void main() {
     await tester.tap(entry.first);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Usar mi ubicación llena las coordenadas del punto', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = FixtureStore.seeded();
+    final repo = FixtureLevantamientoRepository(store);
+    final survey = await repo.publish(
+      title: 'Levantamiento Kilde',
+      questions: kildeFormQuestions,
+      clientId: '2',
+      plantId: 'p',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+          fixtureStoreProvider.overrideWithValue(store),
+          levantamientoRepositoryProvider.overrideWithValue(repo),
+          deviceLocationProvider.overrideWithValue(
+            () async => (lat: -36.6066, lng: -72.1034),
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => LevantamientoFillScreen(surveyId: survey.id),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final button = find.text('Usar mi ubicación');
+    expect(button, findsNWidgets(2));
+    await tester.ensureVisible(button.first);
+    await tester.tap(button.first);
+    await tester.pumpAndSettle();
+    expect(find.text('-36.606600, -72.103400'), findsOneWidget);
+    expect(find.text('Ver en el mapa'), findsOneWidget);
   });
 }
