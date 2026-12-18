@@ -260,7 +260,10 @@ class _LevantamientoFillScreenState
                   icon: const Icon(LucideIcons.plus, size: 16),
                   label: const Text('Agregar otro punto de captación'),
                 ),
-              LevantamientoPdfButton(surveyId: widget.surveyId),
+              LevantamientoPdfButton(
+                surveyId: widget.surveyId,
+                unsaved: _dirty,
+              ),
             ],
             subtitle: [
               if ((detail.value?.opportunityId ?? '').isNotEmpty)

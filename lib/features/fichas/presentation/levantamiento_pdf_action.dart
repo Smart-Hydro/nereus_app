@@ -11,6 +11,7 @@ import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/crm/domain/quote_file.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
 import 'package:nereus_app/features/fichas/domain/levantamiento_pdf.dart';
 import 'package:nereus_app/features/fichas/domain/levantamiento_xlsx.dart';
 
@@ -21,6 +22,7 @@ Future<void> downloadLevantamientoPdf(
   required String surveyId,
   String? opportunityTitle,
   bool excel = false,
+  bool unsaved = false,
 }) async {
   try {
     final repo = ref.read(levantamientoRepositoryProvider);
@@ -32,8 +34,15 @@ Future<void> downloadLevantamientoPdf(
         ),
       );
     final latest = responses.lastOrNull;
-    final answers = latest?.answers ?? const <String, Object?>{};
+    // Los archivos subidos en las preguntas de evidencia de la primera versión
+    // pasan al espacio libre «evidencias», para que salgan en el informe.
+    final answers = <String, Object?>{...?latest?.answers};
+    if (survey.questions.any((q) => q.id == 'evidencias')) {
+      final merged = mergedEvidenceUrls(answers);
+      if (merged.isNotEmpty) answers['evidencias'] = merged;
+    }
     final images = <String, Uint8List>{};
+    var failed = 0;
     for (final q
         in excel ? const <LevantamientoQuestion>[] : survey.questions) {
       if (q.type != LevantamientoQuestionType.image &&
@@ -46,6 +55,7 @@ Future<void> downloadLevantamientoPdf(
           images[url] = Uint8List.fromList(await repo.downloadAttachment(url));
         } on Object {
           // Una imagen que no baja no impide el PDF: queda solo el nombre.
+          failed += 1;
         }
       }
     }
@@ -83,13 +93,12 @@ Future<void> downloadLevantamientoPdf(
       await FilePicker.platform.saveFile(fileName: name, bytes: bytes);
     }
     if (context.mounted) {
+      final warning = unsaved
+          ? ' Hay cambios sin guardar: el informe incluye solo lo guardado.'
+          : '';
       showFriendlyOk(
         context,
-        latest == null
-            ? 'Archivo descargado. Aún no hay respuestas guardadas.'
-            : excel
-            ? 'Excel del levantamiento descargado.'
-            : 'PDF del levantamiento descargado.',
+        '${_doneMessage(latest != null, excel, failed)}$warning',
       );
     }
   } on Object catch (error) {
@@ -97,16 +106,29 @@ Future<void> downloadLevantamientoPdf(
   }
 }
 
+String _doneMessage(bool saved, bool excel, int failed) => !saved
+    ? 'Archivo descargado. Aún no hay respuestas guardadas.'
+    : excel
+    ? 'Excel del levantamiento descargado.'
+    : failed > 0
+    ? 'PDF descargado. No pudimos cargar $failed '
+          'imagen${failed == 1 ? '' : 'es'}: salen solo con su nombre.'
+    : 'PDF del levantamiento descargado.';
+
 /// Menú "Descargar" del levantamiento: PDF o Excel.
 class LevantamientoPdfButton extends ConsumerWidget {
   const LevantamientoPdfButton({
     super.key,
     required this.surveyId,
     this.opportunityTitle,
+    this.unsaved = false,
   });
 
   final String surveyId;
   final String? opportunityTitle;
+
+  /// Hay respuestas o archivos sin guardar: el informe usa lo guardado.
+  final bool unsaved;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -118,6 +140,7 @@ class LevantamientoPdfButton extends ConsumerWidget {
         surveyId: surveyId,
         opportunityTitle: opportunityTitle,
         excel: excel,
+        unsaved: unsaved,
       ),
       itemBuilder: (_) => const [
         PopupMenuItem(
