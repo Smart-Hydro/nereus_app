@@ -200,11 +200,23 @@ class DealSurveyPanel extends ConsumerWidget {
               ),
             ],
           ] else ...[
+            if (deal.requiresSurvey && done < total)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  total > 1
+                      ? 'Faltan ${total - done} de $total levantamientos '
+                            'completos para poder cotizar.'
+                      : 'Completa el levantamiento para poder cotizar.',
+                  style: TextStyle(color: muted, height: 1.4),
+                ),
+              ),
             if (surveys.isEmpty)
               _SurveyRow(
                 deal: deal,
                 surveyId: deal.surveyId!,
                 title: 'Levantamiento · Punto 1',
+                number: 1,
                 done: false,
                 onOpen: () => _open(context, deal.surveyId!),
               ),
@@ -213,6 +225,7 @@ class DealSurveyPanel extends ConsumerWidget {
                 deal: deal,
                 surveyId: surveys[i].id,
                 title: 'Levantamiento · Punto ${i + 1}',
+                number: i + 1,
                 pointName: _pointName(surveys[i].id, responses),
                 done: surveys[i].isCompleted,
                 created: surveys[i].createdAt,
@@ -233,7 +246,7 @@ class DealSurveyPanel extends ConsumerWidget {
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('Agregar otro punto de captación'),
                   ),
-                  OutlinedButton.icon(
+                  TextButton.icon(
                     onPressed: () => _link(context, ref),
                     icon: const Icon(Icons.link, size: 16),
                     label: const Text('Elegir uno existente'),
@@ -271,6 +284,7 @@ class _SurveyRow extends StatelessWidget {
     required this.title,
     required this.done,
     required this.onOpen,
+    required this.number,
     this.created,
     this.pointName,
   });
@@ -278,6 +292,7 @@ class _SurveyRow extends StatelessWidget {
   final OpportunityItem deal;
   final String surveyId;
   final String title;
+  final int number;
   final bool done;
   final DateTime? created;
   final String? pointName;
@@ -286,6 +301,7 @@ class _SurveyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = NereusTokens.text(context).withValues(alpha: 0.7);
+    final accent = done ? NereusTokens.emerald : NereusTokens.amber;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -297,41 +313,55 @@ class _SurveyRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              _State(done: done),
-            ],
-          ),
-          const SizedBox(height: 4),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.place_outlined, size: 16, color: muted),
-              const SizedBox(width: 4),
-              Expanded(
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.18),
+                  shape: BoxShape.circle,
+                ),
                 child: Text(
-                  pointName ?? 'Punto de captación sin nombre',
+                  '$number',
                   style: TextStyle(
-                    fontWeight: pointName == null
-                        ? FontWeight.w400
-                        : FontWeight.w700,
-                    color: pointName == null ? muted : null,
+                    fontWeight: FontWeight.w800,
+                    color: NereusTokens.readable(context, accent),
                   ),
                 ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pointName ?? 'Punto de captación sin nombre',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: pointName == null
+                            ? FontWeight.w500
+                            : FontWeight.w800,
+                        color: pointName == null ? muted : null,
+                      ),
+                    ),
+                    Text(
+                      [
+                        title,
+                        if (created != null)
+                          'creado ${NereusFormat.date(created)}',
+                      ].join(' · '),
+                      style: TextStyle(color: muted, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _State(done: done),
             ],
           ),
-          if (created != null)
-            Text(
-              'creado ${NereusFormat.date(created)}',
-              style: TextStyle(color: muted, fontSize: 12.5),
-            ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,

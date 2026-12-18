@@ -21,6 +21,8 @@ import 'package:nereus_app/features/crm/presentation/quote_status_chip.dart';
 import 'package:nereus_app/features/crm/domain/quote_file.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/nubox_import_dialog.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_tech_meeting.dart';
+import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
@@ -45,6 +47,14 @@ class OpportunityQuotesPanel extends ConsumerWidget {
     final demo = ref.watch(dataModeProvider) == NereusDataMode.fixture;
     final surveys = ref.watch(levantamientosProvider).value ?? const [];
     final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
+    final stages = ref.watch(opportunityStagesProvider).value ?? const [];
+    final tech = techMeetingStage(stages);
+    final current = stages.where((st) => st.id == deal.stageId).firstOrNull;
+    // El siguiente paso tras la OC: solo si la oportunidad aún no llegó.
+    final techTarget =
+        tech != null && current != null && current.order < tech.order
+        ? tech
+        : null;
     final rfis = ref.watch(kildeRfisProvider).value ?? const <KildeRfi>[];
     final survey = completedSurveyOf(deal, surveys);
     final blocked = surveyMissing(deal, surveys);
@@ -209,12 +219,13 @@ class OpportunityQuotesPanel extends ConsumerWidget {
                 );
               },
               onOpen: () => context.go(quoteSharePath(quote.id, demo: demo)),
-              onPo:
-                  canWrite &&
-                      canRegisterClientPo(quote.status) &&
-                      quote.poNumber == null
-                  ? () => _registerPo(context, ref, quote)
-                  : null,
+              canWrite: canWrite,
+              onPo: () => _registerPo(context, ref, quote),
+              onPoFile: () => _uploadPoFile(context, ref, quote),
+              onViewPo: () => _viewPo(context, ref, quote),
+              onTech: techTarget == null
+                  ? null
+                  : () => _toTechMeeting(context, ref, deal, techTarget),
               statusItems: canWrite
                   ? [
                       for (final item in _plan(quote, role, rfis, deal.id))
@@ -287,7 +298,11 @@ class _QuoteRow extends StatelessWidget {
     this.onNubox,
     this.onStatus,
     this.statusItems = const [],
+    this.canWrite = false,
     this.onPo,
+    this.onPoFile,
+    this.onViewPo,
+    this.onTech,
   });
 
   final KildeQuote quote;
@@ -296,7 +311,11 @@ class _QuoteRow extends StatelessWidget {
   final VoidCallback? onNubox;
   final void Function(QuoteAction action)? onStatus;
   final List<QuoteActionItem> statusItems;
+  final bool canWrite;
   final VoidCallback? onPo;
+  final VoidCallback? onPoFile;
+  final VoidCallback? onViewPo;
+  final VoidCallback? onTech;
 
   @override
   Widget build(BuildContext context) {
@@ -313,7 +332,8 @@ class _QuoteRow extends StatelessWidget {
           '${expired ? 'Venció' : 'Vigente hasta'} '
               '${NereusFormat.date(quote.validUntil)}',
         ),
-      if (quote.poNumber != null)
+      // En una aprobada la OC se ve en su franja de siguiente paso.
+      if (quote.poNumber != null && quote.status != 'accepted')
         (Icons.receipt_long_outlined, 'OC ${quote.poNumber}'),
     ];
     final amount = Text(
@@ -331,15 +351,6 @@ class _QuoteRow extends StatelessWidget {
               if (_statusLabels.containsKey(item.action)) item,
           ];
     final actions = [
-      if (onPo != null)
-        Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: FilledButton.tonalIcon(
-            onPressed: onPo,
-            icon: const Icon(Icons.attach_file, size: 16),
-            label: const Text('Adjuntar OC'),
-          ),
-        ),
       if (statusActions.isNotEmpty)
         PopupMenuButton<QuoteAction>(
           tooltip: 'Cambiar estado',
@@ -434,28 +445,42 @@ class _QuoteRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: NereusTokens.hairline(context)),
       ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // En celular el monto y las acciones bajan: el número no se parte.
-          if (box.maxWidth < 520) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                info,
-                const SizedBox(height: 8),
-                Row(children: [amount, const Spacer(), ...actions]),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: info),
-              amount,
-              const SizedBox(width: 8),
-              ...actions,
-            ],
-          );
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, box) {
+              // En celular el monto y las acciones bajan: el número no se parte.
+              if (box.maxWidth < 520) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    info,
+                    const SizedBox(height: 8),
+                    Row(children: [amount, const Spacer(), ...actions]),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: info),
+                  amount,
+                  const SizedBox(width: 8),
+                  ...actions,
+                ],
+              );
+            },
+          ),
+          if (quote.status == 'accepted')
+            _PoStrip(
+              quote: quote,
+              canWrite: canWrite,
+              onAttach: onPo,
+              onFile: onPoFile,
+              onView: onViewPo,
+              onTech: onTech,
+            ),
+        ],
       ),
     );
   }
@@ -669,4 +694,190 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       ),
     ],
   );
+}
+
+/// Siguiente paso de una cotización aprobada: la OC del cliente, su archivo y
+/// el paso a la reunión técnico-comercial, con un solo botón por momento.
+class _PoStrip extends StatelessWidget {
+  const _PoStrip({
+    required this.quote,
+    required this.canWrite,
+    required this.onAttach,
+    required this.onFile,
+    required this.onView,
+    required this.onTech,
+  });
+
+  final KildeQuote quote;
+  final bool canWrite;
+  final VoidCallback? onAttach;
+  final VoidCallback? onFile;
+  final VoidCallback? onView;
+  final VoidCallback? onTech;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPo = (quote.poNumber ?? '').isNotEmpty;
+    final hasFile = (quote.poFile ?? '').isNotEmpty;
+    final done = hasPo && hasFile;
+    final color = done ? NereusTokens.emerald : NereusTokens.amber;
+    final tone = NereusTokens.readable(context, color);
+    final String title;
+    final String hint;
+    final Widget? action;
+    if (!hasPo) {
+      title = 'Falta la orden de compra';
+      hint = 'Registra la OC del cliente para cerrar la venta.';
+      action = canWrite
+          ? FilledButton.icon(
+              onPressed: onAttach,
+              icon: const Icon(Icons.attach_file, size: 16),
+              label: const Text('Adjuntar OC'),
+            )
+          : null;
+    } else if (!hasFile) {
+      title = 'OC ${quote.poNumber} registrada, sin archivo';
+      hint = 'Sube el PDF o la imagen de la OC para dejarla completa.';
+      action = canWrite
+          ? FilledButton.icon(
+              onPressed: onFile,
+              icon: const Icon(Icons.upload_file, size: 16),
+              label: const Text('Subir archivo de la OC'),
+            )
+          : null;
+    } else {
+      title = 'OC ${quote.poNumber} con archivo';
+      hint = onTech != null
+          ? 'Todo listo: sigue la reunión técnico-comercial.'
+          : 'La orden de compra está completa.';
+      action = null;
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Icon(
+            done ? Icons.check_circle_outline : Icons.assignment_late_outlined,
+            size: 20,
+            color: tone,
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 180, maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(color: tone, fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  hint,
+                  style: TextStyle(
+                    color: NereusTokens.text(context).withValues(alpha: 0.75),
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ?action,
+          if (hasFile && onView != null)
+            OutlinedButton.icon(
+              onPressed: onView,
+              icon: const Icon(Icons.visibility_outlined, size: 16),
+              label: const Text('Ver archivo'),
+            ),
+          if (done && canWrite && onTech != null)
+            FilledButton.icon(
+              onPressed: onTech,
+              icon: const Icon(Icons.groups_outlined, size: 16),
+              label: const Text('Pasar a reunión técnico-comercial'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _uploadPoFile(
+  BuildContext context,
+  WidgetRef ref,
+  KildeQuote quote,
+) async {
+  final ClientPoFile? file;
+  try {
+    file = await pickClientPoFile();
+  } on Object {
+    if (context.mounted) {
+      showFriendlyError(
+        context,
+        const ApiError(message: 'El archivo tiene que ser pdf, jpg o png.'),
+      );
+    }
+    return;
+  }
+  if (file == null || !context.mounted) return;
+  try {
+    await ref
+        .read(crmRepositoryProvider)
+        .uploadClientPoFile(
+          quotationId: quote.id,
+          bytes: file.bytes,
+          filename: file.name,
+        );
+    ref.invalidate(kildeQuotesProvider);
+    ref.invalidate(opportunityQuotesProvider);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Archivo de la OC subido.')));
+  } on Object catch (error) {
+    if (context.mounted) showFriendlyError(context, error);
+  }
+}
+
+Future<void> _viewPo(
+  BuildContext context,
+  WidgetRef ref,
+  KildeQuote quote,
+) async {
+  try {
+    final bytes = await ref.read(crmRepositoryProvider).clientPoFile(quote.id);
+    final name = (quote.poFile ?? '').split('/').last.toLowerCase();
+    final isImage = isImageName(name);
+    saveQuoteBytes(
+      filename: name.isEmpty ? 'oc_${quote.number}.pdf' : name,
+      bytes: bytes,
+      mime: isImage
+          ? (name.endsWith('.png') ? 'image/png' : 'image/jpeg')
+          : 'application/pdf',
+    );
+  } on Object catch (error) {
+    if (context.mounted) showFriendlyError(context, error);
+  }
+}
+
+Future<void> _toTechMeeting(
+  BuildContext context,
+  WidgetRef ref,
+  OpportunityItem deal,
+  OpportunityStageItem target,
+) async {
+  final moved = await showPassToTechMeeting(
+    context,
+    ref,
+    deal: deal,
+    target: target,
+  );
+  if (!moved) return;
+  ref.invalidate(opportunityDetailProvider(deal.id));
+  refreshCrm(ref);
 }

@@ -457,6 +457,50 @@ void main() {
     expect(find.text('Después'), findsOneWidget);
   });
 
+  testWidgets('la cotización aprobada guía la OC paso a paso', (tester) async {
+    final container = await pump(
+      tester,
+      const OpportunityScreen(opportunityId: 'opp-2'),
+    );
+    final repo = container.read(crmRepositoryProvider);
+    await repo.quoteAction('q-1051', 'approve_discount');
+    await repo.closeRfi('rfi-1');
+    await repo.quoteAction('q-1051', 'send');
+    await repo.quoteAction('q-1051', 'accept');
+    container
+      ..invalidate(opportunityQuotesProvider)
+      ..invalidate(kildeRfisProvider);
+    await tester.pumpAndSettle();
+
+    // Sin OC: franja con el botón principal.
+    expect(find.text('Falta la orden de compra'), findsOneWidget);
+    expect(find.text('Adjuntar OC'), findsOneWidget);
+
+    await repo.registerClientPo(
+      quotationId: 'q-1051',
+      number: 'OC-77',
+      receivedOn: '2026-12-18',
+      netAmount: '1000',
+    );
+    container.invalidate(opportunityQuotesProvider);
+    await tester.pumpAndSettle();
+    // OC sin archivo: pide el archivo.
+    expect(find.text('OC OC-77 registrada, sin archivo'), findsOneWidget);
+    expect(find.text('Subir archivo de la OC'), findsOneWidget);
+
+    await repo.uploadClientPoFile(
+      quotationId: 'q-1051',
+      bytes: const [1, 2],
+      filename: 'oc.pdf',
+    );
+    container.invalidate(opportunityQuotesProvider);
+    await tester.pumpAndSettle();
+    // Completa: se puede ver el archivo y seguir a la reunión.
+    expect(find.text('OC OC-77 con archivo'), findsOneWidget);
+    expect(find.text('Ver archivo'), findsOneWidget);
+    expect(find.text('Pasar a reunión técnico-comercial'), findsOneWidget);
+  });
+
   testWidgets('sin el archivo de la OC no se pasa a la reunión', (
     tester,
   ) async {
