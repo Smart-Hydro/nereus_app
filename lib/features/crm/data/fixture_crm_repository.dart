@@ -1400,7 +1400,7 @@ class FixtureCrmRepository extends CrmRepository {
       discountStatus: 'pending',
       total: 9600000,
       version: 1,
-      validUntil: '2026-11-30',
+      validUntil: '2027-06-30',
       opportunityId: 'opp-2',
       clientName: 'Viña Lonquén',
       observation: 'Caudalímetro y tablero.',

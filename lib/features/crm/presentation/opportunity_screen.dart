@@ -21,6 +21,7 @@ import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 import 'package:nereus_app/features/crm/presentation/deal_progress_hero.dart';
 import 'package:nereus_app/features/crm/presentation/deal_survey_panel.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_tech_meeting.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/features/crm/presentation/deal_tasks_board.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
@@ -106,6 +107,20 @@ class OpportunityScreen extends ConsumerWidget {
         final target = surveyTargetStage(stages.value ?? const [], deal);
         if (target != null && target.id == stageId) {
           if (await showPassToSurvey(context, deal: deal, target: target)) {
+            await reload();
+          }
+          return;
+        }
+      }
+      if (deal != null) {
+        final tech = techMeetingTarget(stages.value ?? const [], deal, stageId);
+        if (tech != null) {
+          if (await showPassToTechMeeting(
+            context,
+            ref,
+            deal: deal,
+            target: tech,
+          )) {
             await reload();
           }
           return;

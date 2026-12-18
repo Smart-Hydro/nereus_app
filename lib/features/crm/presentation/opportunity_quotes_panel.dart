@@ -23,6 +23,7 @@ import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+import 'package:nereus_app/features/crm/presentation/client_po_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/quote_new_version_dialog.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 
@@ -200,6 +201,12 @@ class OpportunityQuotesPanel extends ConsumerWidget {
                 );
               },
               onOpen: () => context.go(quoteSharePath(quote.id, demo: demo)),
+              onPo:
+                  canWrite &&
+                      canRegisterClientPo(quote.status) &&
+                      quote.poNumber == null
+                  ? () => _registerPo(context, ref, quote)
+                  : null,
               onStatus: canWrite
                   ? (action) => _changeStatus(context, ref, quote, action)
                   : null,
@@ -265,6 +272,7 @@ class _QuoteRow extends StatelessWidget {
     required this.onOpen,
     this.onNubox,
     this.onStatus,
+    this.onPo,
   });
 
   final KildeQuote quote;
@@ -272,6 +280,7 @@ class _QuoteRow extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback? onNubox;
   final void Function(String action)? onStatus;
+  final VoidCallback? onPo;
 
   @override
   Widget build(BuildContext context) {
@@ -303,6 +312,15 @@ class _QuoteRow extends StatelessWidget {
         ? const <(String, String, IconData)>[]
         : _statusActions(quote);
     final actions = [
+      if (onPo != null)
+        Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: FilledButton.tonalIcon(
+            onPressed: onPo,
+            icon: const Icon(Icons.attach_file, size: 16),
+            label: const Text('Adjuntar OC'),
+          ),
+        ),
       if (statusActions.isNotEmpty)
         PopupMenuButton<String>(
           tooltip: 'Cambiar estado',
@@ -447,6 +465,47 @@ List<(String, String, IconData)> _statusActions(KildeQuote quote) => [
   if (!quote.immutable && quote.status != 'draft' && quote.status != 'rejected')
     ('draft', 'Nueva versión en borrador', Icons.edit_note),
 ];
+
+/// Con la cotización aprobada, la orden de compra del cliente cierra la
+/// venta: la oportunidad queda ganada y sigue la reunión técnico-comercial.
+Future<void> _registerPo(
+  BuildContext context,
+  WidgetRef ref,
+  KildeQuote quote,
+) async {
+  final input = await askClientPo(context);
+  if (input == null || !context.mounted) return;
+  try {
+    await ref
+        .read(crmRepositoryProvider)
+        .registerClientPo(
+          quotationId: quote.id,
+          number: input.number,
+          receivedOn: input.receivedOn,
+          netAmount: input.netAmount,
+          fileBytes: input.file?.bytes,
+          filename: input.file?.name,
+        );
+    ref.invalidate(kildeQuotesProvider);
+    ref.invalidate(opportunityQuotesProvider);
+    refreshCrm(ref);
+    final opportunityId = quote.opportunityId;
+    if (opportunityId != null && opportunityId.isNotEmpty) {
+      ref.invalidate(opportunityDetailProvider(opportunityId));
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'OC registrada. La oportunidad quedó ganada y pasa a la '
+          'reunión técnico-comercial.',
+        ),
+      ),
+    );
+  } on Object catch (error) {
+    if (context.mounted) showFriendlyError(context, error);
+  }
+}
 
 Future<void> _changeStatus(
   BuildContext context,

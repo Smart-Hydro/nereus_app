@@ -237,6 +237,40 @@ void main() {
     expect(rows.first.status, 'objected');
   });
 
+  testWidgets('con la cotización aprobada se adjunta la OC', (tester) async {
+    final container = await pump(
+      tester,
+      const OpportunityScreen(opportunityId: 'opp-2'),
+    );
+    final repo = container.read(crmRepositoryProvider);
+    expect(find.text('Adjuntar OC'), findsNothing);
+
+    await tester.tap(find.byTooltip('Cambiar estado').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marcar como enviada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Cambiar estado').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marcar como aprobada'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Adjuntar OC'));
+    await tester.pumpAndSettle();
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    await tester.enterText(field('Número'), 'OC-77');
+    await tester.enterText(
+      field('Fecha de recepción (AAAA-MM-DD)'),
+      '2026-12-18',
+    );
+    await tester.enterText(field('Monto neto'), '1000');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    final rows = await repo.quotations(opportunityId: 'opp-2');
+    expect(rows.first.poNumber, 'OC-77');
+    expect(find.text('Adjuntar OC'), findsNothing);
+  });
+
   testWidgets('no se puede cotizar una oportunidad sin levantamiento', (
     tester,
   ) async {
@@ -367,6 +401,17 @@ void main() {
     await tester.tap(find.text('Mover a Cotización').last);
     await tester.pumpAndSettle();
     expect(find.text('Falta el levantamiento'), findsOneWidget);
+  });
+
+  testWidgets('mover a la reunión técnico-comercial sin OC la pide', (
+    tester,
+  ) async {
+    await pump(tester, const PipelineScreen());
+    await tester.tap(find.byTooltip('Acciones').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mover a Reunión técnico-comercial').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Falta la orden de compra'), findsOneWidget);
   });
 
   testWidgets('la ficha no ofrece mover a una etapa oculta', (tester) async {

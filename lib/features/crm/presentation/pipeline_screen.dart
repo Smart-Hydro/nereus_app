@@ -24,6 +24,7 @@ import 'package:nereus_app/features/crm/presentation/pipeline_flow.dart';
 import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
 import 'package:nereus_app/features/crm/domain/deal_survey_progress.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_tech_meeting.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_agenda.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_indicators_view.dart';
@@ -199,6 +200,20 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       final target = surveyTargetStage(stages, deal);
       if (target != null && target.id == stageId) {
         if (await showPassToSurvey(context, deal: deal, target: target)) {
+          await _reload();
+        }
+        return;
+      }
+    }
+    if (deal != null) {
+      final tech = techMeetingTarget(stages, deal, stageId);
+      if (tech != null) {
+        if (await showPassToTechMeeting(
+          context,
+          ref,
+          deal: deal,
+          target: tech,
+        )) {
           await _reload();
         }
         return;
