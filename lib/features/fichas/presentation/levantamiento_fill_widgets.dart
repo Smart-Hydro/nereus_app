@@ -539,7 +539,15 @@ class _QuestionField extends StatefulWidget {
     this.enabled = true,
     this.error,
     this.answered = false,
+    this.initial,
+    this.surveyId,
+    this.clientId,
   });
+
+  /// Respuesta ya guardada: se muestra para poder revisarla y corregirla.
+  final Object? initial;
+  final String? surveyId;
+  final String? clientId;
 
   /// Ya tiene respuesta: se marca con un visto en el campo.
   final bool answered;
@@ -573,6 +581,26 @@ class _QuestionFieldState extends State<_QuestionField> {
     super.initState();
     _dateText = TextEditingController();
     _text = TextEditingController();
+    final initial = widget.initial;
+    if (initial == null) return;
+    switch (question.type) {
+      case LevantamientoQuestionType.boolean:
+        _flag = initial == true;
+      case LevantamientoQuestionType.select:
+        _select = question.options.contains('$initial') ? '$initial' : null;
+      case LevantamientoQuestionType.multiselect:
+        if (initial is List) _selected.addAll(initial.map((e) => '$e'));
+      case LevantamientoQuestionType.date:
+      case LevantamientoQuestionType.datetime:
+        _dateText.text = '$initial';
+      default:
+        break;
+    }
+  }
+
+  String? get _initialText {
+    final initial = widget.initial;
+    return initial == null ? null : '$initial';
   }
 
   @override
@@ -670,6 +698,7 @@ class _QuestionFieldState extends State<_QuestionField> {
       case LevantamientoQuestionType.number:
       case LevantamientoQuestionType.decimal:
         return TextFormField(
+          initialValue: _initialText,
           decoration: _decoration(),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           enabled: enabled,
@@ -677,6 +706,7 @@ class _QuestionFieldState extends State<_QuestionField> {
         );
       case LevantamientoQuestionType.integer:
         return TextFormField(
+          initialValue: _initialText,
           decoration: _decoration(),
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -685,6 +715,7 @@ class _QuestionFieldState extends State<_QuestionField> {
         );
       case LevantamientoQuestionType.url:
         return TextFormField(
+          initialValue: _initialText,
           decoration: _decoration(hint: 'https://…'),
           keyboardType: TextInputType.url,
           enabled: enabled,
@@ -692,6 +723,7 @@ class _QuestionFieldState extends State<_QuestionField> {
         );
       case LevantamientoQuestionType.email:
         return TextFormField(
+          initialValue: _initialText,
           decoration: _decoration(hint: 'correo@ejemplo.cl'),
           keyboardType: TextInputType.emailAddress,
           enabled: enabled,
@@ -699,6 +731,7 @@ class _QuestionFieldState extends State<_QuestionField> {
         );
       case LevantamientoQuestionType.phone:
         return TextFormField(
+          initialValue: _initialText,
           decoration: _decoration(hint: '+56 9 1234 5678'),
           keyboardType: TextInputType.phone,
           enabled: enabled,
@@ -706,17 +739,19 @@ class _QuestionFieldState extends State<_QuestionField> {
         );
       case LevantamientoQuestionType.file:
       case LevantamientoQuestionType.image:
-        return TextFormField(
-          decoration: _decoration(
-            hint: question.type == LevantamientoQuestionType.image
-                ? 'Referencia o nombre de la imagen'
-                : 'Referencia o nombre del archivo',
-          ),
+        return _FileAnswerField(
+          label: _label,
+          image: question.type == LevantamientoQuestionType.image,
           enabled: enabled,
+          error: widget.error,
+          surveyId: widget.surveyId,
+          clientId: widget.clientId,
+          initial: fileAnswerUrls(widget.initial),
           onChanged: widget.onChanged,
         );
       case LevantamientoQuestionType.text:
         return TextFormField(
+          initialValue: _initialText,
           decoration: _decoration(),
           enabled: enabled,
           onChanged: widget.onChanged,
@@ -816,6 +851,217 @@ class _MultiSelectField extends StatelessWidget {
                 onChanged(next);
               },
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Evidencias de una pregunta de imagen o archivo: se suben al guardar cada
+/// archivo, se ven en miniatura con su nombre y la respuesta guarda las URL.
+class _FileAnswerField extends ConsumerStatefulWidget {
+  const _FileAnswerField({
+    required this.label,
+    required this.image,
+    required this.enabled,
+    required this.onChanged,
+    required this.initial,
+    this.error,
+    this.surveyId,
+    this.clientId,
+  });
+
+  final String label;
+  final bool image;
+  final bool enabled;
+  final String? error;
+  final String? surveyId;
+  final String? clientId;
+  final List<String> initial;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  ConsumerState<_FileAnswerField> createState() => _FileAnswerFieldState();
+}
+
+class _FileAnswerFieldState extends ConsumerState<_FileAnswerField> {
+  /// URL → nombre original y bytes (para la miniatura sin volver a bajarla).
+  final _files = <({String url, String name, Uint8List? bytes})>[];
+  var _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final url in widget.initial) {
+      _files.add((url: url, name: fileNameOfUrl(url), bytes: null));
+    }
+  }
+
+  void _emit() =>
+      widget.onChanged(_files.isEmpty ? null : [for (final f in _files) f.url]);
+
+  Future<void> _pick() async {
+    final surveyId = widget.surveyId;
+    if (surveyId == null) return;
+    final picked = await FilePicker.platform.pickFiles(
+      allowMultiple: true,
+      withData: true,
+      type: widget.image ? FileType.image : FileType.any,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      for (final file in picked.files) {
+        final bytes = file.bytes;
+        if (bytes == null) continue;
+        final saved = await ref
+            .read(levantamientoRepositoryProvider)
+            .uploadAttachment(
+              surveyId: surveyId,
+              name: file.name,
+              bytes: bytes,
+              clientId: widget.clientId,
+            );
+        _files.add((url: saved.url, name: saved.name, bytes: bytes));
+      }
+      _emit();
+    } on Object catch (error) {
+      if (mounted) showFriendlyError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = NereusTokens.text(context).withValues(alpha: 0.7);
+    return InputDecorator(
+      decoration: InputDecoration(
+        labelText: widget.label,
+        errorText: widget.error,
+        border: const OutlineInputBorder(),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_files.isNotEmpty)
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final f in _files)
+                  _FileChip(
+                    name: f.name,
+                    url: f.url,
+                    bytes: f.bytes,
+                    onRemove: widget.enabled
+                        ? () {
+                            setState(() => _files.remove(f));
+                            _emit();
+                          }
+                        : null,
+                  ),
+              ],
+            )
+          else
+            Text(
+              widget.image
+                  ? 'Aún no hay imágenes. Sube fotos como evidencia.'
+                  : 'Aún no hay archivos adjuntos.',
+              style: TextStyle(color: muted, fontSize: 13),
+            ),
+          if (widget.enabled) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _pick,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      widget.image
+                          ? LucideIcons.imagePlus
+                          : LucideIcons.paperclip,
+                      size: 16,
+                    ),
+              label: Text(
+                widget.image ? 'Subir imágenes' : 'Adjuntar archivos',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FileChip extends ConsumerWidget {
+  const _FileChip({
+    required this.name,
+    required this.url,
+    required this.bytes,
+    this.onRemove,
+  });
+
+  final String name;
+  final String url;
+  final Uint8List? bytes;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isImage = isImageName(name);
+    final base = ref.watch(appConfigProvider).apiBase;
+    final origin = Uri.parse(base).replace(path: '');
+    final src = Uri.parse(url).hasScheme ? url : origin.resolve(url).toString();
+    return Container(
+      width: 120,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: NereusTokens.hairline(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 80,
+            child: isImage
+                ? (bytes != null
+                      ? Image.memory(bytes!, fit: BoxFit.cover)
+                      : Image.network(
+                          src,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              const Center(child: Icon(LucideIcons.image)),
+                        ))
+                : const Center(child: Icon(LucideIcons.fileText, size: 28)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 4, 2, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                ),
+                if (onRemove != null)
+                  InkWell(
+                    onTap: onRemove,
+                    child: const Padding(
+                      padding: EdgeInsets.all(2),
+                      child: Icon(LucideIcons.x, size: 14),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

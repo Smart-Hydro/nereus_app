@@ -123,6 +123,9 @@ class _BrokenLevantamientos implements LevantamientoRepository {
   Never _fail() => throw const ApiError(message: 'surveys down');
 
   @override
+  dynamic noSuchMethod(Invocation invocation) => _fail();
+
+  @override
   Future<List<LevantamientoTemplate>> templates() async => _fail();
 
   @override

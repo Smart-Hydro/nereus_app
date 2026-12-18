@@ -173,6 +173,35 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
   }
 
   @override
+  Future<LevantamientoRespuesta> updateResponse({
+    required String id,
+    required Map<String, Object?> answers,
+  }) async {
+    final row = _store.responses[id];
+    if (row == null) throw StateError('Respuesta no encontrada');
+    row['answers'] = answers;
+    return LevantamientoRespuesta.fromJson(row);
+  }
+
+  final _files = <String, List<int>>{};
+
+  @override
+  Future<SurveyFile> uploadAttachment({
+    required String surveyId,
+    required String name,
+    required List<int> bytes,
+    String? clientId,
+  }) async {
+    final url = '/media/survey_attachments/$surveyId/$name';
+    _files[url] = bytes;
+    return SurveyFile(url: url, name: name);
+  }
+
+  @override
+  Future<List<int>> downloadAttachment(String url) async =>
+      _files[url] ?? const [];
+
+  @override
   Future<void> respondPublic({
     required String slug,
     required Map<String, Object?> answers,

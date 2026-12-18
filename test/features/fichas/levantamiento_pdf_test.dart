@@ -1,0 +1,68 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:nereus_app/features/fichas/domain/levantamiento_pdf.dart';
+
+// PNG de 1x1 píxel.
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('las respuestas de archivo aceptan una URL o una lista', () {
+    expect(fileAnswerUrls(null), isEmpty);
+    expect(fileAnswerUrls('/media/a.jpg'), ['/media/a.jpg']);
+    expect(fileAnswerUrls(['/media/a.jpg', '/media/b.pdf']), hasLength(2));
+    expect(isImageName('/media/foto%201.JPG?x=1'), isTrue);
+    expect(isImageName('plano.pdf'), isFalse);
+    expect(fileNameOfUrl('/media/foto%201.jpg'), 'foto 1.jpg');
+  });
+
+  test('el PDF del levantamiento se arma con respuestas e imágenes', () async {
+    final survey = Levantamiento(
+      id: 's1',
+      title: 'Levantamiento Pozo Norte',
+      clientName: 'Agrícola Valle del Itata SpA',
+      questions: const [
+        LevantamientoQuestion(
+          id: 'pozo',
+          label: 'Nombre del punto de captación',
+          group: '4. Punto de captación',
+        ),
+        LevantamientoQuestion(
+          id: 'daa',
+          label: '¿Cuenta con DAA?',
+          type: LevantamientoQuestionType.boolean,
+          group: '4. Punto de captación',
+        ),
+        LevantamientoQuestion(
+          id: 'fotos',
+          label: 'Fotos del punto de captación',
+          type: LevantamientoQuestionType.image,
+          group: '6. Evidencias',
+        ),
+      ],
+    );
+    final bytes = await levantamientoToPdf(
+      survey: survey,
+      answers: {
+        'pozo': 'Pozo 3',
+        'daa': true,
+        'fotos': ['/media/pozo.png'],
+      },
+      images: {'/media/pozo.png': Uint8List.fromList(_png)},
+      contact: 'Camila Rojas',
+      opportunityTitle: 'Telemetría pozo 3',
+    );
+    expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    expect(
+      levantamientoAnswerText(survey.questions[1], true),
+      'Sí',
+    );
+    expect(levantamientoGroups(survey.questions), hasLength(2));
+  });
+}

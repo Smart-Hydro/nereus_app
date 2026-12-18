@@ -362,3 +362,38 @@ class ApplyAnswersResult {
   final int applied;
   final int skipped;
 }
+
+/// Evidencia subida a un levantamiento: la URL se guarda como respuesta.
+class SurveyFile {
+  const SurveyFile({required this.url, required this.name});
+
+  final String url;
+  final String name;
+
+  factory SurveyFile.fromJson(Map<String, dynamic> json) => SurveyFile(
+    url: asString(json['url'] ?? json['file']),
+    name: asString(json['original_filename'], fallback: 'archivo'),
+  );
+}
+
+/// Extensiones que se muestran como imagen.
+bool isImageName(String name) {
+  final clean = name.split('?').first.toLowerCase();
+  return const ['.jpg', '.jpeg', '.png', '.webp', '.gif'].any(clean.endsWith);
+}
+
+/// Nombre legible de un archivo a partir de su URL.
+String fileNameOfUrl(String url) =>
+    Uri.decodeComponent(url.split('?').first.split('/').last);
+
+/// Las respuestas de archivo guardan una URL o una lista de URLs.
+List<String> fileAnswerUrls(Object? value) {
+  if (value is List) {
+    return [
+      for (final item in value)
+        if ('$item'.trim().isNotEmpty) '$item',
+    ];
+  }
+  final text = '${value ?? ''}'.trim();
+  return text.isEmpty ? const [] : [text];
+}

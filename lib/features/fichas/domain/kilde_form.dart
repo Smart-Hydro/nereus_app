@@ -10,6 +10,7 @@ const _cliente = '2. Cliente';
 const _dga = '3. RES DGA 1238';
 const _captacion = '4. Punto de captación';
 const _instalacion = '5. Instalación';
+const _evidencias = '6. Evidencias';
 
 const _decimal = LevantamientoQuestionType.decimal;
 const _fecha = LevantamientoQuestionType.date;
@@ -171,4 +172,28 @@ final kildeFormQuestions = <LevantamientoQuestion>[
     'observaciones',
     'Observaciones (acceso, limpieza, calidad del agua, vandalismo, otro)',
   ),
+  _q(
+    _evidencias,
+    'fotos_punto_captacion',
+    'Fotos del punto de captación',
+    type: LevantamientoQuestionType.image,
+  ),
+  _q(
+    _evidencias,
+    'fotos_instalacion',
+    'Fotos del lugar de instalación y del tablero eléctrico',
+    type: LevantamientoQuestionType.image,
+  ),
+  _q(
+    _evidencias,
+    'documentos',
+    'Documentos (resolución DGA, planos u otros)',
+    type: LevantamientoQuestionType.file,
+  ),
+];
+
+/// Preguntas de evidencia que se agregan a la plantilla que ya existe.
+final kildeEvidenceQuestions = [
+  for (final q in kildeFormQuestions)
+    if (q.group == _evidencias) q,
 ];

@@ -11,6 +11,7 @@ import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_survey_panel.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:nereus_app/features/fichas/presentation/levantamiento_pdf_action.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
 /// El levantamiento de la oportunidad, ficha a ficha: registrarlo (nuevo o uno
@@ -194,10 +195,20 @@ class DealSurveyPanel extends ConsumerWidget {
                 style: TextStyle(color: muted, fontSize: 12.5),
               ),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => _open(context, surveyId),
-              icon: const Icon(Icons.assignment_outlined, size: 16),
-              label: Text(done ? 'Ver formulario' : 'Abrir formulario'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => _open(context, surveyId),
+                  icon: const Icon(Icons.assignment_outlined, size: 16),
+                  label: Text(done ? 'Ver formulario' : 'Abrir formulario'),
+                ),
+                LevantamientoPdfButton(
+                  surveyId: surveyId,
+                  opportunityTitle: deal.title,
+                ),
+              ],
             ),
           ],
         ],

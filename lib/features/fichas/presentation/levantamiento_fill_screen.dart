@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +22,7 @@ import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/presentation/ficha_ui.dart';
+import 'package:nereus_app/features/fichas/presentation/levantamiento_pdf_action.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
 part 'levantamiento_fill_widgets.dart';
@@ -51,6 +56,10 @@ class _LevantamientoFillScreenState
   final _errors = <String, String?>{};
   final _contact = TextEditingController();
   String? _clientId;
+
+  /// Respuesta ya guardada de este levantamiento: se muestra y se corrige.
+  String? _responseId;
+  bool _loaded = false;
   bool _busy = false;
   bool _dirty = false;
   final _keys = <GlobalKey>[];
@@ -101,6 +110,30 @@ class _LevantamientoFillScreenState
   void initState() {
     super.initState();
     _clientId = widget.clientId;
+    _loadPrevious();
+  }
+
+  Future<void> _loadPrevious() async {
+    try {
+      final all = await ref
+          .read(levantamientoRepositoryProvider)
+          .responses(surveyId: widget.surveyId);
+      final latest =
+          ([...all]..sort(
+                (a, b) => (a.createdAt ?? DateTime(0)).compareTo(
+                  b.createdAt ?? DateTime(0),
+                ),
+              ))
+              .lastOrNull;
+      if (latest != null) {
+        _responseId = latest.id;
+        _answers.addAll(latest.answers);
+        _contact.text = latest.contact ?? '';
+      }
+    } on Object {
+      // Sin respuesta previa legible, se llena desde cero.
+    }
+    if (mounted) setState(() => _loaded = true);
   }
 
   @override
@@ -125,6 +158,9 @@ class _LevantamientoFillScreenState
                 : null,
             backTooltip: 'Volver a levantamientos',
             title: detail.value?.title ?? 'Levantamiento',
+            actions: [
+              LevantamientoPdfButton(surveyId: widget.surveyId),
+            ],
             subtitle: (detail.value?.opportunityId ?? '').isNotEmpty
                 ? 'Llénalo en terreno. Queda guardado en la oportunidad.'
                 : 'Llénalo en terreno. Lo que respondas se guarda en la ficha '
@@ -132,7 +168,7 @@ class _LevantamientoFillScreenState
           ),
           Expanded(
             child: AsyncBody(
-              isLoading: detail.isLoading,
+              isLoading: detail.isLoading || !_loaded,
               hasError: detail.hasError,
               isEmpty: detail.value == null,
               onRetry: () =>
@@ -199,6 +235,9 @@ class _LevantamientoFillScreenState
                                       enabled: !isReadOnly,
                                       error: _errors[question.id],
                                       answered: !isBlank(_answers[question.id]),
+                                      initial: _answers[question.id],
+                                      surveyId: widget.surveyId,
+                                      clientId: _clientId,
                                       onChanged: (value) => _setAnswer(
                                         question: question,
                                         value: value,
@@ -380,14 +419,19 @@ class _LevantamientoFillScreenState
     }
     setState(() => _busy = true);
     try {
-      await ref
-          .read(levantamientoRepositoryProvider)
-          .submit(
-            surveyId: survey.id,
-            answers: Map<String, Object?>.from(_answers),
-            clientId: clientId,
-            contact: _contact.text.trim(),
-          );
+      final repo = ref.read(levantamientoRepositoryProvider);
+      final answers = Map<String, Object?>.from(_answers);
+      if (_responseId != null) {
+        await repo.updateResponse(id: _responseId!, answers: answers);
+      } else {
+        final saved = await repo.submit(
+          surveyId: survey.id,
+          answers: answers,
+          clientId: clientId,
+          contact: _contact.text.trim(),
+        );
+        _responseId = saved.id;
+      }
       ref.invalidate(levantamientosProvider);
       ref.invalidate(levantamientoRespuestasProvider);
       // Con cliente, las respuestas también pasan a su ficha. Un prospecto no

@@ -72,7 +72,7 @@ void main() {
   });
 
   test('el formulario oficial tiene 5 grupos y los datos que usa Strøm', () {
-    expect(kildeFormQuestions.map((q) => q.group).toSet(), hasLength(5));
+    expect(kildeFormQuestions.map((q) => q.group).toSet(), hasLength(6));
     final ids = kildeFormQuestions.map((q) => q.id).toList();
     expect(ids.toSet(), hasLength(ids.length));
     expect(
@@ -87,7 +87,7 @@ void main() {
 
   test('el formulario oficial sigue la planilla de levantamiento', () {
     // 37 preguntas hoy; el formulario sigue en ajuste (WIP) con la planilla.
-    expect(kildeFormQuestions, hasLength(37));
+    expect(kildeFormQuestions, hasLength(40));
     final required = {
       for (final q in kildeFormQuestions)
         if (q.required) q.id,

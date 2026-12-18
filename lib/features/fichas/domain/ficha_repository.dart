@@ -89,6 +89,23 @@ abstract class LevantamientoRepository {
     String? contact,
   });
 
+  /// Corrige las respuestas ya guardadas en vez de crear otra respuesta.
+  Future<LevantamientoRespuesta> updateResponse({
+    required String id,
+    required Map<String, Object?> answers,
+  });
+
+  /// Sube una imagen o archivo de evidencia; devuelve su URL y su nombre.
+  Future<SurveyFile> uploadAttachment({
+    required String surveyId,
+    required String name,
+    required List<int> bytes,
+    String? clientId,
+  });
+
+  /// Bytes de un adjunto ya subido (para mostrarlo o incluirlo en el PDF).
+  Future<List<int>> downloadAttachment(String url);
+
   Future<void> respondPublic({
     required String slug,
     required Map<String, Object?> answers,

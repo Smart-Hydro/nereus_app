@@ -35,13 +35,16 @@ Future<void> ensureWaterTemplates({
     }
     final existingKeys = {
       for (final field in fields)
-        if (field.groupId == section.id || field.groupKey == spec.key) field.key,
+        if (field.groupId == section.id || field.groupKey == spec.key)
+          field.key,
     };
     for (final fieldSpec in spec.fields) {
       if (existingKeys.contains(fieldSpec.key)) continue;
       try {
-        final created =
-            await fichas.createField(groupId: section.id, spec: fieldSpec);
+        final created = await fichas.createField(
+          groupId: section.id,
+          spec: fieldSpec,
+        );
         fields.add(created);
         existingKeys.add(created.key);
       } on Object catch (error, stack) {
@@ -52,54 +55,65 @@ Future<void> ensureWaterTemplates({
 
   try {
     if (seedTemplates) {
-    final templates = await levantamientos.templates();
-    final templateNames = {for (final item in templates) item.name};
-    final latestFields = await fichas.fields();
-    final latestSections = await fichas.sections();
-    final idByKey = {
-      for (final section in latestSections) section.key: section.id,
-    };
-    final seedKey = seedScope.isEmpty
-        ? 'water_templates_seeded'
-        : 'water_templates_seeded.$seedScope';
-    final seeded =
-        prefs?.getStringList(seedKey)?.toSet() ?? const <String>{};
-    final handled = <String>{};
+      final templates = await levantamientos.templates();
+      final templateNames = {for (final item in templates) item.name};
+      final latestFields = await fichas.fields();
+      final latestSections = await fichas.sections();
+      final idByKey = {
+        for (final section in latestSections) section.key: section.id,
+      };
+      final seedKey = seedScope.isEmpty
+          ? 'water_templates_seeded'
+          : 'water_templates_seeded.$seedScope';
+      final seeded = prefs?.getStringList(seedKey)?.toSet() ?? const <String>{};
+      final handled = <String>{};
 
-    Future<void> seedTemplate(String name, String sectionKey) async {
-      if (seeded.contains(name)) return;
-      if (!templateNames.contains(name)) {
-        final groupId = idByKey[sectionKey];
-        final groupFields = [
-          for (final field in latestFields)
-            if (field.groupId == groupId ||
-                field.groupKey == sectionKey)
-              field,
-        ];
-        await levantamientos.createTemplate(
-          name: name,
-          description: 'Plantilla de terreno',
-          questions: questionsFromFields(groupFields),
+      Future<void> seedTemplate(String name, String sectionKey) async {
+        if (seeded.contains(name)) return;
+        if (!templateNames.contains(name)) {
+          final groupId = idByKey[sectionKey];
+          final groupFields = [
+            for (final field in latestFields)
+              if (field.groupId == groupId || field.groupKey == sectionKey)
+                field,
+          ];
+          await levantamientos.createTemplate(
+            name: name,
+            description: 'Plantilla de terreno',
+            questions: questionsFromFields(groupFields),
+          );
+        }
+        handled.add(name);
+      }
+
+      await seedTemplate(tenenciasTemplateName, tenenciasSection.key);
+      await seedTemplate(captacionTemplateName, captacionSection.key);
+      if (!seeded.contains(kildeFormName)) {
+        if (!templateNames.contains(kildeFormName)) {
+          await levantamientos.createTemplate(
+            name: kildeFormName,
+            description: 'Formulario oficial de levantamiento',
+            questions: kildeFormQuestions,
+          );
+        }
+        handled.add(kildeFormName);
+      }
+      // La plantilla Kilde que ya existía no tiene las preguntas de evidencia
+      // (imágenes y documentos): se agregan una sola vez, sin tocar el resto.
+      final kilde = templates.where((t) => t.name == kildeFormName).firstOrNull;
+      if (kilde != null &&
+          !kilde.questions.any(
+            (q) => q.id == kildeEvidenceQuestions.first.id,
+          )) {
+        await levantamientos.saveTemplate(
+          id: kilde.id,
+          name: kilde.name,
+          questions: [...kilde.questions, ...kildeEvidenceQuestions],
         );
       }
-      handled.add(name);
-    }
-
-    await seedTemplate(tenenciasTemplateName, tenenciasSection.key);
-    await seedTemplate(captacionTemplateName, captacionSection.key);
-    if (!seeded.contains(kildeFormName)) {
-      if (!templateNames.contains(kildeFormName)) {
-        await levantamientos.createTemplate(
-          name: kildeFormName,
-          description: 'Formulario oficial de levantamiento',
-          questions: kildeFormQuestions,
-        );
+      if (prefs != null && handled.isNotEmpty) {
+        await prefs.setStringList(seedKey, {...seeded, ...handled}.toList());
       }
-      handled.add(kildeFormName);
-    }
-    if (prefs != null && handled.isNotEmpty) {
-      await prefs.setStringList(seedKey, {...seeded, ...handled}.toList());
-    }
     }
   } on Object catch (error, stack) {
     nereusLog('ensure.surveyTemplates', error, stack);
