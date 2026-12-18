@@ -165,6 +165,10 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
       clientNames.putIfAbsent(widget.initialClientId!, () => preset);
     }
     final validClientId = clientNames.containsKey(_clientId) ? _clientId : null;
+    // Una oportunidad de prospecto no pide cliente: el cliente llega cuando
+    // el prospecto se convierte. La de cliente tampoco tiene prospecto.
+    final ofProspect =
+        widget.initialLeadId != null || widget.initial?.leadId != null;
 
     return FormPad(
       busy: _busy,
@@ -196,21 +200,22 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
               ? null
               : (value) => setState(() => _stageId = value),
         ),
-        DropdownButtonFormField<String?>(
-          isExpanded: true,
-          // This Flutter SDK still reads `value` on DropdownButtonFormField.
-          // ignore: deprecated_member_use
-          value: validClientId,
-          decoration: const InputDecoration(labelText: 'Cliente'),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Sin cliente')),
-            for (final entry in clientNames.entries)
-              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-          ],
-          onChanged: widget.initialClientId == null
-              ? (value) => setState(() => _clientId = value)
-              : null,
-        ),
+        if (!ofProspect)
+          DropdownButtonFormField<String?>(
+            isExpanded: true,
+            // This Flutter SDK still reads `value` on DropdownButtonFormField.
+            // ignore: deprecated_member_use
+            value: validClientId,
+            decoration: const InputDecoration(labelText: 'Cliente'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Sin cliente')),
+              for (final entry in clientNames.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+            onChanged: widget.initialClientId == null
+                ? (value) => setState(() => _clientId = value)
+                : null,
+          ),
         TextField(
           controller: _value,
           decoration: const InputDecoration(labelText: 'Valor estimado (CLP)'),

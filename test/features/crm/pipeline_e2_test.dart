@@ -297,6 +297,37 @@ void main() {
     expect(find.text('Crear cotización'), findsWidgets);
   });
 
+  Future<void> pumpForm(WidgetTester tester, {String? leadId}) async {
+    final container = await pump(tester, const PipelineScreen());
+    final stages = await container.read(crmRepositoryProvider).stages();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Scaffold(
+            body: OpportunityForm(
+              stages: stages,
+              clients: const [],
+              initialLeadId: leadId,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('la oportunidad de prospecto no pide cliente', (tester) async {
+    await pumpForm(tester, leadId: 'lead-1');
+    expect(find.text('Título'), findsOneWidget);
+    expect(find.text('Cliente'), findsNothing);
+  });
+
+  testWidgets('la oportunidad de cliente sí pide cliente', (tester) async {
+    await pumpForm(tester);
+    expect(find.text('Cliente'), findsOneWidget);
+  });
+
   testWidgets('mover una tarjeta a Cotización sin levantamiento avisa', (
     tester,
   ) async {
