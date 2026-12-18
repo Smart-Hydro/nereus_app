@@ -18,6 +18,7 @@ import 'package:nereus_app/features/crm/presentation/opportunity_screen.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_screen.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 
@@ -225,16 +226,42 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Con el descuento pendiente no se puede enviar, y la pantalla lo explica.
+    await tester.tap(find.byTooltip('Cambiar estado').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Descuento pendiente de aprobación'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await repo.quoteAction('q-1051', 'approve_discount');
+    container.invalidate(opportunityQuotesProvider);
+    await tester.pumpAndSettle();
+    // Con una consulta bloqueante abierta tampoco: hay que cerrarla.
+    await tester.tap(find.byTooltip('Cambiar estado').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Hay una consulta bloqueante abierta.'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await repo.closeRfi('rfi-1');
+    container.invalidate(kildeRfisProvider);
+    await tester.pumpAndSettle();
+
     await choose('Marcar como enviada');
     var rows = await repo.quotations(opportunityId: 'opp-2');
     expect(rows.first.status, 'sent');
 
+    // Enviada: ahora se puede objetar, rechazar o aprobar.
     await choose('Marcar como objetada');
     await tester.enterText(find.byType(TextField).last, 'Precio alto');
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
     rows = await repo.quotations(opportunityId: 'opp-2');
     expect(rows.first.status, 'objected');
+
+    // Objetada: se puede reenviar o corregir.
+    await tester.tap(find.byTooltip('Cambiar estado').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Marcar como enviada'), findsOneWidget);
+    expect(find.textContaining('nueva versión en borrador'), findsOneWidget);
   });
 
   testWidgets('con la cotización aprobada se adjunta la OC', (tester) async {
@@ -245,6 +272,12 @@ void main() {
     final repo = container.read(crmRepositoryProvider);
     expect(find.text('Adjuntar OC'), findsNothing);
 
+    await repo.quoteAction('q-1051', 'approve_discount');
+    await repo.closeRfi('rfi-1');
+    container
+      ..invalidate(opportunityQuotesProvider)
+      ..invalidate(kildeRfisProvider);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Cambiar estado').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Marcar como enviada'));

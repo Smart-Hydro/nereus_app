@@ -11,8 +11,10 @@ import 'package:nereus_app/core/theme/kilde_icons.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/domain/quote_actions.dart';
 import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/crm/domain/quote_summary.dart';
 import 'package:nereus_app/features/crm/presentation/quote_status_chip.dart';
@@ -42,6 +44,8 @@ class OpportunityQuotesPanel extends ConsumerWidget {
     final quotes = ref.watch(opportunityQuotesProvider(deal.id));
     final demo = ref.watch(dataModeProvider) == NereusDataMode.fixture;
     final surveys = ref.watch(levantamientosProvider).value ?? const [];
+    final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
+    final rfis = ref.watch(kildeRfisProvider).value ?? const <KildeRfi>[];
     final survey = completedSurveyOf(deal, surveys);
     final blocked = surveyMissing(deal, surveys);
     final rows = quotes.value ?? const <KildeQuote>[];
@@ -211,6 +215,12 @@ class OpportunityQuotesPanel extends ConsumerWidget {
                       quote.poNumber == null
                   ? () => _registerPo(context, ref, quote)
                   : null,
+              statusItems: canWrite
+                  ? [
+                      for (final item in _plan(quote, role, rfis, deal.id))
+                        item,
+                    ]
+                  : const [],
               onStatus: canWrite
                   ? (action) => _changeStatus(context, ref, quote, action)
                   : null,
@@ -276,6 +286,7 @@ class _QuoteRow extends StatelessWidget {
     required this.onOpen,
     this.onNubox,
     this.onStatus,
+    this.statusItems = const [],
     this.onPo,
   });
 
@@ -283,7 +294,8 @@ class _QuoteRow extends StatelessWidget {
   final VoidCallback onCopy;
   final VoidCallback onOpen;
   final VoidCallback? onNubox;
-  final void Function(String action)? onStatus;
+  final void Function(QuoteAction action)? onStatus;
+  final List<QuoteActionItem> statusItems;
   final VoidCallback? onPo;
 
   @override
@@ -313,8 +325,11 @@ class _QuoteRow extends StatelessWidget {
       ),
     );
     final statusActions = onStatus == null
-        ? const <(String, String, IconData)>[]
-        : _statusActions(quote);
+        ? const <QuoteActionItem>[]
+        : [
+            for (final item in statusItems)
+              if (_statusLabels.containsKey(item.action)) item,
+          ];
     final actions = [
       if (onPo != null)
         Padding(
@@ -326,19 +341,32 @@ class _QuoteRow extends StatelessWidget {
           ),
         ),
       if (statusActions.isNotEmpty)
-        PopupMenuButton<String>(
+        PopupMenuButton<QuoteAction>(
           tooltip: 'Cambiar estado',
           icon: const Icon(Icons.swap_horiz, size: 18),
           onSelected: onStatus,
           itemBuilder: (context) => [
-            for (final (action, label, icon) in statusActions)
-              PopupMenuItem<String>(
-                value: action,
+            for (final item in statusActions)
+              PopupMenuItem<QuoteAction>(
+                value: item.action,
+                enabled: item.enabled,
                 child: Row(
                   children: [
-                    Icon(icon, size: 18),
+                    Icon(_statusLabels[item.action]!.$2, size: 18),
                     const SizedBox(width: 10),
-                    Text(label),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_statusLabels[item.action]!.$1),
+                          if (item.reason != null)
+                            Text(
+                              item.reason!,
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -454,21 +482,45 @@ Future<void> _downloadNubox(
   }
 }
 
-/// Estados a los que se puede pasar una versión desde el estado actual.
-/// Respetan la máquina de estados de la API: enviar sale de borrador y
-/// aprobar, objetar o rechazar salen de enviada. «Borrador» crea una versión
-/// nueva, porque la API no devuelve una cotización enviada a borrador.
-List<(String, String, IconData)> _statusActions(KildeQuote quote) => [
-  if (quote.status == 'draft')
-    ('send', 'Marcar como enviada', Icons.send_outlined),
-  if (quote.status == 'sent') ...[
-    ('accept', 'Marcar como aprobada', Icons.check_circle_outline),
-    ('object', 'Marcar como objetada', Icons.report_gmailerrorred_outlined),
-    ('reject', 'Marcar como rechazada', Icons.cancel_outlined),
-  ],
-  if (!quote.immutable && quote.status != 'draft' && quote.status != 'rejected')
-    ('draft', 'Nueva versión en borrador', Icons.edit_note),
-];
+/// Texto e ícono de cada acción de estado que ofrece el panel.
+const _statusLabels = <QuoteAction, (String, IconData)>{
+  QuoteAction.send: ('Marcar como enviada', Icons.send_outlined),
+  QuoteAction.confirmReception: (
+    'Confirmar recepción',
+    Icons.mark_email_read_outlined,
+  ),
+  QuoteAction.accept: ('Marcar como aprobada', Icons.check_circle_outline),
+  QuoteAction.object: (
+    'Marcar como objetada',
+    Icons.report_gmailerrorred_outlined,
+  ),
+  QuoteAction.reject: ('Marcar como rechazada', Icons.cancel_outlined),
+  QuoteAction.edit: ('Editar (nueva versión en borrador)', Icons.edit_note),
+  QuoteAction.newVersion: ('Nueva versión en borrador', Icons.edit_note),
+  QuoteAction.approveDiscount: ('Aprobar descuento', Icons.verified_outlined),
+  QuoteAction.rejectDiscount: ('Rechazar descuento', Icons.block_outlined),
+};
+
+/// Acciones válidas de la versión, con la misma regla que la pantalla de
+/// Cotizaciones. El API sigue siendo quien rechaza una transición.
+List<QuoteActionItem> _plan(
+  KildeQuote quote,
+  String? role,
+  List<KildeRfi> rfis,
+  String opportunityId,
+) {
+  final plan = planQuoteActions(
+    quote,
+    roleCode: role,
+    blockingRfiOpen: rfis.any(
+      (rfi) =>
+          rfi.isOpen &&
+          rfi.blocking &&
+          (rfi.quotationId == quote.id || rfi.opportunityId == opportunityId),
+    ),
+  );
+  return [?plan.primary, ...plan.more];
+}
 
 /// Con la cotización aprobada, la orden de compra del cliente cierra la
 /// venta: la oportunidad queda ganada y sigue la reunión técnico-comercial.
@@ -515,22 +567,25 @@ Future<void> _changeStatus(
   BuildContext context,
   WidgetRef ref,
   KildeQuote quote,
-  String action,
+  QuoteAction action,
 ) async {
   try {
     final repo = ref.read(crmRepositoryProvider);
+    var newVersion = false;
     switch (action) {
-      case 'object' || 'reject':
-        final isObject = action == 'object';
+      case QuoteAction.object || QuoteAction.reject:
+        final isObject = action == QuoteAction.object;
         final text = await _askReason(
           context,
           isObject ? 'Motivo de la objeción' : 'Motivo del rechazo',
         );
         if (text == null) return;
-        await repo.quoteAction(quote.id, action, {
-          isObject ? 'objection' : 'rejection_reason': text,
-        });
-      case 'draft':
+        await repo.quoteAction(
+          quote.id,
+          isObject ? 'object' : 'reject',
+          {isObject ? 'objection' : 'rejection_reason': text},
+        );
+      case QuoteAction.edit || QuoteAction.newVersion:
         final draft = await askNewQuoteVersion(context, quote);
         if (draft == null || !context.mounted) return;
         await repo.saveQuotationVersion(
@@ -539,9 +594,21 @@ Future<void> _changeStatus(
           total: draft.total,
           items: draft.items,
         );
+        newVersion = true;
         refreshCrm(ref);
-      default:
-        await repo.quoteAction(quote.id, action);
+      case QuoteAction.registerPo:
+        await _registerPo(context, ref, quote);
+        return;
+      case QuoteAction.send:
+        await repo.quoteAction(quote.id, 'send');
+      case QuoteAction.accept:
+        await repo.quoteAction(quote.id, 'accept');
+      case QuoteAction.confirmReception:
+        await repo.quoteAction(quote.id, 'confirm_reception');
+      case QuoteAction.approveDiscount:
+        await repo.quoteAction(quote.id, 'approve_discount');
+      case QuoteAction.rejectDiscount:
+        await repo.quoteAction(quote.id, 'reject_discount');
     }
     ref.invalidate(kildeQuotesProvider);
     ref.invalidate(opportunityQuotesProvider);
@@ -549,7 +616,9 @@ Future<void> _changeStatus(
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          action == 'draft' ? 'Versión nueva creada.' : 'Estado actualizado.',
+          newVersion
+              ? 'Versión nueva en borrador creada.'
+              : 'Estado actualizado.',
         ),
       ),
     );

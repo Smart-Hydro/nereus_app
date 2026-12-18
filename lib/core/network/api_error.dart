@@ -30,7 +30,37 @@ class ApiError implements Exception {
     final data = error.response?.data;
     final isClientError = status != null && status >= 400 && status < 500;
     if (isClientError && data is Map) {
-      final nonField = data['non_field_errors'] ?? data['detail'] ?? data['error'];
+      // Cotizaciones Kilde: el API responde solo el estado del descuento o la
+      // lista de consultas bloqueantes; se explican con palabras.
+      final discount = data['discount_approval_status'];
+      if (discount is String && discount.isNotEmpty) {
+        return ApiError(
+          message: discount == 'rejected'
+              ? 'El Líder de Ventas rechazó el descuento de esta cotización. '
+                    'Crea una versión nueva con otro descuento.'
+              : 'El descuento de esta cotización está pendiente de '
+                    'aprobación del Líder de Ventas. Pídele que lo apruebe '
+                    'y vuelve a intentarlo.',
+          statusCode: status,
+        );
+      }
+      final rfis = data['rfis'];
+      if (rfis is List && rfis.isNotEmpty) {
+        final numbers = [
+          for (final rfi in rfis)
+            if (rfi is Map && '${rfi['number'] ?? ''}'.isNotEmpty)
+              '${rfi['number']}',
+        ];
+        return ApiError(
+          message:
+              'Hay consultas bloqueantes sin responder'
+              '${numbers.isEmpty ? '' : ' (${numbers.join(', ')})'}. '
+              'Respóndelas o ciérralas y vuelve a intentarlo.',
+          statusCode: status,
+        );
+      }
+      final nonField =
+          data['non_field_errors'] ?? data['detail'] ?? data['error'];
       if (nonField is List && nonField.isNotEmpty && nonField.first is! Map) {
         return ApiError(
           message: nonField.first.toString(),
@@ -46,11 +76,10 @@ class ApiError implements Exception {
       final fields = <String, List<String>>{};
       for (final entry in data.entries) {
         final value = entry.value;
-        if (value is List &&
-            value.isNotEmpty &&
-            value.first is String) {
-          fields[entry.key.toString()] =
-              value.map((e) => e.toString()).toList();
+        if (value is List && value.isNotEmpty && value.first is String) {
+          fields[entry.key.toString()] = value
+              .map((e) => e.toString())
+              .toList();
         } else if (value is String) {
           fields[entry.key.toString()] = [value];
         }
@@ -106,5 +135,4 @@ String userFacingErrorMessage(Object error) {
   return ApiError.genericMessage;
 }
 
-bool isNetworkFailure(Object error) =>
-    error is ApiError && error.isNetwork;
+bool isNetworkFailure(Object error) => error is ApiError && error.isNetwork;
