@@ -185,8 +185,8 @@ void main() {
   ) async {
     final container = await pump(
       tester,
-      const OpportunityScreen(opportunityId: 'opp-4'),
-      completedSurveyOf: 'opp-4',
+      const OpportunityScreen(opportunityId: 'opp-2'),
+      completedSurveyOf: 'opp-2',
     );
     final repo = container.read(crmRepositoryProvider);
 
@@ -204,7 +204,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final rows = await repo.quotations(opportunityId: 'opp-4');
+    final rows = await repo.quotations(opportunityId: 'opp-2');
     expect(rows.map((row) => row.observation), contains('Sensor'));
     expect(find.textContaining('COT-'), findsWidgets);
   });
@@ -212,7 +212,7 @@ void main() {
   testWidgets('no se puede cotizar una oportunidad sin levantamiento', (
     tester,
   ) async {
-    await pump(tester, const OpportunityScreen(opportunityId: 'opp-4'));
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-2'));
     await tester.tap(find.text('Crear cotización').first);
     await tester.pumpAndSettle();
     expect(find.text('Falta el levantamiento'), findsOneWidget);
@@ -273,10 +273,19 @@ void main() {
     },
   );
 
-  testWidgets('antes de Cotización no sale el cuadro de cotizaciones', (
+  testWidgets('en Prospección no sale el cuadro de cotizaciones', (
     tester,
   ) async {
-    await pump(tester, const OpportunityScreen(opportunityId: 'opp-5'));
+    // opp-4 está en Prospección y tiene una cotización antigua: igual se oculta.
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-4'));
+    expect(find.text('Crear cotización'), findsNothing);
+    expect(find.text('Subir cotización (PDF)'), findsNothing);
+  });
+
+  testWidgets('en Levantamiento no sale el cuadro de cotizaciones', (
+    tester,
+  ) async {
+    await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
     expect(find.text('Crear cotización'), findsNothing);
     expect(find.text('Subir cotización (PDF)'), findsNothing);
   });

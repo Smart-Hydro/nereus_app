@@ -52,14 +52,8 @@ bool _inSurveyStage(List<OpportunityStageItem> stages, OpportunityItem deal) {
   return current.order >= survey.order;
 }
 
-/// Las cotizaciones se ven desde la etapa de Cotización en adelante, o antes
-/// si la oportunidad ya tiene alguna.
-bool _showQuotes(
-  List<OpportunityStageItem> stages,
-  OpportunityItem deal, {
-  required bool hasQuotes,
-}) {
-  if (hasQuotes || deal.quoteCount > 0) return true;
+/// Las cotizaciones se ven solo desde la etapa de Cotización en adelante.
+bool _showQuotes(List<OpportunityStageItem> stages, OpportunityItem deal) {
   final quote = stages
       .where((s) => s.name.toLowerCase().contains('cotiz'))
       .firstOrNull;
@@ -322,11 +316,7 @@ class OpportunityScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 16),
                           ],
-                          if (_showQuotes(
-                            stages.value ?? const [],
-                            deal,
-                            hasQuotes: (quotes.value ?? const []).isNotEmpty,
-                          ))
+                          if (_showQuotes(stages.value ?? const [], deal))
                             OpportunityQuotesPanel(
                               deal: deal,
                               canWrite: canWrite,
