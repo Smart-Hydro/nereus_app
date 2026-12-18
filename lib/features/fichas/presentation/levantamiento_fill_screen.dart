@@ -20,6 +20,9 @@ import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
+import 'package:nereus_app/features/fichas/domain/kilde_autofill.dart';
+import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/fichas/domain/kilde_form.dart';
 import 'package:nereus_app/features/fichas/domain/device_location.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
@@ -139,7 +142,52 @@ class _LevantamientoFillScreenState
     } on Object {
       // Sin respuesta previa legible, se llena desde cero.
     }
+    await _autofill();
     if (mounted) setState(() => _loaded = true);
+  }
+
+  /// Rellena con lo que el CRM ya sabe (empresa, contacto, región, ejecutivo…)
+  /// lo que aún está vacío, para no pedir dos veces el mismo dato.
+  Future<void> _autofill() async {
+    try {
+      final survey = await ref
+          .read(levantamientoRepositoryProvider)
+          .retrieve(widget.surveyId);
+      final crm = ref.read(crmRepositoryProvider);
+      final opportunityId = survey.opportunityId ?? '';
+      final deal = opportunityId.isEmpty
+          ? null
+          : await crm.retrieve(opportunityId);
+      final leadId = deal?.leadId ?? '';
+      final lead = leadId.isEmpty ? null : await crm.lead(leadId);
+      final clientId = survey.clientId ?? deal?.clientId ?? widget.clientId;
+      ClientItem? client;
+      if (clientId != null && clientId.isNotEmpty) {
+        final all = await ref.read(customerClientsProvider.future);
+        client = all.where((c) => c.id == clientId).firstOrNull;
+      }
+      final known = kildeAutofill(
+        deal: deal,
+        lead: lead,
+        client: client,
+        executive: ref.read(sessionProvider).value?.user?.fullName,
+      );
+      final ids = {for (final q in survey.questions) q.id};
+      final filled = fillBlankAnswers(_answers, {
+        for (final entry in known.entries)
+          if (ids.contains(entry.key)) entry.key: entry.value,
+      });
+      if (filled.length != _answers.length ||
+          filled.entries.any((e) => _answers[e.key] != e.value)) {
+        _answers
+          ..clear()
+          ..addAll(filled);
+        // Vienen del CRM, no de una edición: no marcan el formulario como
+        // modificado, pero quedan en las respuestas al guardar.
+      }
+    } on Object {
+      // Sin los datos del CRM el formulario se llena a mano, como siempre.
+    }
   }
 
   /// Los levantamientos Kilde creados antes no traen las preguntas de

@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:nereus_app/core/config/app_config.dart';
 import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
+import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
+import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/features/fichas/data/fixture_levantamiento_repository.dart';
 import 'package:nereus_app/features/fichas/data/fixture_store.dart';
 import 'package:nereus_app/features/fichas/domain/device_location.dart';
@@ -107,5 +109,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('-36.606600, -72.103400'), findsOneWidget);
     expect(find.text('Ver en el mapa'), findsOneWidget);
+  });
+
+  testWidgets('la empresa y la región del cliente vienen rellenas', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = FixtureStore.seeded();
+    final repo = FixtureLevantamientoRepository(store);
+    final survey = await repo.publish(
+      title: 'Levantamiento Kilde',
+      questions: kildeFormQuestions,
+      clientId: '2',
+      plantId: 'p',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+          fixtureStoreProvider.overrideWithValue(store),
+          levantamientoRepositoryProvider.overrideWithValue(repo),
+          customerClientsProvider.overrideWith(
+            (ref) async => const [
+              ClientItem(
+                id: '2',
+                name: 'Viña Lonquén SpA',
+                region: 'Maule',
+                email: 'contacto@lonquen.cl',
+              ),
+            ],
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => LevantamientoFillScreen(surveyId: survey.id),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Viña Lonquén SpA'), findsWidgets);
+    expect(find.text('Maule'), findsOneWidget);
+    expect(find.text('contacto@lonquen.cl'), findsOneWidget);
   });
 }
