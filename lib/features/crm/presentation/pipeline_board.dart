@@ -260,7 +260,7 @@ class _Column extends StatelessWidget {
 
 /// Deal card styled 1:1 after `nereus_smarthydro/src/routes/crm.tsx`
 /// (`rounded-xl border border-line bg-surface p-3 shadow-sm`).
-class _DealCard extends StatelessWidget {
+class _DealCard extends ConsumerWidget {
   const _DealCard({
     required this.item,
     required this.stages,
@@ -278,7 +278,7 @@ class _DealCard extends StatelessWidget {
   final void Function(String id, String stageId)? onMove;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
     final who = item.clientName;
@@ -288,6 +288,11 @@ class _DealCard extends StatelessWidget {
     ];
     final now = DateTime.now();
     final closedDeal = item.isWon || item.isLost;
+    final progress = dealSurveyProgress(
+      item,
+      ref.watch(levantamientosProvider).value ?? const [],
+      ref.watch(levantamientoRespuestasProvider).value ?? const [],
+    );
     final health = closedDeal ? DealHealth.ok : dealHealthOf(item, now);
     final closeLate = dealCloseLate(item, now);
     final red = NereusTokens.status(context, NereusTokens.danger);
@@ -366,6 +371,7 @@ class _DealCard extends StatelessWidget {
                   if (who != null && who.isNotEmpty)
                     _DealLine(icon: KildeIcons.company, text: who, dark: dark),
                   if ((item.surveyId ?? '').isNotEmpty ||
+                      item.requiresSurvey && !closedDeal ||
                       item.quoteCount > 0) ...[
                     const SizedBox(height: 6),
                     Wrap(
@@ -373,15 +379,10 @@ class _DealCard extends StatelessWidget {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if ((item.surveyId ?? '').isNotEmpty)
-                          _DealTag(
-                            icon: KildeIcons.survey,
-                            label: 'Levantamiento',
-                            color: NereusTokens.readable(
-                              context,
-                              NereusTokens.hydroBlue,
-                            ),
-                          ),
+                        _SurveyTag(
+                          progress: progress,
+                          required: item.requiresSurvey && !closedDeal,
+                        ),
                         if (item.quoteCount > 0) ...[
                           QuoteStatusChip(
                             status: item.latestQuoteStatus ?? '',
@@ -555,6 +556,71 @@ class _DealLine extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Estado del levantamiento en la tarjeta, discreto: sin levantamiento,
+/// por completar con su avance, o completado.
+class _SurveyTag extends StatelessWidget {
+  const _SurveyTag({required this.progress, required this.required});
+
+  final DealSurveyProgress progress;
+  final bool required;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = NereusTokens.text(context).withValues(alpha: 0.55);
+    switch (progress.state) {
+      case DealSurveyState.none:
+        if (!required) return const SizedBox.shrink();
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(KildeIcons.survey, size: 12, color: muted),
+            const SizedBox(width: 4),
+            Text(
+              'Sin levantamiento',
+              style: TextStyle(fontSize: 11.5, color: muted),
+            ),
+          ],
+        );
+      case DealSurveyState.done:
+        final color = NereusTokens.readable(context, NereusTokens.emerald);
+        return _DealTag(
+          icon: Icons.check_circle_outline,
+          label: 'Levantamiento listo',
+          color: color,
+        );
+      case DealSurveyState.pending:
+        final color = NereusTokens.readable(context, NereusTokens.amber);
+        return Tooltip(
+          message: 'Levantamiento por completar',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  value: progress.percent / 100,
+                  strokeWidth: 2.2,
+                  color: color,
+                  backgroundColor: color.withValues(alpha: 0.18),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Levantamiento ${progress.percent}%',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        );
+    }
   }
 }
 

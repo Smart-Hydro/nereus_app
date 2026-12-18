@@ -22,6 +22,7 @@ import 'package:nereus_app/features/crm/presentation/pipeline_filters.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_flow.dart';
 import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
+import 'package:nereus_app/features/crm/domain/deal_survey_progress.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_agenda.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
