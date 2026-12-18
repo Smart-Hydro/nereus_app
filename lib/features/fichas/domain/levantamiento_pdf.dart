@@ -54,17 +54,57 @@ Future<Uint8List> levantamientoToPdf({
     author: 'IKOLU3',
   );
 
-  pw.Widget meta(String label, String value) => pw.Expanded(
+  pw.Widget meta(String label, String value, {int flex = 1}) => pw.Expanded(
+    flex: flex,
+    child: pw.Padding(
+      padding: const pw.EdgeInsets.only(right: 12),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            label.toUpperCase(),
+            style: const pw.TextStyle(
+              fontSize: 7,
+              color: _muted,
+              letterSpacing: 0.6,
+            ),
+          ),
+          pw.SizedBox(height: 3),
+          pw.Text(value, style: const pw.TextStyle(fontSize: 10)),
+        ],
+      ),
+    ),
+  );
+
+  /// Campo en dos líneas: etiqueta pequeña arriba y respuesta debajo.
+  pw.Widget field(LevantamientoQuestion q, Object? value) => pw.Padding(
+    padding: const pw.EdgeInsets.only(right: 14, bottom: 9),
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(
-          label.toUpperCase(),
-          style: const pw.TextStyle(fontSize: 7.5, color: _muted),
+          q.label,
+          style: const pw.TextStyle(fontSize: 8, color: _muted),
         ),
         pw.SizedBox(height: 2),
-        pw.Text(value, style: const pw.TextStyle(fontSize: 10)),
+        pw.Text(
+          levantamientoAnswerText(q, value),
+          style: const pw.TextStyle(fontSize: 10.5),
+        ),
       ],
+    ),
+  );
+
+  pw.Widget sectionBar(String title) => pw.Container(
+    width: double.infinity,
+    margin: const pw.EdgeInsets.only(bottom: 10),
+    padding: const pw.EdgeInsets.fromLTRB(0, 0, 0, 5),
+    decoration: const pw.BoxDecoration(
+      border: pw.Border(bottom: pw.BorderSide(color: _navy, width: 1.4)),
+    ),
+    child: pw.Text(
+      title,
+      style: pw.TextStyle(fontSize: 11.5, color: _navy),
     ),
   );
 
@@ -76,26 +116,42 @@ Future<Uint8List> levantamientoToPdf({
 
   final blocks = <pw.Widget>[
     pw.Container(
-      padding: const pw.EdgeInsets.all(12),
+      padding: const pw.EdgeInsets.fromLTRB(16, 14, 4, 6),
       decoration: pw.BoxDecoration(
         color: _zebra,
         borderRadius: pw.BorderRadius.circular(8),
       ),
-      child: pw.Row(
+      child: pw.Column(
         children: [
-          meta('Cliente', client),
-          meta('Oportunidad', deal),
-          meta('Levantado por', (contact ?? '').isEmpty ? '—' : contact!),
-          meta('Fecha', saved == null ? '—' : NereusFormat.date(saved)),
-          meta('Avance', '$filled de $total'),
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              meta('Cliente', client, flex: 3),
+              meta('Oportunidad', deal, flex: 3),
+            ],
+          ),
+          pw.SizedBox(height: 10),
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              meta(
+                'Levantado por',
+                (contact ?? '').isEmpty ? '—' : contact!,
+                flex: 3,
+              ),
+              meta('Fecha', saved == null ? '—' : NereusFormat.date(saved)),
+              meta('Avance', '$filled de $total'),
+            ],
+          ),
+          pw.SizedBox(height: 6),
         ],
       ),
     ),
-    pw.SizedBox(height: 14),
+    pw.SizedBox(height: 22),
   ];
 
   for (final (title, questions) in levantamientoGroups(survey.questions)) {
-    final rows = <pw.Widget>[];
+    final cells = <(LevantamientoQuestion, Object?)>[];
     final evidence = <pw.Widget>[];
     for (final q in questions) {
       final value = answers[q.id];
@@ -164,56 +220,53 @@ Future<Uint8List> levantamientoToPdf({
         );
         continue;
       }
-      rows.add(
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 6),
-          decoration: pw.BoxDecoration(
-            border: pw.Border(bottom: pw.BorderSide(color: _line)),
-          ),
-          child: pw.Row(
+      cells.add((q, value));
+    }
+    final rows = <pw.Widget>[];
+    var i = 0;
+    while (i < cells.length) {
+      final (q, v) = cells[i];
+      final long =
+          levantamientoAnswerText(q, v).length > 48 || q.label.length > 46;
+      final next = i + 1 < cells.length ? cells[i + 1] : null;
+      final nextLong =
+          next != null &&
+          (levantamientoAnswerText(next.$1, next.$2).length > 48 ||
+              next.$1.label.length > 46);
+      if (long || next == null || nextLong) {
+        rows.add(field(q, v));
+        i += 1;
+      } else {
+        rows.add(
+          pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Expanded(
-                flex: 4,
-                child: pw.Text(
-                  q.label,
-                  style: const pw.TextStyle(fontSize: 9, color: _muted),
-                ),
-              ),
-              pw.Expanded(
-                flex: 5,
-                child: pw.Text(
-                  levantamientoAnswerText(q, value),
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-              ),
+              pw.Expanded(child: field(q, v)),
+              pw.Expanded(child: field(next.$1, next.$2)),
             ],
           ),
-        ),
-      );
+        );
+        i += 2;
+      }
     }
     blocks.addAll([
-      pw.Container(
-        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-        color: _navy,
-        child: pw.Text(
-          title,
-          style: pw.TextStyle(color: PdfColors.white, fontSize: 10.5),
-        ),
+      pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [sectionBar(title), if (rows.isNotEmpty) rows.first],
       ),
-      ...rows,
+      ...rows.skip(1),
       if (evidence.isNotEmpty) pw.SizedBox(height: 8),
       ...evidence,
-      pw.SizedBox(height: 12),
+      pw.SizedBox(height: 16),
     ]);
   }
 
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.fromLTRB(32, 32, 32, 36),
+      margin: const pw.EdgeInsets.fromLTRB(44, 40, 44, 44),
       header: (context) => pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 12),
+        padding: const pw.EdgeInsets.only(bottom: 18),
         child: pw.Row(
           children: [
             pw.Image(mark, height: 24),
