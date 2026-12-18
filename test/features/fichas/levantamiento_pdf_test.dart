@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
+import 'package:excel/excel.dart';
 import 'package:nereus_app/features/fichas/domain/levantamiento_pdf.dart';
+import 'package:nereus_app/features/fichas/domain/levantamiento_xlsx.dart';
 
 // PNG de 1x1 píxel.
 final _png = base64Decode(
@@ -64,5 +66,44 @@ void main() {
       'Sí',
     );
     expect(levantamientoGroups(survey.questions), hasLength(2));
+  });
+
+  test('el Excel del levantamiento trae respuestas y evidencias', () {
+    const survey = Levantamiento(
+      id: 's1',
+      title: 'Levantamiento Pozo Norte',
+      questions: [
+        LevantamientoQuestion(
+          id: 'caudal',
+          label: 'Caudal (L/s)',
+          type: LevantamientoQuestionType.decimal,
+          group: '4. Punto de captación',
+        ),
+        LevantamientoQuestion(
+          id: 'fotos',
+          label: 'Fotos',
+          type: LevantamientoQuestionType.image,
+          group: '6. Evidencias',
+        ),
+      ],
+    );
+    final bytes = levantamientoToXlsx(
+      survey: survey,
+      answers: {
+        'caudal': '12.5',
+        'fotos': ['/media/pozo.png'],
+      },
+    );
+    final book = Excel.decodeBytes(bytes);
+    expect(book.tables.keys, containsAll(['Levantamiento', 'Evidencias']));
+    final rows = book['Levantamiento'].rows;
+    expect(
+      rows.any((r) => r.any((c) => c?.value is DoubleCellValue)),
+      isTrue,
+    );
+    expect(
+      book['Evidencias'].rows.last.map((c) => c?.value.toString()),
+      contains('pozo.png'),
+    );
   });
 }

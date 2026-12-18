@@ -12,6 +12,7 @@ import 'package:nereus_app/features/crm/domain/quote_file.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_mapping.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/domain/levantamiento_pdf.dart';
+import 'package:nereus_app/features/fichas/domain/levantamiento_xlsx.dart';
 
 /// Arma el PDF del levantamiento con lo que está guardado y lo descarga.
 Future<void> downloadLevantamientoPdf(
@@ -19,6 +20,7 @@ Future<void> downloadLevantamientoPdf(
   WidgetRef ref, {
   required String surveyId,
   String? opportunityTitle,
+  bool excel = false,
 }) async {
   try {
     final repo = ref.read(levantamientoRepositoryProvider);
@@ -32,7 +34,8 @@ Future<void> downloadLevantamientoPdf(
     final latest = responses.lastOrNull;
     final answers = latest?.answers ?? const <String, Object?>{};
     final images = <String, Uint8List>{};
-    for (final q in survey.questions) {
+    for (final q
+        in excel ? const <LevantamientoQuestion>[] : survey.questions) {
       if (q.type != LevantamientoQuestionType.image &&
           q.type != LevantamientoQuestionType.file) {
         continue;
@@ -46,18 +49,36 @@ Future<void> downloadLevantamientoPdf(
         }
       }
     }
-    final bytes = await levantamientoToPdf(
-      survey: survey,
-      answers: answers,
-      images: images,
-      contact: latest?.contact,
-      opportunityTitle: opportunityTitle,
-      savedAt: latest?.createdAt,
-    );
+    final Uint8List bytes;
+    if (excel) {
+      bytes = levantamientoToXlsx(
+        survey: survey,
+        answers: answers,
+        contact: latest?.contact,
+        opportunityTitle: opportunityTitle,
+        savedAt: latest?.createdAt,
+      );
+    } else {
+      bytes = await levantamientoToPdf(
+        survey: survey,
+        answers: answers,
+        images: images,
+        contact: latest?.contact,
+        opportunityTitle: opportunityTitle,
+        savedAt: latest?.createdAt,
+      );
+    }
     final base = slugify(survey.title);
-    final name = '${base.isEmpty ? 'levantamiento' : base}.pdf';
+    final ext = excel ? 'xlsx' : 'pdf';
+    final name = '${base.isEmpty ? 'levantamiento' : base}.$ext';
     if (kIsWeb) {
-      saveQuoteBytes(filename: name, bytes: bytes, mime: 'application/pdf');
+      saveQuoteBytes(
+        filename: name,
+        bytes: bytes,
+        mime: excel
+            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            : 'application/pdf',
+      );
     } else {
       await FilePicker.platform.saveFile(fileName: name, bytes: bytes);
     }
@@ -65,7 +86,9 @@ Future<void> downloadLevantamientoPdf(
       showFriendlyOk(
         context,
         latest == null
-            ? 'PDF descargado. Aún no hay respuestas guardadas.'
+            ? 'Archivo descargado. Aún no hay respuestas guardadas.'
+            : excel
+            ? 'Excel del levantamiento descargado.'
             : 'PDF del levantamiento descargado.',
       );
     }
@@ -74,38 +97,53 @@ Future<void> downloadLevantamientoPdf(
   }
 }
 
-/// Botón "Descargar PDF" del levantamiento.
+/// Menú "Descargar" del levantamiento: PDF o Excel.
 class LevantamientoPdfButton extends ConsumerWidget {
   const LevantamientoPdfButton({
     super.key,
     required this.surveyId,
     this.opportunityTitle,
-    this.compact = false,
   });
 
   final String surveyId;
   final String? opportunityTitle;
-  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    void run() => downloadLevantamientoPdf(
-      context,
-      ref,
-      surveyId: surveyId,
-      opportunityTitle: opportunityTitle,
+    return PopupMenuButton<bool>(
+      tooltip: 'Descargar el levantamiento',
+      onSelected: (excel) => downloadLevantamientoPdf(
+        context,
+        ref,
+        surveyId: surveyId,
+        opportunityTitle: opportunityTitle,
+        excel: excel,
+      ),
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: false,
+          child: ListTile(
+            dense: true,
+            leading: Icon(LucideIcons.fileText, size: 18),
+            title: Text('PDF'),
+          ),
+        ),
+        PopupMenuItem(
+          value: true,
+          child: ListTile(
+            dense: true,
+            leading: Icon(LucideIcons.fileSpreadsheet, size: 18),
+            title: Text('Excel'),
+          ),
+        ),
+      ],
+      child: IgnorePointer(
+        child: OutlinedButton.icon(
+          onPressed: () {},
+          icon: const Icon(LucideIcons.download, size: 16),
+          label: const Text('Descargar'),
+        ),
+      ),
     );
-    const icon = Icon(LucideIcons.download, size: 16);
-    return compact
-        ? IconButton(
-            tooltip: 'Descargar PDF',
-            onPressed: run,
-            icon: icon,
-          )
-        : OutlinedButton.icon(
-            onPressed: run,
-            icon: icon,
-            label: const Text('Descargar PDF'),
-          );
   }
 }
