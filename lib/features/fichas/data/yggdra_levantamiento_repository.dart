@@ -101,6 +101,15 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
   }
 
   @override
+  Future<void> deleteTemplate(String id) async {
+    try {
+      await _dio.delete<dynamic>('/api/surveys/templates/$id/');
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  @override
   Future<List<Levantamiento>> list() async {
     try {
       final rows = await _all('/api/surveys/surveys/', {
@@ -185,6 +194,15 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
   }
 
   @override
+  Future<void> delete(String id) async {
+    try {
+      await _dio.delete<dynamic>('/api/surveys/surveys/$id/');
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  @override
   Future<LevantamientoRespuesta> submit({
     required String surveyId,
     required Map<String, Object?> answers,
@@ -202,6 +220,61 @@ class YggdraLevantamientoRepository implements LevantamientoRepository {
         },
       );
       return LevantamientoRespuesta.fromJson(response.data ?? {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  @override
+  Future<LevantamientoRespuesta> updateResponse({
+    required String id,
+    required Map<String, Object?> answers,
+  }) async {
+    try {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        '/api/surveys/responses/$id/',
+        data: {'answers': answers},
+      );
+      return LevantamientoRespuesta.fromJson(response.data ?? {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  @override
+  Future<SurveyFile> uploadAttachment({
+    required String surveyId,
+    required String name,
+    required List<int> bytes,
+    String? clientId,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/surveys/attachments/',
+        data: FormData.fromMap({
+          'survey': surveyId,
+          if (clientId != null) 'client': clientId,
+          'file': MultipartFile.fromBytes(bytes, filename: name),
+        }),
+      );
+      return SurveyFile.fromJson(response.data ?? {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  @override
+  Future<List<int>> downloadAttachment(String url) async {
+    try {
+      final base = Uri.parse(_dio.options.baseUrl);
+      final target = Uri.parse(url).hasScheme
+          ? url
+          : base.resolve(url).toString();
+      final response = await _dio.get<List<int>>(
+        target,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }

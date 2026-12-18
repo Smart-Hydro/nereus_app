@@ -69,6 +69,11 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
   }
 
   @override
+  Future<void> deleteTemplate(String id) async {
+    _store.templates.remove(id);
+  }
+
+  @override
   Future<List<Levantamiento>> list() async {
     return [
       for (final row in _store.surveys.values) _view(row),
@@ -142,6 +147,12 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
   }
 
   @override
+  Future<void> delete(String id) async {
+    _store.surveys.remove(id);
+    _store.responses.removeWhere((_, row) => row['survey'] == id);
+  }
+
+  @override
   Future<LevantamientoRespuesta> submit({
     required String surveyId,
     required Map<String, Object?> answers,
@@ -160,6 +171,35 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
     _store.responses[id] = row;
     return LevantamientoRespuesta.fromJson(row);
   }
+
+  @override
+  Future<LevantamientoRespuesta> updateResponse({
+    required String id,
+    required Map<String, Object?> answers,
+  }) async {
+    final row = _store.responses[id];
+    if (row == null) throw StateError('Respuesta no encontrada');
+    row['answers'] = answers;
+    return LevantamientoRespuesta.fromJson(row);
+  }
+
+  final _files = <String, List<int>>{};
+
+  @override
+  Future<SurveyFile> uploadAttachment({
+    required String surveyId,
+    required String name,
+    required List<int> bytes,
+    String? clientId,
+  }) async {
+    final url = '/media/survey_attachments/$surveyId/$name';
+    _files[url] = bytes;
+    return SurveyFile(url: url, name: name);
+  }
+
+  @override
+  Future<List<int>> downloadAttachment(String url) async =>
+      _files[url] ?? const [];
 
   @override
   Future<void> respondPublic({

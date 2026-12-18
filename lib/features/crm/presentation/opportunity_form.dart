@@ -1,3 +1,4 @@
+import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +20,7 @@ class OpportunityForm extends ConsumerStatefulWidget {
     this.initialClientName,
     this.initialLeadId,
     this.initialTitle,
+    this.lockStage = false,
   });
 
   final List<OpportunityStageItem> stages;
@@ -28,6 +30,9 @@ class OpportunityForm extends ConsumerStatefulWidget {
   final String? initialClientName;
   final String? initialLeadId;
   final String? initialTitle;
+
+  /// La etapa viene dada (Prospección al crear desde un prospecto).
+  final bool lockStage;
 
   @override
   ConsumerState<OpportunityForm> createState() => _OpportunityFormState();
@@ -60,6 +65,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
   late DateTime? _closeDate = widget.initial?.expectedCloseDate != null
       ? DateTime.tryParse(widget.initial!.expectedCloseDate!)
       : null;
+  late var _requiresSurvey = widget.initial?.requiresSurvey ?? true;
   var _busy = false;
   String? _error;
 
@@ -110,6 +116,7 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
         points: int.tryParse(_points.text) ?? 0,
         region: _region,
         sectorId: _sectorId,
+        requiresSurvey: _requiresSurvey,
       );
       if (widget.initial == null) {
         await repo.createOpportunity(
@@ -158,6 +165,10 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
       clientNames.putIfAbsent(widget.initialClientId!, () => preset);
     }
     final validClientId = clientNames.containsKey(_clientId) ? _clientId : null;
+    // Una oportunidad de prospecto no pide cliente: el cliente llega cuando
+    // el prospecto se convierte. La de cliente tampoco tiene prospecto.
+    final ofProspect =
+        widget.initialLeadId != null || widget.initial?.leadId != null;
 
     return FormPad(
       busy: _busy,
@@ -175,28 +186,36 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           // This Flutter SDK still reads `value` on DropdownButtonFormField.
           // ignore: deprecated_member_use
           value: validStageId,
-          decoration: const InputDecoration(labelText: 'Etapa'),
+          decoration: InputDecoration(
+            labelText: 'Etapa',
+            helperText: widget.lockStage
+                ? 'Nace en esta etapa; después avanza en el Pipeline.'
+                : null,
+          ),
           items: [
             for (final stage in _stages)
               DropdownMenuItem(value: stage.id, child: Text(stage.name)),
           ],
-          onChanged: (value) => setState(() => _stageId = value),
+          onChanged: widget.lockStage
+              ? null
+              : (value) => setState(() => _stageId = value),
         ),
-        DropdownButtonFormField<String?>(
-          isExpanded: true,
-          // This Flutter SDK still reads `value` on DropdownButtonFormField.
-          // ignore: deprecated_member_use
-          value: validClientId,
-          decoration: const InputDecoration(labelText: 'Cliente'),
-          items: [
-            const DropdownMenuItem(value: null, child: Text('Sin cliente')),
-            for (final entry in clientNames.entries)
-              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-          ],
-          onChanged: widget.initialClientId == null
-              ? (value) => setState(() => _clientId = value)
-              : null,
-        ),
+        if (!ofProspect)
+          DropdownButtonFormField<String?>(
+            isExpanded: true,
+            // This Flutter SDK still reads `value` on DropdownButtonFormField.
+            // ignore: deprecated_member_use
+            value: validClientId,
+            decoration: const InputDecoration(labelText: 'Cliente'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Sin cliente')),
+              for (final entry in clientNames.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+            onChanged: widget.initialClientId == null
+                ? (value) => setState(() => _clientId = value)
+                : null,
+          ),
         TextField(
           controller: _value,
           decoration: const InputDecoration(labelText: 'Valor estimado (CLP)'),
@@ -214,12 +233,20 @@ class _OpportunityFormState extends ConsumerState<OpportunityForm> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Cierre esperado'),
           subtitle: Text(
-            close == null
-                ? 'Sin fecha'
-                : '${close.day}/${close.month}/${close.year}',
+            close == null ? 'Sin fecha' : NereusFormat.dateOf(close),
           ),
           trailing: const Icon(Icons.event),
           onTap: _pickDate,
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Exige levantamiento para cotizar'),
+          subtitle: const Text(
+            'Con esto activo no se cotiza hasta tener el levantamiento '
+            'completo. Desmárcalo si esta oportunidad no lo necesita.',
+          ),
+          value: _requiresSurvey,
+          onChanged: _busy ? null : (v) => setState(() => _requiresSurvey = v),
         ),
         TextField(
           controller: _notes,

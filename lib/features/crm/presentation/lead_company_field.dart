@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/providers/lead_company_providers.dart';
+import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 
 /// Campo que abre el buscador de empresas por nombre o RUT.
 class CompanyField extends StatelessWidget {
@@ -71,6 +72,7 @@ class _CompanyDialog extends ConsumerStatefulWidget {
 
 class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
   final _query = TextEditingController();
+  final _newName = TextEditingController();
   final _dni = TextEditingController();
   Timer? _debounce;
   List<CompanyOption> _rows = const [];
@@ -89,6 +91,7 @@ class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
   void dispose() {
     _debounce?.cancel();
     _query.dispose();
+    _newName.dispose();
     _dni.dispose();
     super.dispose();
   }
@@ -121,6 +124,9 @@ class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
   }
 
   Future<void> _create() async {
+    final name = _newName.text.trim().isNotEmpty
+        ? _newName.text.trim()
+        : _query.text.trim();
     setState(() {
       _busy = true;
       _error = null;
@@ -128,8 +134,10 @@ class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
     try {
       final company = await ref
           .read(leadCompanyRepositoryProvider)
-          .createProspect(name: _query.text.trim(), dni: _dni.text.trim());
-      if (mounted) Navigator.pop(context, company);
+          .createProspect(name: name, dni: _dni.text.trim());
+      if (!mounted) return;
+      refreshCrm(ref);
+      Navigator.pop(context, company);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -141,13 +149,15 @@ class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final canCreate =
-        !widget.onlyClients && !_loading && _query.text.trim().isNotEmpty;
+    final canCreate = !widget.onlyClients && !_loading;
+    final name = _newName.text.trim().isNotEmpty
+        ? _newName.text.trim()
+        : _query.text.trim();
     return AlertDialog(
       title: Text(widget.onlyClients ? 'Elegir cliente' : 'Elegir empresa'),
       content: SizedBox(
         width: 420,
-        height: 380,
+        height: 440,
         child: Column(
           children: [
             TextField(
@@ -185,6 +195,14 @@ class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
             ),
             if (canCreate) ...[
               TextField(
+                controller: _newName,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Nombre de la empresa nueva *',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
                 controller: _dni,
                 decoration: const InputDecoration(
                   labelText: 'RUT de la empresa nueva (opcional)',
@@ -192,10 +210,20 @@ class _CompanyDialogState extends ConsumerState<_CompanyDialog> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: _busy ? null : _create,
+                onPressed: _busy || name.isEmpty ? null : _create,
                 icon: const Icon(Icons.add, size: 16),
-                label: Text('Crear «${_query.text.trim()}»'),
+                label: Text(
+                  name.isEmpty ? 'Crear empresa nueva' : 'Crear «$name»',
+                ),
               ),
+              if (name.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Escribe el nombre de la empresa para crearla.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
             ],
           ],
         ),

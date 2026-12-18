@@ -106,6 +106,33 @@ void main() {
     expect(find.text('Frutas Maule'), findsOneWidget);
   });
 
+  testWidgets('crea la empresa con nombre y RUT en el bloque de creación', (
+    tester,
+  ) async {
+    final companies = _Companies();
+    final crm = _Crm();
+    await _pump(tester, crm, companies);
+
+    await tester.tap(find.text('Empresa'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nombre de la empresa nueva *'),
+      'Frutas Maule SpA',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'RUT de la empresa nueva (opcional)'),
+      '76.123.456-7',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear «Frutas Maule SpA»'));
+    await tester.pumpAndSettle();
+
+    expect(companies.created, ['Frutas Maule SpA']);
+    expect(companies.createdDni, ['76.123.456-7']);
+    expect(find.text('Frutas Maule SpA'), findsOneWidget);
+  });
+
   testWidgets('el error 400 aparece junto al campo', (tester) async {
     final crm = _Crm()
       ..error = const ApiError(
@@ -176,10 +203,13 @@ class _Crm extends CrmRepository {
     String? email,
     String? phone,
     String? company,
+    String? jobTitleId,
     String? notes,
     String? sourceId,
     int score = 0,
     LeadLinks? links,
+    String? region,
+    String? commune,
   }) async {
     final failure = error;
     if (failure != null) throw failure;
@@ -193,6 +223,7 @@ class _Companies extends LeadCompanyRepository {
   _Companies() : super(dio: Dio());
 
   final created = <String>[];
+  final createdDni = <String>[];
 
   @override
   Future<List<CompanyOption>> search(
@@ -212,6 +243,7 @@ class _Companies extends LeadCompanyRepository {
     String dni = '',
   }) async {
     created.add(name);
+    createdDni.add(dni);
     return CompanyOption(id: '9', name: name, isProspect: true);
   }
 

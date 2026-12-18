@@ -48,6 +48,24 @@ void main() {
     expect(leadStatusLabel('CONTACTED'), 'Contactado');
   });
 
+  test('el listado de prospectos trae el texto del requerimiento', () {
+    final item = LeadItem.fromJson(const {
+      'id': 'l4',
+      'first_name': 'Ana',
+      'requirement_outcome': 'with_requirement',
+      'requirement_text': 'Telemetría en 3 pozos',
+    });
+    expect(item.requirementOutcome, 'with_requirement');
+    expect(item.requirementText, 'Telemetría en 3 pozos');
+    final noReq = LeadItem.fromJson(const {
+      'id': 'l5',
+      'first_name': 'Luis',
+      'requirement_outcome': 'without_requirement',
+      'no_requirement_reason': 'Sin presupuesto',
+    });
+    expect(noReq.noRequirementReason, 'Sin presupuesto');
+  });
+
   test('proposal falls back to notes when there is no product', () {
     final item = ProposalItem.fromJson(const {
       'id': 'p-1',

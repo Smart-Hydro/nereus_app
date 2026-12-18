@@ -1,9 +1,21 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/contact_channel.dart';
+import 'package:nereus_app/features/crm/domain/job_title.dart';
+import 'package:nereus_app/features/crm/domain/nubox_import.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
+import 'package:nereus_app/features/crm/domain/lead_calendar.dart';
+import 'package:nereus_app/features/crm/domain/lead_funnel.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/domain/lead_pending.dart';
+import 'package:nereus_app/features/crm/domain/weekly_summary.dart';
+import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
+import 'package:nereus_app/features/crm/domain/lead_performance.dart';
+import 'package:nereus_app/features/crm/domain/lead_requirement.dart';
 
 /// Fecha civil de hoy en America/Santiago (YYYY-MM-DD).
 ///
@@ -91,23 +103,212 @@ class CrmRepository {
     }
   }
 
+  /// Edita una fuente: nombre, color o activo. Desactivar no borra la fuente.
+  Future<LeadSourceItem> updateLeadSource({
+    required String id,
+    String? name,
+    String? color,
+    bool? isActive,
+  }) async {
+    try {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        '/api/crm/lead-sources/$id/',
+        data: {
+          if (name != null) 'name': name,
+          if (color != null) 'color': color,
+          if (isActive != null) 'is_active': isActive,
+        },
+      );
+      return LeadSourceItem.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<JobTitleItem>> jobTitles() async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/customers/job-titles/',
+        queryParameters: {'page_size': 100, 'is_active': true},
+      );
+      return asResults(response.data).map(JobTitleItem.fromJson).toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<JobTitleItem> createJobTitle(String name) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/customers/job-titles/',
+        data: {'name': name, 'is_for_suppliers': false, 'is_active': true},
+      );
+      return JobTitleItem.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<ContactChannelItem>> contactChannels() async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/contact-channels/',
+        queryParameters: {'page_size': 100, 'is_active': true},
+      );
+      return asResults(
+        response.data,
+      ).map(ContactChannelItem.fromJson).toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<ContactChannelItem> createContactChannel(String name) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/crm/contact-channels/',
+        data: {'name': name},
+      );
+      return ContactChannelItem.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> renameContactChannel(String id, String name) async {
+    try {
+      await _dio.patch<dynamic>(
+        '/api/crm/contact-channels/$id/',
+        data: {'name': name},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> deleteContactChannel(String id) async {
+    try {
+      await _dio.delete<dynamic>('/api/crm/contact-channels/$id/');
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<List<LeadItem>> leads({
     String? status,
     String? search,
     String? sourceId,
+    String? createdFrom,
+    String? createdTo,
+  }) async {
+    try {
+      // Todas las páginas: el tablero no puede dejar prospectos fuera.
+      final items = <LeadItem>[];
+      for (var page = 1; ; page++) {
+        final response = await _dio.get<dynamic>(
+          '/api/crm/leads/',
+          queryParameters: {
+            'page': page,
+            'page_size': 100,
+            'ordering': '-created',
+            if (status != null && status.isNotEmpty) 'status': status,
+            if (search != null && search.isNotEmpty) 'search': search,
+            if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
+            if (createdFrom != null) 'created_from': createdFrom,
+            if (createdTo != null) 'created_to': createdTo,
+          },
+        );
+        final data = response.data;
+        final results = asResults(data);
+        items.addAll(results.map(LeadItem.fromJson));
+        if (results.isEmpty || data is! Map || data['next'] == null) break;
+      }
+      return items;
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Prospectos con requerimiento asignado a la persona que consulta.
+  Future<List<LeadPendingItem>> myPending() async {
+    try {
+      final items = <LeadPendingItem>[];
+      for (var page = 1; ; page++) {
+        final response = await _dio.get<dynamic>(
+          '/api/crm/leads/my_pending/',
+          queryParameters: {'page': page, 'page_size': 100},
+        );
+        final data = response.data;
+        final results = asResults(data);
+        items.addAll(results.map(LeadPendingItem.fromJson));
+        if (results.isEmpty || data is! Map || data['next'] == null) break;
+      }
+      return items;
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Embudo acumulado; `created_from`/`created_to` opcionales (YYYY-MM-DD).
+  Future<LeadFunnel> leadFunnel({
+    String? createdFrom,
+    String? createdTo,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/funnel/',
+        queryParameters: {
+          if (createdFrom != null) 'created_from': createdFrom,
+          if (createdTo != null) 'created_to': createdTo,
+        },
+      );
+      return LeadFunnel.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Eventos del calendario (máximo 62 días; `from` y `to` obligatorios).
+  Future<List<LeadCalendarEvent>> calendarEvents({
+    required String from,
+    required String to,
+    String? leadId,
   }) async {
     try {
       final response = await _dio.get<dynamic>(
-        '/api/crm/leads/',
+        '/api/crm/leads/calendar/',
         queryParameters: {
-          'page_size': 100,
-          'ordering': '-created',
-          if (status != null && status.isNotEmpty) 'status': status,
-          if (search != null && search.isNotEmpty) 'search': search,
-          if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
+          'from': from,
+          'to': to,
+          if (leadId != null) 'lead_id': leadId,
         },
       );
-      return asResults(response.data).map(LeadItem.fromJson).toList();
+      return asResults(response.data).map(LeadCalendarEvent.fromJson).toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Resumen de la semana (`days` = 7 o 30).
+  Future<WeeklySummary> weeklySummary({int days = 7}) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/weekly_summary/',
+        queryParameters: {'days': days},
+      );
+      return WeeklySummary.fromJson(response.data ?? const {}, days: days);
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Tiempo y esfuerzo del prospecto (sin costo monetario).
+  Future<LeadPerformance> leadPerformance(String id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/$id/performance/',
+      );
+      return LeadPerformance.fromJson(response.data ?? const {});
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
@@ -124,7 +325,27 @@ class CrmRepository {
     }
   }
 
+  Future<LeadRequirementPage> leadRequirements(
+    String id, {
+    int page = 1,
+  }) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/leads/$id/requirements/',
+        queryParameters: {'page': page},
+      );
+      final data = response.data;
+      return (
+        items: asResults(data).map(LeadRequirementItem.fromJson).toList(),
+        hasMore: data is Map && data['next'] != null,
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<LeadItem> createLead({
+    String? jobTitleId,
     required String firstName,
     String? lastName,
     String? email,
@@ -134,6 +355,8 @@ class CrmRepository {
     String? sourceId,
     int score = 0,
     LeadLinks? links,
+    String? region,
+    String? commune,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -144,9 +367,13 @@ class CrmRepository {
           'email': email ?? '',
           'phone': phone ?? '',
           'company': company ?? '',
+          if (jobTitleId != null && jobTitleId.isNotEmpty)
+            'job_title': int.parse(jobTitleId),
           'notes': notes ?? '',
           'status': 'NEW',
           'score': score,
+          if (region != null) 'region': region,
+          if (commune != null) 'commune': commune,
           if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
           ...?links?.toBody(),
         },
@@ -158,6 +385,7 @@ class CrmRepository {
   }
 
   Future<LeadItem> updateLead({
+    String? jobTitleId,
     required String id,
     required String firstName,
     String? lastName,
@@ -169,17 +397,24 @@ class CrmRepository {
     String? status,
     int? score,
     LeadLinks? links,
+    String? priority,
+    String? region,
+    String? commune,
   }) async {
     try {
       final response = await _dio.patch<Map<String, dynamic>>(
         '/api/crm/leads/$id/',
         data: {
           'first_name': firstName,
+          if (priority != null) 'priority': priority,
           if (lastName != null) 'last_name': lastName,
           if (email != null) 'email': email,
           if (phone != null) 'phone': phone,
           if (company != null) 'company': company,
+          if (jobTitleId != null) 'job_title': int.tryParse(jobTitleId),
           if (notes != null) 'notes': notes,
+          if (region != null) 'region': region,
+          if (commune != null) 'commune': commune,
           if (sourceId != null) 'source': sourceId.isEmpty ? null : sourceId,
           if (status != null) 'status': status,
           if (score != null) 'score': score,
@@ -236,10 +471,9 @@ class CrmRepository {
         '/api/crm/opportunity-stages/',
         queryParameters: {'page_size': 100, 'ordering': 'order'},
       );
-      return asResults(response.data)
-          .map(OpportunityStageItem.fromJson)
-          .toList()
-        ..sort((a, b) => a.order.compareTo(b.order));
+      return presentStages(
+        asResults(response.data).map(OpportunityStageItem.fromJson).toList(),
+      );
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
@@ -495,6 +729,9 @@ class CrmRepository {
     String? intakeOn,
     bool? siteVisitNeeded,
     String? installRequirements,
+    String? assignedToId,
+    String priority = 'normal',
+    String status = 'todo',
   }) async {
     try {
       await _dio.post<dynamic>(
@@ -503,6 +740,10 @@ class CrmRepository {
           'opportunity': opportunityId,
           'activity_type': activityType,
           'description': description,
+          'priority': priority,
+          'status': status,
+          if (assignedToId != null && assignedToId.isNotEmpty)
+            'assigned_to': assignedToId,
           if (categoryId != null && categoryId.isNotEmpty)
             'category': categoryId,
           if (scheduledAt != null)
@@ -527,9 +768,150 @@ class CrmRepository {
     }
   }
 
-  Future<void> completeActivity(String id) async {
+  Future<void> completeActivity(String id, {String? note}) async {
     try {
-      await _dio.post<dynamic>('/api/crm/opportunity-activities/$id/complete/');
+      await _dio.post<dynamic>(
+        '/api/crm/opportunity-activities/$id/complete/',
+        data: {
+          if (note != null && note.trim().isNotEmpty) 'completion_note': note,
+        },
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Cambia columna, prioridad, responsable, fecha o descripción de una tarea.
+  Future<void> updateActivity(String id, Map<String, Object?> patch) async {
+    try {
+      await _dio.patch<dynamic>(
+        '/api/crm/opportunity-activities/$id/',
+        data: patch,
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<TaskFileItem>> activityFiles(String id) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/opportunity-activities/$id/files/',
+      );
+      return asResults(response.data).map(TaskFileItem.fromJson).toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> uploadActivityFile(
+    String id, {
+    required String name,
+    required List<int> bytes,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        '/api/crm/opportunity-activities/$id/files/',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(bytes, filename: name),
+        }),
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<int>> downloadActivityFile(String id, String fileId) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/api/crm/opportunity-activities/$id/files/$fileId/',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> deleteActivityFile(String id, String fileId) async {
+    try {
+      await _dio.delete<dynamic>(
+        '/api/crm/opportunity-activities/$id/files/$fileId/',
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Tipos de tarea: los base (con su valor si está configurado) y los propios.
+  Future<List<TaskTypeItem>> taskTypes() async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/activity-type-values/',
+        queryParameters: {'page_size': 200},
+      );
+      final rows = {
+        for (final row in asResults(response.data))
+          asString(row['activity_type']): row,
+      };
+      TaskTypeItem build(String key, String label, bool custom) {
+        final row = rows[key];
+        return TaskTypeItem(
+          key: key,
+          label: row == null || asString(row['label']).isEmpty
+              ? label
+              : asString(row['label']),
+          custom: custom,
+          rowId: asStringOrNull(row?['id']),
+          value: double.tryParse('${row?['value'] ?? 0}') ?? 0,
+          points: (row?['points'] as num?)?.toInt() ?? 0,
+          color: asStringOrNull(row?['color']),
+        );
+      }
+
+      return [
+        for (final e in activityTypeLabels.entries)
+          if (e.key != 'STAGE_CHANGE') build(e.key, e.value, false),
+        for (final key in rows.keys)
+          if (!activityTypeLabels.containsKey(key)) build(key, key, true),
+      ];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Crea o actualiza el valor/puntos de un tipo; con [label] y sin [key]
+  /// crea un tipo propio.
+  Future<void> saveTaskType({
+    String? rowId,
+    String? key,
+    String? label,
+    double value = 0,
+    int points = 0,
+  }) async {
+    final data = {
+      if (key != null && rowId == null) 'activity_type': key,
+      if (label != null) 'label': label,
+      'value': value.toStringAsFixed(2),
+      'points': points,
+    };
+    try {
+      if (rowId == null) {
+        await _dio.post<dynamic>('/api/crm/activity-type-values/', data: data);
+      } else {
+        await _dio.patch<dynamic>(
+          '/api/crm/activity-type-values/$rowId/',
+          data: data,
+        );
+      }
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> deleteTaskType(String rowId) async {
+    try {
+      await _dio.delete<dynamic>('/api/crm/activity-type-values/$rowId/');
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
@@ -588,6 +970,9 @@ class CrmRepository {
     required String outcome,
     String? requirementText,
     String? reason,
+    DateTime? requirementDueDate,
+    String? requirementAssignedToId,
+    String? priority,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -595,7 +980,12 @@ class CrmRepository {
         data: {
           'channel': channel,
           'outcome': outcome,
+          if (priority != null) 'priority': priority,
           if (requirementText != null) 'requirement_text': requirementText,
+          if (requirementDueDate != null)
+            'requirement_due_date': _isoDate(requirementDueDate),
+          if (requirementAssignedToId != null)
+            'requirement_assigned_to_id': int.tryParse(requirementAssignedToId),
           if (reason != null) 'reason': reason,
         },
       );
@@ -688,6 +1078,21 @@ class CrmRepository {
         '/api/crm/kilde/clients/$clientId/360/',
       );
       return response.data ?? const {};
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Vincula un levantamiento que ya existe (sin oportunidad) a la oportunidad.
+  Future<void> linkLevantamiento({
+    required String surveyId,
+    required String opportunityId,
+  }) async {
+    try {
+      await _dio.patch<dynamic>(
+        '/api/surveys/surveys/$surveyId/',
+        data: {'opportunity_id': opportunityId},
+      );
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
@@ -941,6 +1346,28 @@ class CrmRepository {
     }
   }
 
+  Future<void> uploadQuotationResource({
+    required String quotationId,
+    required String name,
+    required List<int> bytes,
+    required String filename,
+    String? description,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        '/api/sales/order-resources/',
+        data: FormData.fromMap({
+          'name': name,
+          'order': quotationId,
+          'file': MultipartFile.fromBytes(bytes, filename: filename),
+          if ((description ?? '').isNotEmpty) 'description': description,
+        }),
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<KildeQuote> createQuotation(QuoteDraft draft) async {
     try {
       final clientId = int.tryParse(draft.clientId);
@@ -994,6 +1421,57 @@ class CrmRepository {
     }
   }
 
+  /// Sube el PDF de Nubox y devuelve lo que leyó el parser. No guarda nada.
+  Future<NuboxPreview> nuboxPreview(NuboxPdf file) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        '/api/sales/quotations/import-nubox/preview/',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(file.bytes, filename: file.name),
+        }),
+      );
+      return NuboxPreview.fromJson(_quoteMap(response.data));
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Crea la cotización con los datos revisados y el mismo PDF adjunto.
+  Future<KildeQuote> importNubox({
+    required NuboxPdf file,
+    required NuboxImportDraft draft,
+  }) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        '/api/sales/quotations/import-nubox/',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(file.bytes, filename: file.name),
+          'payload': jsonEncode(draft.toPayload()),
+        }),
+      );
+      return KildeQuote.fromJson(_quoteMap(response.data));
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// PDF de Nubox adjunto a la cotización importada.
+  Future<List<int>> externalPdf(String id) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/api/sales/quotations/$id/external-pdf/',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final bytes = response.data;
+      if (bytes == null || bytes.isEmpty) {
+        throw const ApiError(message: 'El PDF de Nubox vino vacío.');
+      }
+      return bytes;
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Map<String, dynamic> _quoteMap(Object? data) {
     if (data is Map<String, dynamic>) return data;
     if (data is Map) return Map<String, dynamic>.from(data);
@@ -1024,4 +1502,11 @@ class CrmRepository {
       _rethrow(error, stack);
     }
   }
+}
+
+/// Fecha en formato `yyyy-MM-dd` que espera el API.
+String _isoDate(DateTime day) {
+  final m = day.month.toString().padLeft(2, '0');
+  final d = day.day.toString().padLeft(2, '0');
+  return '${day.year}-$m-$d';
 }

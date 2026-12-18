@@ -10,7 +10,8 @@
 | [Esquema general](images/esquema_nereus.png) | Módulos de hoy y los que vienen después. |
 | [Plan de trabajo Strøm](images/plan_strom.png) | Semanas propuestas, desde la reunión del 16-nov-2026. |
 | [Tablero Strøm Operaciones](https://github.com/users/felipebarraza6/projects/12) | Kanban de issues y PRs. Es un proyecto privado del usuario `felipebarraza6`; los issues están en `nereus_api` (privado). Hace falta acceso. |
-| [Alcance MVP Kilde](kilde/alcance_mvp.md) | Flujo comercial de la prospección a la capacitación Ikolu, con avisos de avance desde Strøm: entidades, indicadores, integración con Nereus y criterios de aceptación (propuesta). |
+| [Alcance MVP Kilde](kilde/alcance_mvp.md) | Flujo comercial (propuesta del 10-nov). Los cortes oficiales y los issues están en [issues.md](kilde/issues.md). |
+| [Issues Kilde](kilde/issues.md) | Pares API + front, orden de trabajo, MVP / Etapa 2 / Evolución. RQ: deck R-01…R-18. |
 
 ## Técnica
 
@@ -27,8 +28,9 @@
 
 ## Ramas y publicación
 
-- Rama por defecto: `main`.
-- El MVP se desarrolla y se publica desde `staging`. El workflow `pages.yml` despliega esa rama en [GitHub Pages](https://felipebarraza6.github.io/nereus_app/).
-- `dev` se usa como rama de integración. Al escribir esta guía, `dev` y `staging` apuntan al mismo commit.
+- Rama por defecto de GitHub: `main`. El producto Flutter se integra en `dev`.
+- `dev` y `staging` se mantienen en el mismo SHA. Pages publica desde `staging` ([sitio](https://smart-hydro.github.io/nereus_app/)).
+- El PR `#1` (`dev` → `main`) es la integración viva; no se fusiona como parte del trabajo de Kilde.
+- Feature work de Kilde parte de `dev`.
 
 El build de staging usa el API de producción. Para probar, entra con datos de demostración y no uses cuentas reales.

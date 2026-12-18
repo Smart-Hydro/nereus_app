@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/access.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/theme/breakpoints.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
@@ -16,7 +18,13 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
-import 'package:nereus_app/features/crm/presentation/follow_ups_panel.dart';
+import 'package:nereus_app/features/crm/presentation/deal_progress_hero.dart';
+import 'package:nereus_app/features/crm/presentation/deal_survey_panel.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_tech_meeting.dart';
+import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
+import 'package:nereus_app/features/crm/presentation/deal_tasks_board.dart';
+import 'package:nereus_app/features/crm/presentation/deal_to_survey.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_client_card.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_handoff_panel.dart';
@@ -24,10 +32,37 @@ import 'package:nereus_app/features/crm/presentation/rfi_create_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_actions.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
+import 'package:nereus_app/features/crm/presentation/opportunity_survey_panel.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
+import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 
+part 'opportunity_header_actions.dart';
 part 'opportunity_panels.dart';
+
+/// El levantamiento se ve desde la etapa de Levantamiento en adelante
+/// (Cotización, Negociación, etc.), para revisarlo o corregirlo.
+bool _inSurveyStage(List<OpportunityStageItem> stages, OpportunityItem deal) {
+  final current = stages.where((s) => s.id == deal.stageId).firstOrNull;
+  if (current == null) return false;
+  final survey = stages
+      .where((s) => s.name.toLowerCase().contains('levantamiento'))
+      .firstOrNull;
+  if (survey == null) return current.name.toLowerCase().contains('cotiz');
+  return current.order >= survey.order;
+}
+
+/// Las cotizaciones se ven solo desde la etapa de Cotización en adelante.
+bool _showQuotes(List<OpportunityStageItem> stages, OpportunityItem deal) {
+  final quote = stages
+      .where((s) => s.name.toLowerCase().contains('cotiz'))
+      .firstOrNull;
+  if (quote == null) return true;
+  final current = stages.where((s) => s.id == deal.stageId).firstOrNull;
+  if (current == null) return false;
+  return current.order >= quote.order;
+}
 
 class OpportunityScreen extends ConsumerWidget {
   const OpportunityScreen({super.key, required this.opportunityId});
@@ -63,11 +98,59 @@ class OpportunityScreen extends ConsumerWidget {
       ref.invalidate(opportunityQuotesProvider(opportunityId));
       ref.invalidate(opportunityActivitiesProvider(opportunityId));
       ref.invalidate(opportunityProposalsProvider(opportunityId));
-      ref.invalidate(opportunitiesProvider());
-      ref.invalidate(crmSummaryProvider);
+      refreshCrm(ref);
     }
 
     Future<void> move(String stageId) async {
+      // De Prospección a Levantamiento: se asigna quién y cuándo, y la ficha.
+      if (deal != null) {
+        final target = surveyTargetStage(stages.value ?? const [], deal);
+        if (target != null && target.id == stageId) {
+          if (await showPassToSurvey(context, deal: deal, target: target)) {
+            await reload();
+          }
+          return;
+        }
+      }
+      if (deal != null) {
+        final tech = techMeetingTarget(stages.value ?? const [], deal, stageId);
+        if (tech != null) {
+          if (await showPassToTechMeeting(
+            context,
+            ref,
+            deal: deal,
+            target: tech,
+          )) {
+            await reload();
+          }
+          return;
+        }
+      }
+      if (deal != null) {
+        final quoteTarget = quoteTargetStage(stages.value ?? const [], deal);
+        if (quoteTarget != null && quoteTarget.id == stageId) {
+          if (await showPassToQuote(
+            context,
+            ref,
+            deal: deal,
+            target: quoteTarget,
+          )) {
+            await reload();
+          }
+          return;
+        }
+        if (movingToQuoteOrBeyond(stages.value ?? const [], stageId)) {
+          final surveys = await ref
+              .read(levantamientoRepositoryProvider)
+              .list();
+          if (surveyMissing(deal, surveys)) {
+            if (context.mounted) {
+              await showNoSurveyDialog(context, deal: deal, surveys: surveys);
+            }
+            return;
+          }
+        }
+      }
       String? lostReasonId;
       if (movingToLost(stages.value ?? const [], stageId)) {
         final reasons = await ref.read(lostReasonsProvider.future);
@@ -115,8 +198,7 @@ class OpportunityScreen extends ConsumerWidget {
       if (!ok || !context.mounted) return;
       try {
         await ref.read(crmRepositoryProvider).deleteOpportunity(opportunityId);
-        ref.invalidate(opportunitiesProvider());
-        ref.invalidate(crmSummaryProvider);
+        refreshCrm(ref);
         if (context.mounted) context.go('/pipeline');
       } on Object catch (error) {
         if (context.mounted) showFriendlyError(context, error);
@@ -128,7 +210,8 @@ class OpportunityScreen extends ConsumerWidget {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Negocio',
+            onBack: () => context.go('/pipeline'),
+            backTooltip: 'Volver al pipeline',
             title: deal?.title ?? 'Oportunidad',
             subtitle: [
               if (deal?.clientName != null) deal!.clientName!,
@@ -143,60 +226,26 @@ class OpportunityScreen extends ConsumerWidget {
                   case final sector?)
                 sector.name,
               if (deal?.expectedCloseDate != null)
-                'Cierre ${deal!.expectedCloseDate}',
+                'Cierre ${NereusFormat.date(deal!.expectedCloseDate)}',
               if (deal != null && deal.probability > 0)
                 '${deal.probability.round()}%',
               if ((deal?.lostReasonName ?? deal?.lostReasonText ?? '')
                   .isNotEmpty)
                 'Pérdida: ${deal!.lostReasonName ?? deal.lostReasonText}',
             ].join(' · '),
-            actions: [
-              OutlinedButton.icon(
-                onPressed: () => context.go('/pipeline'),
-                icon: const Icon(Icons.arrow_back, size: 16),
-                label: const Text('Pipeline'),
-              ),
-              if (deal?.clientId != null)
-                OutlinedButton.icon(
-                  onPressed: () => context.go('/clients/${deal!.clientId}'),
-                  icon: const Icon(Icons.assignment_ind_outlined, size: 16),
-                  label: const Text('Ficha 360'),
-                ),
-              if (canWrite && deal != null)
-                OutlinedButton.icon(
-                  onPressed: () => _askRfi(context, ref, deal),
-                  icon: const Icon(Icons.help_outline, size: 16),
-                  label: const Text('Consulta'),
-                ),
-              if (canWrite && deal != null)
-                OutlinedButton.icon(
-                  onPressed: () => _openSurvey(context, ref, deal),
-                  icon: const Icon(Icons.fact_check_outlined, size: 16),
-                  label: Text(
-                    deal.surveyId == null ? 'Crear ficha' : 'Abrir ficha',
-                  ),
-                ),
-              if (kildeIsLead(role) && deal != null)
-                OutlinedButton.icon(
-                  onPressed: canDerive
-                      ? () => _derive(context, ref, deal)
-                      : null,
-                  icon: const Icon(Icons.alt_route, size: 16),
-                  label: const Text('Derivar a Strøm'),
-                ),
-              if (canWrite && deal != null) ...[
-                OutlinedButton.icon(
-                  onPressed: editDeal,
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Editar'),
-                ),
-                IconButton(
-                  tooltip: 'Eliminar oportunidad',
-                  onPressed: deleteDeal,
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                ),
-              ],
-            ],
+            actions: _opportunityHeaderActions(
+              compact: context.isCompact,
+              canWrite: canWrite,
+              showDerive: kildeIsLead(role),
+              canDerive: canDerive,
+              deal: deal,
+              onFicha360: () => context.go('/clients/${deal?.clientId}'),
+              onConsulta: () => _askRfi(context, ref, deal!),
+              onFicha: () => _openSurvey(context, ref, deal!),
+              onDerive: () => _derive(context, ref, deal!),
+              onEdit: editDeal,
+              onDelete: deleteDeal,
+            ),
           ),
           Expanded(
             child: AsyncBody(
@@ -231,16 +280,14 @@ class OpportunityScreen extends ConsumerWidget {
                   if (kildeIsLead(role) && deal != null && !canDerive)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'Derivar a Strøm se habilita con la ficha de '
-                        'levantamiento y una cotización aceptada que tenga '
-                        'orden de compra.',
-                        style: TextStyle(
-                          color: NereusTokens.text(context),
-                          fontSize: 14,
-                          height: 1.4,
-                          fontWeight: FontWeight.w600,
+                      child: _DeriveChecklist(
+                        hasSurvey: (deal.surveyId ?? '').isNotEmpty,
+                        hasAccepted: (quotes.value ?? const <KildeQuote>[]).any(
+                          (q) =>
+                              q.opportunityId == deal.id &&
+                              q.status == 'accepted',
                         ),
+                        hasPo: hasPo,
                       ),
                     ),
                   if (deal != null)
@@ -252,33 +299,87 @@ class OpportunityScreen extends ConsumerWidget {
                       onMove: move,
                     ),
                   const SizedBox(height: 16),
-                  _Proposals(
-                    items: proposals.value ?? const [],
-                    loading: proposals.isLoading,
-                    onAdd: canWrite
-                        ? () => _addProposal(context, ref, reload)
-                        : null,
-                    onDelete: canWrite
-                        ? (id) => _deleteProposal(context, ref, id, reload)
-                        : null,
-                  ),
+                  if (deal != null) ...[
+                    DealProgressHero(
+                      deal: deal,
+                      tasks: activities.value ?? const [],
+                      quotes: [
+                        for (final q in quotes.value ?? const <KildeQuote>[])
+                          if (q.opportunityId == deal.id) q,
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    // Tareas a la izquierda; levantamiento y cotizaciones a la
+                    // derecha. En pantallas angostas, una debajo de otra.
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final tasksBoard = DealTasksBoard(
+                          opportunityId: deal.id,
+                          items: activities.value ?? const [],
+                          loading: activities.isLoading,
+                          canWrite: canWrite,
+                          onChanged: reload,
+                        );
+                        final side = [
+                          if ((deal.surveyId ?? '').isNotEmpty ||
+                              _inSurveyStage(
+                                stages.value ?? const [],
+                                deal,
+                              )) ...[
+                            DealSurveyPanel(
+                              deal: deal,
+                              canWrite: canWrite,
+                              onChanged: reload,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          if (_showQuotes(stages.value ?? const [], deal))
+                            OpportunityQuotesPanel(
+                              deal: deal,
+                              canWrite: canWrite,
+                            ),
+                        ];
+                        if (box.maxWidth < 1100) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              tasksBoard,
+                              const SizedBox(height: 16),
+                              ...side,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 7, child: tasksBoard),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              flex: 5,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: side,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 16),
-                  if (deal != null)
-                    OpportunityQuotesPanel(deal: deal, canWrite: canWrite),
-                  const SizedBox(height: 16),
-                  FollowUpsPanel(
-                    items: activities.value ?? const [],
-                    loading: activities.isLoading,
-                    onAdd: canWrite
-                        ? () => _addFollowUp(context, ref, reload)
-                        : null,
-                    onComplete: canWrite
-                        ? (id) => _complete(context, ref, id, reload)
-                        : null,
-                    onDelete: canWrite
-                        ? (id) => _deleteActivity(context, ref, id, reload)
-                        : null,
-                  ),
+                  // Detalle de ítems: ya no se usa (la cotización es el bloque
+                  // Cotización). Solo se muestra si la oportunidad ya tiene.
+                  if ((proposals.value ?? const []).isNotEmpty) ...[
+                    _Proposals(
+                      items: proposals.value ?? const [],
+                      loading: false,
+                      onAdd: null,
+                      onDelete: canWrite
+                          ? (id) => _deleteProposal(context, ref, id, reload)
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                 ],
               ),
             ),
@@ -321,9 +422,13 @@ class OpportunityScreen extends ConsumerWidget {
   ) async {
     final existing = deal.surveyId;
     if (existing != null && existing.isNotEmpty) {
-      context.go(
-        '/levantamientos/fill/$existing?client=${deal.clientId ?? ''}',
+      // Se ve y se llena aquí mismo, sin salir de la oportunidad.
+      await showOpportunitySurvey(
+        context,
+        surveyId: existing,
+        clientId: deal.clientId,
       );
+      if (context.mounted) ref.invalidate(opportunityDetailProvider(deal.id));
       return;
     }
     final questions = TextEditingController();
@@ -388,8 +493,14 @@ class OpportunityScreen extends ConsumerWidget {
             resolutionMeetingDone: meeting.isNotEmpty,
           );
       ref.invalidate(opportunityDetailProvider(opportunityId));
+      if (!context.mounted) return;
+      await showOpportunitySurvey(
+        context,
+        surveyId: id,
+        clientId: deal.clientId,
+      );
       if (context.mounted) {
-        context.go('/levantamientos/fill/$id?client=${deal.clientId ?? ''}');
+        ref.invalidate(opportunityDetailProvider(opportunityId));
       }
     } on Object catch (error) {
       if (context.mounted) showFriendlyError(context, error);
@@ -439,7 +550,7 @@ class OpportunityScreen extends ConsumerWidget {
           .read(crmRepositoryProvider)
           .deriveToStrom(deal.id);
       ref.invalidate(opportunityDetailProvider(deal.id));
-      ref.invalidate(opportunitiesProvider());
+      refreshCrm(ref);
       final clientId = deal.clientId;
       if (clientId != null && clientId.isNotEmpty) {
         ref.invalidate(kildeClient360Provider(clientId));
@@ -460,29 +571,6 @@ class OpportunityScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _addProposal(
-    BuildContext context,
-    WidgetRef ref,
-    Future<void> Function() reload,
-  ) async {
-    var products = const <ProductItem>[];
-    try {
-      products = await ref.read(productsProvider().future);
-    } on Object {
-      products = const [];
-    }
-    if (!context.mounted) return;
-    final saved = await showEntitySheet<bool>(
-      context: context,
-      title: 'Agregar a la propuesta',
-      child: ProposalForm(
-        opportunityId: opportunityId,
-        products: products,
-      ),
-    );
-    if (saved ?? false) await reload();
-  }
-
   Future<void> _deleteProposal(
     BuildContext context,
     WidgetRef ref,
@@ -491,47 +579,6 @@ class OpportunityScreen extends ConsumerWidget {
   ) async {
     try {
       await ref.read(crmRepositoryProvider).deleteProposal(id);
-      await reload();
-    } on Object catch (error) {
-      if (context.mounted) showFriendlyError(context, error);
-    }
-  }
-
-  Future<void> _addFollowUp(
-    BuildContext context,
-    WidgetRef ref,
-    Future<void> Function() reload,
-  ) async {
-    final saved = await showEntitySheet<bool>(
-      context: context,
-      title: 'Nuevo seguimiento',
-      child: FollowUpForm(opportunityId: opportunityId),
-    );
-    if (saved ?? false) await reload();
-  }
-
-  Future<void> _complete(
-    BuildContext context,
-    WidgetRef ref,
-    String id,
-    Future<void> Function() reload,
-  ) async {
-    try {
-      await ref.read(crmRepositoryProvider).completeActivity(id);
-      await reload();
-    } on Object catch (error) {
-      if (context.mounted) showFriendlyError(context, error);
-    }
-  }
-
-  Future<void> _deleteActivity(
-    BuildContext context,
-    WidgetRef ref,
-    String id,
-    Future<void> Function() reload,
-  ) async {
-    try {
-      await ref.read(crmRepositoryProvider).deleteActivity(id);
       await reload();
     } on Object catch (error) {
       if (context.mounted) showFriendlyError(context, error);

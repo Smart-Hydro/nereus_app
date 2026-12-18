@@ -61,18 +61,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('/encuesta/ficha-de-tenencias?demo=1'),
-      findsOneWidget,
-    );
-    expect(find.text('Copiar enlace'), findsWidgets);
-    expect(find.text('Vista previa'), findsWidgets);
-    expect(find.text('Editar formulario'), findsWidgets);
-    expect(find.text('Respuestas recibidas'), findsOneWidget);
-    expect(
-      find.textContaining('Levantamiento de captación · Pozo'),
-      findsOneWidget,
-    );
+    expect(find.text('Nuevo levantamiento'), findsWidgets);
+    expect(find.text('Respuestas recibidas'), findsNothing);
+    // El enlace ya no se muestra crudo: se copia desde el menú de cada tarjeta.
+    expect(find.textContaining('/encuesta/'), findsNothing);
+    await tester.tap(find.byTooltip('Más acciones').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Copiar enlace'), findsOneWidget);
+    expect(find.text('Vista previa'), findsOneWidget);
+    expect(find.text('Editar formulario'), findsOneWidget);
+    expect(find.text('Ver respuestas'), findsOneWidget);
   });
 
   testWidgets('la vista publica muestra las opciones del formulario', (

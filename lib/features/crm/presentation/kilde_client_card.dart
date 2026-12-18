@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nereus_app/core/config/app_config.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
+import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/quote_share.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_flow.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
-final kildeClient360Provider = FutureProvider.family<Map<String, dynamic>, String>(
-  (ref, clientId) => ref.watch(crmRepositoryProvider).client360(clientId),
-);
+final kildeClient360Provider =
+    FutureProvider.family<Map<String, dynamic>, String>(
+      (ref, clientId) => ref.watch(crmRepositoryProvider).client360(clientId),
+    );
 
 class KildeClientCard extends ConsumerWidget {
   const KildeClientCard({super.key, required this.clientId});
@@ -29,6 +33,7 @@ class KildeClientCard extends ConsumerWidget {
     }
     if (snap.hasError || data == null) return const SizedBox.shrink();
     final nps = data['nps'];
+    final demo = ref.watch(dataModeProvider) == NereusDataMode.fixture;
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: GlassCard(
@@ -43,8 +48,26 @@ class KildeClientCard extends ConsumerWidget {
             if (nps is Map)
               Text('NPS ${nps['latest_score']} (${nps['count']} respuestas)'),
             _block(context, 'Oportunidades', data['opportunities'], 'title'),
-            _block(context, 'Cotizaciones', data['quotations'], 'status'),
-            _block(context, 'Órdenes de compra', data['purchase_orders'], 'client_po_number'),
+            _block(
+              context,
+              'Cotizaciones',
+              data['quotations'],
+              'status',
+              onRow: (row) {
+                final id = asString(row['id']);
+                if (id.isEmpty) {
+                  context.go('/kilde/cotizaciones');
+                  return;
+                }
+                context.go(quoteSharePath(id, demo: demo));
+              },
+            ),
+            _block(
+              context,
+              'Órdenes de compra',
+              data['purchase_orders'],
+              'client_po_number',
+            ),
             _block(context, 'Levantamientos', data['surveys'], 'title'),
             _block(context, 'Consultas', data['rfis'], 'question'),
             _milestones(context, data['milestones']),
@@ -84,7 +107,13 @@ class KildeClientCard extends ConsumerWidget {
     return raw;
   }
 
-  Widget _block(BuildContext context, String title, Object? raw, String field) {
+  Widget _block(
+    BuildContext context,
+    String title,
+    Object? raw,
+    String field, {
+    void Function(Map row)? onRow,
+  }) {
     if (raw is! List || raw.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -94,16 +123,21 @@ class KildeClientCard extends ConsumerWidget {
           Text(title, style: Theme.of(context).textTheme.titleSmall),
           for (final row in raw.take(6))
             if (row is Map)
-              Text(
-                [
-                  activityTypeLabel(asString(row['channel'])),
-                  _labeled(field, row),
-                  formatKildeStamp(asString(row['at'])),
-                  visiblePersonName(
-                        row['assigned_to_name'] ?? row['created_by_name'],
-                      ) ??
-                      '',
-                ].where((part) => part.isNotEmpty && part != field).join(' · '),
+              InkWell(
+                onTap: onRow == null ? null : () => onRow(row),
+                child: Text(
+                  [
+                        activityTypeLabel(asString(row['channel'])),
+                        _labeled(field, row),
+                        formatKildeStamp(asString(row['at'])),
+                        visiblePersonName(
+                              row['assigned_to_name'] ?? row['created_by_name'],
+                            ) ??
+                            '',
+                      ]
+                      .where((part) => part.isNotEmpty && part != field)
+                      .join(' · '),
+                ),
               ),
         ],
       ),

@@ -12,18 +12,21 @@ import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/presentation/catalog_names_tab.dart';
+import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
+import 'package:nereus_app/features/crm/presentation/lead_sources_tab.dart';
+import 'package:nereus_app/features/crm/presentation/kilde_indicators_view.dart';
 import 'package:nereus_app/features/crm/presentation/my_day_section.dart';
 import 'package:nereus_app/features/crm/presentation/rfi_actions.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 String _rfiHistoryLine(KildeRfiAnswer item) {
   final who = item.answeredBy;
-  final showWho =
-      who != null &&
-      who.isNotEmpty &&
-      !technicalPersonHandle(who);
+  final showWho = who != null && who.isNotEmpty && !technicalPersonHandle(who);
   final when = item.answeredAt;
   return [
     item.answer,
@@ -37,13 +40,6 @@ TextStyle _kildeLabel(BuildContext context) => TextStyle(
   fontSize: 14,
   fontWeight: FontWeight.w700,
   height: 1.3,
-);
-
-TextStyle _kildeValue(BuildContext context) => TextStyle(
-  color: NereusTokens.text(context),
-  fontSize: 22,
-  fontWeight: FontWeight.w700,
-  height: 1.2,
 );
 
 TextStyle _kildeMeta(BuildContext context) => TextStyle(
@@ -76,7 +72,6 @@ class KildeIndicatorsScreen extends ConsumerWidget {
       body: Column(
         children: [
           PageHeader(
-            kicker: 'Kilde',
             title: 'Indicadores',
             subtitle: 'Prospectos, cotizaciones y ventas del período',
             actions: [
@@ -97,106 +92,13 @@ class KildeIndicatorsScreen extends ConsumerWidget {
                   : 'No pudimos cargar esta vista.',
               isNetworkError: isNetworkFailure(snap.error ?? 'Error'),
               onRetry: () => ref.invalidate(kildeIndicatorsProvider),
-              child: _IndicatorGrid(
+              child: KildeIndicatorsBody(
                 data: snap.value ?? const KildeIndicators(),
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _IndicatorGrid extends StatelessWidget {
-  const _IndicatorGrid({required this.data});
-
-  final KildeIndicators data;
-
-  @override
-  Widget build(BuildContext context) {
-    final tiles = [
-      ('Contactados', '${data.contacted}'),
-      ('Con requerimiento', '${data.withRequirement}'),
-      ('Sin requerimiento', '${data.withoutRequirement}'),
-      ('No contactados', '${data.notContacted}'),
-      ('Cotizaciones con respuesta', '${data.quotesWithResponse}'),
-      ('Sin respuesta', '${data.quotesWithoutResponse}'),
-      ('Aceptadas', '${data.quotesAccepted}'),
-      ('Objetadas', '${data.quotesObjected}'),
-      ('Rechazadas', '${data.quotesRejected}'),
-      ('Ventas con OC', '${data.salesCount}'),
-      ('Venta neta', clp(data.salesNet)),
-      ('Embudo ponderado', clp(data.weighted)),
-      ('Sin próxima acción', '${data.missingNext}'),
-      ('Actividades atrasadas', '${data.overdue}'),
-      ('Consultas pendientes', '${data.openRfis}'),
-    ];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      children: [
-        if (data.periodLabel != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              'Período ${data.periodLabel}',
-              style: TextStyle(
-                color: NereusTokens.text(context),
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        if (data.openRfiPeople.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              'Consultas pendientes por persona',
-              style: _kildeLabel(context),
-            ),
-          ),
-          for (final person in data.openRfiPeople)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                [
-                  person.name,
-                  '${person.count}',
-                  if ((person.since ?? '').isNotEmpty)
-                    'desde ${formatKildeStamp(person.since!)}',
-                  if (person.opportunities.isNotEmpty)
-                    person.opportunities.join(', '),
-                ].join(' · '),
-                style: _kildeMeta(context),
-              ),
-            ),
-          const SizedBox(height: 12),
-        ],
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final tile in tiles)
-              SizedBox(
-                width: 220,
-                child: _panel(
-                  context,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(tile.$1, style: _kildeLabel(context)),
-                        const SizedBox(height: 8),
-                        Text(tile.$2, style: _kildeValue(context)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }
@@ -213,7 +115,6 @@ class KildeTeamScreen extends ConsumerWidget {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Kilde',
             title: 'Equipo',
             subtitle: 'Embudo, atrasos y próxima acción por ejecutivo',
           ),
@@ -222,7 +123,7 @@ class KildeTeamScreen extends ConsumerWidget {
             child: AsyncBody(
               isLoading: snap.isLoading,
               hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
+              isEmpty: rows.isEmpty,
               emptyMessage: 'No hay ejecutivos Kilde en esta sucursal.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error!)
@@ -275,7 +176,6 @@ class KildeRenewalsScreen extends ConsumerWidget {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Kilde',
             title: 'Renovaciones',
             subtitle: 'Contratos dentro del plazo de aviso',
           ),
@@ -283,7 +183,7 @@ class KildeRenewalsScreen extends ConsumerWidget {
             child: AsyncBody(
               isLoading: snap.isLoading,
               hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
+              isEmpty: rows.isEmpty,
               emptyMessage: 'Ningún contrato está en plazo de aviso.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error!)
@@ -304,7 +204,8 @@ class KildeRenewalsScreen extends ConsumerWidget {
                         [
                           if (row.clientName != null) row.clientName!,
                           if (row.contractType != null) row.contractType!,
-                          if (row.endDate != null) 'Vence ${row.endDate}',
+                          if (row.endDate != null)
+                            'Vence ${NereusFormat.date(row.endDate)}',
                           if (row.autoRenewal) 'Automática',
                           if (!row.autoRenewal) 'Sin renovación automática',
                           if (row.contractNumber != null) row.contractNumber!,
@@ -397,8 +298,7 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
       showFriendlyError(
         context,
         const ApiError(
-          message:
-              'Una consulta bloqueante va ligada a una oportunidad o a una cotización.',
+          message: 'Una consulta bloqueante va ligada a una oportunidad o a una cotización.',
         ),
       );
       return;
@@ -442,7 +342,6 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
       body: Column(
         children: [
           const PageHeader(
-            kicker: 'Kilde',
             title: 'Consultas técnicas',
             subtitle: 'Una RFI bloqueante impide enviar la cotización',
           ),
@@ -466,7 +365,10 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
                         for (final client in clients)
                           DropdownMenuItem(
                             value: client.id,
-                            child: Text(client.name, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              client.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (value) => setState(() => _clientId = value),
@@ -480,12 +382,17 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
                       // This Flutter SDK still reads `value`.
                       // ignore: deprecated_member_use
                       value: _opportunityId,
-                      decoration: const InputDecoration(labelText: 'Oportunidad'),
+                      decoration: const InputDecoration(
+                        labelText: 'Oportunidad',
+                      ),
                       items: [
                         for (final deal in opportunities)
                           DropdownMenuItem(
                             value: deal.id,
-                            child: Text(deal.title, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              deal.title,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (value) => setState(() {
@@ -497,10 +404,12 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
                         if (quote != null && quote.opportunityId != value) {
                           _quotationId = null;
                         }
-                        final deal = opportunities.cast<OpportunityItem?>().firstWhere(
-                          (item) => item?.id == value,
-                          orElse: () => null,
-                        );
+                        final deal = opportunities
+                            .cast<OpportunityItem?>()
+                            .firstWhere(
+                              (item) => item?.id == value,
+                              orElse: () => null,
+                            );
                         if (_clientId == null && deal?.clientId != null) {
                           _clientId = deal!.clientId;
                         }
@@ -515,12 +424,17 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
                       // This Flutter SDK still reads `value`.
                       // ignore: deprecated_member_use
                       value: _quotationId,
-                      decoration: const InputDecoration(labelText: 'Cotización'),
+                      decoration: const InputDecoration(
+                        labelText: 'Cotización',
+                      ),
                       items: [
                         for (final quote in visibleQuotes)
                           DropdownMenuItem(
                             value: quote.id,
-                            child: Text(quote.number, overflow: TextOverflow.ellipsis),
+                            child: Text(
+                              quote.number,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (value) => setState(() {
@@ -557,7 +471,7 @@ class _KildeRfiScreenState extends ConsumerState<KildeRfiScreen> {
             child: AsyncBody(
               isLoading: snap.isLoading,
               hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
+              isEmpty: rows.isEmpty,
               emptyMessage: 'No hay consultas.',
               errorMessage: snap.hasError
                   ? userFacingErrorMessage(snap.error!)
@@ -684,6 +598,7 @@ class KildeLostReasonsScreen extends ConsumerStatefulWidget {
       _KildeLostReasonsScreenState();
 }
 
+/// Catálogos de la sucursal: motivos de pérdida y orígenes de prospecto.
 class _KildeLostReasonsScreenState
     extends ConsumerState<KildeLostReasonsScreen> {
   final _name = TextEditingController();
@@ -700,18 +615,95 @@ class _KildeLostReasonsScreenState
     final rows = snap.value ?? const <LostReasonItem>[];
     final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
     final canManage = role == null || kildeSeesTeam(role);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          const PageHeader(
-            kicker: 'Kilde',
-            title: 'Motivos de pérdida',
-            subtitle: 'Catálogo de la sucursal',
-          ),
-          if (canManage)
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Column(
+          children: [
+            const PageHeader(
+              title: 'Catálogos',
+              subtitle: 'Catálogo de la sucursal',
+            ),
+            const TabBar(
+              tabs: [
+                Tab(text: 'Motivos de pérdida'),
+                Tab(text: 'Orígenes'),
+                Tab(text: 'Sectores'),
+                Tab(text: 'Canales'),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _lostReasonsPane(context, snap, rows, canManage),
+                  LeadSourcesTab(canManage: canManage),
+                  _sectorsPane(canManage),
+                  _channelsPane(canManage),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectorsPane(bool canManage) {
+    final actions = SectorActions(ref);
+    final snap = ref.watch(sectorsProvider);
+    return CatalogNamesTab(
+      noun: 'sector',
+      canManage: canManage,
+      snap: snap.whenData(
+        (rows) => [for (final s in rows) (id: s.id, name: s.name)],
+      ),
+      onRetry: () => ref.invalidate(sectorsProvider),
+      onCreate: (name) async {
+        await actions.create(name);
+      },
+      onRename: actions.rename,
+      onDelete: actions.delete,
+    );
+  }
+
+  Widget _channelsPane(bool canManage) {
+    final repo = ref.read(crmRepositoryProvider);
+    final snap = ref.watch(contactChannelsProvider);
+    return CatalogNamesTab(
+      noun: 'canal',
+      emptyMessage: 'Además de Llamada, Correo, Reunión y Otro, aquí verás los canales que crees.',
+      canManage: canManage,
+      snap: snap.whenData(
+        (rows) => [for (final c in rows) (id: c.id, name: c.name)],
+      ),
+      onRetry: () => ref.invalidate(contactChannelsProvider),
+      onCreate: (name) async {
+        await repo.createContactChannel(name);
+        ref.invalidate(contactChannelsProvider);
+      },
+      onRename: (id, name) async {
+        await repo.renameContactChannel(id, name);
+        ref.invalidate(contactChannelsProvider);
+      },
+      onDelete: (id) async {
+        await repo.deleteContactChannel(id);
+        ref.invalidate(contactChannelsProvider);
+      },
+    );
+  }
+
+  Widget _lostReasonsPane(
+    BuildContext context,
+    AsyncValue<List<LostReasonItem>> snap,
+    List<LostReasonItem> rows,
+    bool canManage,
+  ) {
+    return Column(
+      children: [
+        if (canManage)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Row(
               children: [
                 Expanded(
@@ -740,36 +732,35 @@ class _KildeLostReasonsScreenState
               ],
             ),
           ),
-          Expanded(
-            child: AsyncBody(
-              isLoading: snap.isLoading,
-              hasError: snap.hasError,
-              isEmpty: rows.isEmpty && !snap.isLoading && !snap.hasError,
-              emptyMessage: 'Todavía no hay motivos.',
-              errorMessage: snap.hasError
-                  ? userFacingErrorMessage(snap.error!)
-                  : 'No pudimos cargar esta vista.',
-              isNetworkError: isNetworkFailure(snap.error ?? 'Error'),
-              onRetry: () => ref.invalidate(lostReasonsProvider),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                children: [
-                  for (final row in rows)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _panel(
-                        context,
-                        child: ListTile(
-                          title: Text(row.name, style: _kildeLabel(context)),
-                        ),
+        Expanded(
+          child: AsyncBody(
+            isLoading: snap.isLoading,
+            hasError: snap.hasError,
+            isEmpty: rows.isEmpty,
+            emptyMessage: 'Todavía no hay motivos.',
+            errorMessage: snap.hasError
+                ? userFacingErrorMessage(snap.error!)
+                : 'No pudimos cargar esta vista.',
+            isNetworkError: isNetworkFailure(snap.error ?? 'Error'),
+            onRetry: () => ref.invalidate(lostReasonsProvider),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              children: [
+                for (final row in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _panel(
+                      context,
+                      child: ListTile(
+                        title: Text(row.name, style: _kildeLabel(context)),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

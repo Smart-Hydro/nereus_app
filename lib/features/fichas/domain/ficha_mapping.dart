@@ -119,6 +119,10 @@ String? validateAnswer(LevantamientoQuestion question, Object? value) {
       if (digits.length < 8) {
         return 'Ingresa un teléfono válido';
       }
+    case LevantamientoQuestionType.location:
+      if (parseCoordinates(raw) == null) {
+        return 'Usa el formato latitud, longitud (ej. -36.606600, -72.103400)';
+      }
     case LevantamientoQuestionType.select:
       if (question.options.isNotEmpty && !question.options.contains(raw)) {
         return 'Elige una opción válida';

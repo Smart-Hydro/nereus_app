@@ -22,9 +22,9 @@ class _FakeTelemetry extends Fake implements TelemetryRepository {
 class _SessionOverride extends Session {
   @override
   Future<AuthSession> build() async => const AuthSession(
-        token: 't',
-        branchId: '1',
-      );
+    token: 't',
+    branchId: '1',
+  );
 }
 
 class _ForegroundOverride extends AppForeground {
@@ -43,8 +43,9 @@ class _Probe extends ConsumerWidget {
 }
 
 void main() {
-  testWidgets('overview is fetched once on mount and not again within 25s',
-      (tester) async {
+  testWidgets('overview is fetched once on mount and not again within 25s', (
+    tester,
+  ) async {
     final repo = _FakeTelemetry();
     await tester.pumpWidget(
       ProviderScope(

@@ -90,52 +90,49 @@ void main() {
     );
   });
 
-  testWidgets('cotizaciones muestra crear y el enlace para compartir', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'cotizaciones muestra solo subir PDF y el enlace para compartir',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          dataModeProvider.overrideWithValue(NereusDataMode.fixture),
-          sessionProvider.overrideWith(_AdminSession.new),
-          customerClientsProvider.overrideWith(
-            (ref) async => const [
-              ClientItem(id: '1', name: 'Agrícola Santa Rosa SpA'),
-            ],
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dataModeProvider.overrideWithValue(NereusDataMode.fixture),
+            sessionProvider.overrideWith(_AdminSession.new),
+            customerClientsProvider.overrideWith(
+              (ref) async => const [
+                ClientItem(id: '1', name: 'Agrícola Santa Rosa SpA'),
+              ],
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const KildeQuotesScreen(),
           ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.dark(),
-          home: const KildeQuotesScreen(),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Nueva cotización'), findsOneWidget);
-    expect(find.text('Compartir'), findsWidgets);
-    expect(find.text('Vista pública'), findsWidgets);
-    expect(find.text('Descargar resumen'), findsWidgets);
-    expect(
-      find.textContaining('/cotizacion/q-1042?demo=1'),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.text('Nueva cotización'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'Caseta de pozo');
-    await tester.enterText(find.byType(TextField).at(2), '1500000');
-    await tester.tap(find.text('Crear cotización'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Caseta de pozo'), findsWidgets);
-    expect(find.textContaining('/cotizacion/q-101?demo=1'), findsOneWidget);
-  });
+      expect(find.text('Nueva cotización'), findsNothing);
+      expect(find.text('Subir cotización (PDF)'), findsOneWidget);
+      expect(find.byTooltip('Más acciones'), findsWidgets);
+      await tester.tap(find.byTooltip('Más acciones').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Copiar enlace'), findsOneWidget);
+      expect(find.text('Vista pública'), findsOneWidget);
+      expect(find.text('Descargar resumen'), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      // El enlace ya no se muestra crudo: se copia desde el menú.
+      expect(find.textContaining('/cotizacion/q-1042?demo=1'), findsNothing);
+    },
+  );
 
   testWidgets('la vista pública descarga y aprueba la cotización', (
     tester,
@@ -168,7 +165,59 @@ void main() {
     expect(approve.onPressed, isNotNull);
     await tester.tap(find.widgetWithText(FilledButton, 'Aprobar'));
     await tester.pumpAndSettle();
-    expect(find.text('El cliente ya aprobó esta cotización.'), findsOneWidget);
+    expect(
+      find.textContaining('ya fue aprobada'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('la vista pública muestra una cotización real en borrador', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(3828, 1924);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final quote = KildeQuote.fromJson(const {
+      'id': '9015145d',
+      'order_number': 'B2-261215-0005',
+      'status': 'DRAFT',
+      'kilde_quote_status': 'rejected',
+      'rejection_reason': 'Presupuesto 2027 aún no aprobado',
+      'client_po_number': '',
+      'external_number': '',
+      'discount_approval_status': '',
+      'client': {'id': 16, 'name': 'Agrícola Valle del Itata SpA'},
+      'total_amount': 2100000.0,
+      'net_amount': 1764705.88,
+      'tax_amount': 335294.12,
+      'tax_rate': 19.0,
+      'observation': 'Ampliación de sensores',
+      'opportunity': '183f0ba2',
+      'valid_until': '2026-12-30',
+      'products': [
+        {
+          'product_name': 'Nereus MQTT',
+          'quantity': 1,
+          'unit_price': 2100000,
+          'final_price': 2100000,
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          publicQuoteProvider('9015145d').overrideWith((ref) async => quote),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const CotizacionPublicScreen(id: '9015145d'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Nereus MQTT'), findsOneWidget);
+    expect(find.text('Agrícola Valle del Itata SpA'), findsOneWidget);
   });
 }
 

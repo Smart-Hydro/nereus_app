@@ -165,19 +165,14 @@ class Client360Screen extends ConsumerWidget {
       body: Column(
         children: [
           PageHeader(
+            onBack: () => context.go('/clients'),
+            backTooltip: 'Volver a clientes',
             title: client?.name ?? 'Ficha del cliente',
             subtitle: [
               if (client?.clientCode != null) client!.clientCode!,
               if (client?.dni != null) client!.dni!,
               if (client?.address != null) client!.address!,
             ].join(' · '),
-            actions: [
-              IconButton(
-                tooltip: 'Volver a clientes',
-                onPressed: () => context.go('/clients'),
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-            ],
           ),
           Expanded(
             child: AsyncBody(

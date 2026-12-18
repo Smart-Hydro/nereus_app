@@ -1,27 +1,120 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nereus_app/core/theme/app_theme.dart';
 import 'package:nereus_app/features/home/presentation/home_shell.dart';
+import 'package:nereus_app/features/home/presentation/shell_bars.dart';
+import 'package:nereus_app/features/home/presentation/shell_sidebar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('la sección Kilde sigue el orden de Menu Kilde', () {
+  test('Kilde sigue el flujo de venta, agrupado', () {
+    const kilde = {
+      'Hoy',
+      'Venta',
+      'Postventa',
+      'Seguimiento',
+      'Configuración',
+    };
     expect(
       [
         for (final dest in shellDestinations)
-          if (dest.section == 'Kilde') dest.label,
+          if (kilde.contains(dest.section)) dest.label,
       ],
       [
+        'Mis pendientes',
         'Prospectos',
+        'Pipeline',
         'Levantamientos',
         'Cotizaciones',
         'Cliente',
-        'Pipeline',
+        'Renovaciones',
+        'Consulta',
+        'Resumen semanal',
         'Indicadores',
         'Equipo',
-        'Consulta',
         'Fichas',
-        'Renovaciones',
-        'Motivos',
+        'Catálogos',
       ],
     );
+  });
+
+  test('Kilde va primero y Strøm al final', () {
+    expect(
+      [for (final group in groupedShellDestinations()) group.section],
+      [
+        'Hoy',
+        'Venta',
+        'Postventa',
+        'Seguimiento',
+        'Configuración',
+        'Monitoreo',
+        'Activos',
+        'Red',
+        'Sistema',
+        'Strøm — Operaciones',
+      ],
+    );
+  });
+
+  testWidgets('las secciones abren la actual y recuerdan lo elegido', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final prospectos = destinationIndexFor('/prospectos');
+    Widget menu(Key key) => MaterialApp(
+      theme: AppTheme.light(),
+      home: Scaffold(
+        body: ShellDesktopSidebar(
+          key: key,
+          selected: prospectos,
+          onSelect: (_) {},
+          session: null,
+          onLogout: () {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(menu(const ValueKey(1)));
+    await tester.pumpAndSettle();
+    expect(find.text('Prospectos'), findsOneWidget);
+    expect(find.text('Mis pendientes'), findsOneWidget);
+    expect(find.text('Cliente'), findsNothing);
+    expect(find.text('En desarrollo'), findsOneWidget);
+    expect(find.text('Check de terreno'), findsNothing);
+
+    await tester.tap(find.text('POSTVENTA'));
+    await tester.tap(find.text('HOY'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(menu(const ValueKey(2)));
+    await tester.pumpAndSettle();
+    expect(find.text('Cliente'), findsOneWidget);
+    expect(find.text('Mis pendientes'), findsNothing);
+  });
+
+  testWidgets('en móvil "Más" abre el menú agrupado', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          drawer: ShellMobileDrawer(selected: 0, onSelect: (_) {}),
+          bottomNavigationBar: ShellMobileBottomNav(
+            selected: 0,
+            onSelect: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.text('MONITOREO'), findsOneWidget);
+    expect(find.text('Inicio'), findsOneWidget);
+    expect(find.text('VENTA'), findsOneWidget);
   });
 
   test('cada destino resuelve a su propio índice', () {
@@ -36,11 +129,10 @@ void main() {
       for (final i in indexes) shellDestinations[i].path,
     ];
     expect(paths(mobileDestinations), [
-      '/home',
-      '/devices',
+      '/kilde/pendientes',
+      '/prospectos',
       '/pipeline',
-      '/clients',
-      '/profile',
+      '/kilde/cotizaciones',
     ]);
     expect(paths(railDestinations), [
       '/home',

@@ -9,10 +9,23 @@ void main() {
     expect(config.originLabel, 'Nereus local');
   });
 
-  test('release without dart-define uses production gateway origin', () {
+  test('release without dart-define is flagged and does not start silently', () {
     final config = AppConfig.resolve(envBase: '', debug: false);
-    expect(config.apiBase, 'https://gateway.smarthydro.app');
-    expect(config.dataMode, NereusDataMode.yggdra);
+    expect(config.missingApiBase, isTrue);
+  });
+
+  test('release with dart-define or fixture mode is not flagged', () {
+    expect(
+      AppConfig.resolve(envBase: 'https://x.test/api', debug: false)
+          .missingApiBase,
+      isFalse,
+    );
+    expect(
+      AppConfig.resolve(envBase: '', debug: false, envMode: 'fixture')
+          .missingApiBase,
+      isFalse,
+    );
+    expect(AppConfig.resolve(envBase: '', debug: true).missingApiBase, isFalse);
   });
 
   test('NEREUS_API_BASE wins over debug default and strips /api', () {

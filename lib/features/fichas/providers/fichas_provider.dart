@@ -2,18 +2,39 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/debug/nereus_log.dart';
 import 'package:nereus_app/core/polling/foreground_poll.dart';
 import 'package:nereus_app/core/providers.dart';
+import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/fichas/domain/ensure_water_templates.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 part 'fichas_provider.g.dart';
 
 @Riverpod(retry: nereusNoRetry)
 Future<void> waterTemplatesReady(Ref ref) async {
   try {
+    final fichas = ref.watch(fichaRepositoryProvider);
+    final levantamientos = ref.watch(levantamientoRepositoryProvider);
+    var branchId = '';
+    try {
+      branchId = ref.watch(sessionProvider).value?.branchId ?? '';
+    } on Object {
+      branchId = '';
+    }
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } on Object {
+      prefs = null;
+    }
     await ensureWaterTemplates(
-      fichas: ref.watch(fichaRepositoryProvider),
-      levantamientos: ref.watch(levantamientoRepositoryProvider),
+      fichas: fichas,
+      levantamientos: levantamientos,
+      prefs: prefs,
+      seedScope: branchId,
+      // Sin sucursal resuelta no sembramos plantillas: esperamos a que la
+      // sesión esté lista para no recrear una plantilla que el usuario borró.
+      seedTemplates: prefs == null || branchId.isNotEmpty,
     );
   } on Object catch (error, stack) {
     nereusLog('waterTemplatesReady', error, stack);

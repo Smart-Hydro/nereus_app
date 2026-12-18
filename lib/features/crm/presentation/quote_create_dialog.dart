@@ -13,6 +13,7 @@ import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
+import 'package:nereus_app/core/format/nereus_format.dart';
 
 /// Con [deal], la cotización queda ligada a esa oportunidad y su empresa;
 /// puede no tener empresa todavía. Con [survey] queda ligada al levantamiento:
@@ -312,7 +313,7 @@ class _QuoteCreateFormState extends ConsumerState<QuoteCreateForm> {
           child: Text(
             until == null
                 ? 'Vigente hasta'
-                : 'Vigente hasta ${until.day}/${until.month}/${until.year}',
+                : 'Vigente hasta ${NereusFormat.dateOf(until)}',
           ),
         ),
         const Text(

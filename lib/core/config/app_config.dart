@@ -8,6 +8,7 @@ class AppConfig {
     this.apiBase = productionOrigin,
     this.dataMode = NereusDataMode.yggdra,
     this.debug = false,
+    this.missingApiBase = false,
   });
 
   static const productionOrigin = 'https://gateway.smarthydro.app';
@@ -17,6 +18,10 @@ class AppConfig {
   final String apiBase;
   final NereusDataMode dataMode;
   final bool debug;
+
+  /// Build de release sin `--dart-define=NEREUS_API_BASE`: la app no debe
+  /// arrancar apuntando a producción por omisión.
+  final bool missingApiBase;
 
   bool get isFixture => dataMode == NereusDataMode.fixture;
 
@@ -48,7 +53,13 @@ class AppConfig {
     final mode = envMode.trim().toLowerCase() == 'fixture'
         ? NereusDataMode.fixture
         : NereusDataMode.yggdra;
-    return AppConfig(apiBase: origin, dataMode: mode, debug: debug);
+    return AppConfig(
+      apiBase: origin,
+      dataMode: mode,
+      debug: debug,
+      missingApiBase:
+          trimmed.isEmpty && !debug && mode != NereusDataMode.fixture,
+    );
   }
 
   static String originFrom(String raw) {

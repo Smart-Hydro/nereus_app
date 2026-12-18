@@ -104,7 +104,7 @@ void main() {
     expect(diff.changed.first.after, '2');
     expect(
       '${quoteDiffFieldLabel(diff.changed.first.field)}: '
-      '${diff.changed.first.before} → ${diff.changed.first.after}',
+          '${diff.changed.first.before} → ${diff.changed.first.after}',
       'Cantidad: 1 → 2',
     );
     expect(diff.totalBefore, 1000);
@@ -292,7 +292,10 @@ void main() {
     expect(project.kildeHandoff!.equipment, isEmpty);
     expect(project.kildeHandoff!.surveyTitle, 'Ficha Itata');
     expect(project.kildeHandoff!.closedRfis.single.answer, 'Sí');
-    expect(OpsProject.fromJson(const {'id': 1, 'name': 'Solo'}).kildeHandoff, isNull);
+    expect(
+      OpsProject.fromJson(const {'id': 1, 'name': 'Solo'}).kildeHandoff,
+      isNull,
+    );
   });
 
   testWidgets('versiones muestra el cambio y la v1 tal como quedó', (
@@ -317,7 +320,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Versiones').first);
+    await tester.tap(find.byTooltip('Más acciones').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Versiones'));
     await tester.pumpAndSettle();
     expect(find.byType(QuoteVersionsPanel), findsOneWidget);
     expect(find.textContaining('Cantidad: 1 → 2'), findsOneWidget);
@@ -335,12 +340,9 @@ void main() {
       findsOneWidget,
     );
     // La demo tiene fechas fijas: con el tiempo vencen más cotizaciones.
-    final expired = tester.widgetList<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, expiredQuoteAcceptLabel),
-    );
-    expect(expired, isNotEmpty);
-    expect(expired.map((button) => button.onPressed), everyElement(isNull));
-    expect(find.textContaining('· Vencida'), findsWidgets);
+    // Una vencida no se puede aceptar: su acción principal es Nueva versión.
+    expect(find.text('Vencida'), findsWidgets);
+    expect(find.widgetWithText(FilledButton, 'Nueva versión'), findsWidgets);
   });
 
   testWidgets('la vista pública deja Aprobar apagado si está vencida', (
@@ -464,7 +466,10 @@ void main() {
     expect(find.textContaining('Hito Strøm: instalación'), findsOneWidget);
     expect(find.textContaining('Fecha 28-10-2026'), findsOneWidget);
     expect(find.textContaining('Responsable Héctor Muñoz'), findsWidgets);
-    expect(find.textContaining('Hito Strøm: capacitación Ikolu'), findsOneWidget);
+    expect(
+      find.textContaining('Hito Strøm: capacitación Ikolu'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Responsable Martín Soto'), findsOneWidget);
   });
 

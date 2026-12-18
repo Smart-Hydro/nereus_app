@@ -76,7 +76,40 @@ void main() {
     expect(find.textContaining('Elige un cliente'), findsOneWidget);
   });
 
-  testWidgets('360 shows tenencias and captacion for the client', (tester) async {
+  testWidgets('el levantamiento de una oportunidad no pide cliente', (
+    tester,
+  ) async {
+    final template = (await levantamientos.templates()).firstWhere(
+      (item) => item.name == tenenciasTemplateName,
+    );
+    final published = await levantamientos.publish(
+      title: template.name,
+      questions: template.questions,
+    );
+    store.surveys[published.id]!['opportunity_id'] = 'opp-1';
+
+    await tester.binding.setSurfaceSize(const Size(400, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      wrap(LevantamientoFillScreen(surveyId: published.id)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Cliente *'), findsNothing);
+    expect(find.textContaining('guarda en la oportunidad'), findsNothing);
+    expect(
+      find.textContaining('Queda guardado en la oportunidad'),
+      findsOneWidget,
+    );
+    final submit = find.text('Guardar en la ficha');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+    expect(find.textContaining('Elige un cliente'), findsNothing);
+  });
+
+  testWidgets('360 shows tenencias and captacion for the client', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       wrap(const Client360Screen(clientId: FixtureStore.demoClientId)),
     );
@@ -92,9 +125,9 @@ void main() {
 class _AdminSession extends Session {
   @override
   FutureOr<AuthSession> build() => const AuthSession(
-        token: 't',
-        branchId: '1',
-        enabledApps: ['customers'],
-        branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
-      );
+    token: 't',
+    branchId: '1',
+    enabledApps: ['customers'],
+    branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
+  );
 }

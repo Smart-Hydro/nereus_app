@@ -1,3 +1,4 @@
+import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/features/catalog/domain/journey_models.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/deal_tasks.dart';
 import 'package:nereus_app/features/crm/presentation/follow_ups_panel.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
@@ -148,7 +150,7 @@ class _FollowUpFormState extends ConsumerState<FollowUpForm> {
           decoration: const InputDecoration(labelText: 'Tipo'),
           items: [
             for (final entry in activityTypeLabels.entries)
-              if (entry.key != 'STAGE_CHANGE')
+              if (baseTaskTypes.contains(entry.key))
                 DropdownMenuItem(value: entry.key, child: Text(entry.value)),
           ],
           onChanged: (value) => setState(() => _type = value ?? _type),
@@ -183,9 +185,7 @@ class _FollowUpFormState extends ConsumerState<FollowUpForm> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Fecha de ingreso'),
             subtitle: Text(
-              _intakeOn == null
-                  ? 'Sin fecha'
-                  : '${_intakeOn!.day}/${_intakeOn!.month}/${_intakeOn!.year}',
+              _intakeOn == null ? 'Sin fecha' : NereusFormat.dateOf(_intakeOn!),
             ),
             onTap: () async {
               final picked = await showDatePicker(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nereus_app/core/routing/not_found_screen.dart';
 import 'package:nereus_app/features/alerts/presentation/alerts_screen.dart';
 import 'package:nereus_app/features/auth/presentation/branch_picker_screen.dart';
 import 'package:nereus_app/features/auth/presentation/forgot_password_screen.dart';
@@ -13,7 +14,9 @@ import 'package:nereus_app/features/crm/presentation/cotizacion_public_screen.da
 import 'package:nereus_app/features/crm/presentation/kilde_quotes_screen.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_screen.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_screen.dart';
+import 'package:nereus_app/features/crm/presentation/my_pending_screen.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
+import 'package:nereus_app/features/crm/presentation/weekly_summary_screen.dart';
 import 'package:nereus_app/features/customers/presentation/clients_screen.dart';
 import 'package:nereus_app/features/fichas/presentation/client_360_screen.dart';
 import 'package:nereus_app/features/fichas/presentation/ficha_admin_screen.dart';
@@ -62,6 +65,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';
 
+/// Pantalla inicial tras entrar. Los roles comerciales de Kilde no leen
+/// telemetría, así que aterrizan en el Pipeline y no en Inicio.
+String landingFor(String? roleCode) =>
+    roleCode != null && roleCode.startsWith('KILDE_') ? '/pipeline' : '/home';
+
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
   final refresh = ValueNotifier<int>(0);
@@ -70,6 +78,7 @@ GoRouter appRouter(Ref ref) {
 
   return GoRouter(
     initialLocation: '/login',
+    errorBuilder: (_, __) => const NotFoundScreen(),
     refreshListenable: refresh,
     redirect: (context, state) {
       final session = ref.read(sessionProvider).value;
@@ -89,7 +98,7 @@ GoRouter appRouter(Ref ref) {
         return loc == '/branch' ? null : '/branch';
       }
       if (loggingIn || loc == '/branch') {
-        return '/home';
+        return landingFor(session.currentBranch?.roleCode);
       }
       return null;
     },
@@ -173,11 +182,22 @@ GoRouter appRouter(Ref ref) {
               ),
               GoRoute(
                 path: '/prospectos',
-                builder: (_, __) => const ProspectosScreen(),
+                builder: (_, state) => ProspectosScreen(
+                  initialLeadId: state.uri.queryParameters['lead'],
+                  vista: state.uri.queryParameters['vista'],
+                ),
               ),
               GoRoute(
                 path: '/kilde/indicadores',
                 builder: (_, __) => const KildeIndicatorsScreen(),
+              ),
+              GoRoute(
+                path: '/kilde/pendientes',
+                builder: (_, __) => const MyPendingScreen(),
+              ),
+              GoRoute(
+                path: '/kilde/resumen-semanal',
+                builder: (_, __) => const WeeklySummaryScreen(),
               ),
               GoRoute(
                 path: '/kilde/equipo',
@@ -203,6 +223,7 @@ GoRouter appRouter(Ref ref) {
                 path: '/pipeline',
                 builder: (context, state) => PipelineScreen(
                   clientId: state.uri.queryParameters['client'],
+                  vista: state.uri.queryParameters['vista'],
                 ),
                 routes: [
                   GoRoute(
@@ -237,6 +258,11 @@ GoRouter appRouter(Ref ref) {
                     builder: (context, state) => LevantamientoEditScreen.survey(
                       surveyId: state.pathParameters['id'] ?? '',
                     ),
+                  ),
+                  GoRoute(
+                    path: 'plantilla/nueva',
+                    builder: (context, state) =>
+                        const LevantamientoEditScreen.newTemplate(),
                   ),
                   GoRoute(
                     path: 'plantilla/:id/editar',
