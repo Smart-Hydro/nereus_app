@@ -71,7 +71,9 @@ class OpportunityQuotesPanel extends ConsumerWidget {
           ),
         // Sin restricción de rol por ahora: todos pueden subir el PDF.
         OutlinedButton.icon(
-          onPressed: () => startNuboxImport(context, ref, deal: deal),
+          onPressed: survey == null
+              ? () => showNoSurveyDialog(context)
+              : () => startNuboxImport(context, ref, deal: deal),
           icon: const Icon(KildeIcons.pdf, size: 16),
           label: const Text('Subir cotización (PDF)'),
         ),

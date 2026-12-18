@@ -221,6 +221,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(Dialog).evaluate().length, 1);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Subir cotización (PDF)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Falta el levantamiento'), findsOneWidget);
   });
 
   testWidgets('la ficha no ofrece mover a una etapa oculta', (tester) async {
