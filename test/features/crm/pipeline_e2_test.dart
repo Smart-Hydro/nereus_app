@@ -403,6 +403,25 @@ void main() {
     expect(find.text('Falta el levantamiento'), findsOneWidget);
   });
 
+  testWidgets('al pasar a Cotización se ofrece crear o adjuntar el PDF', (
+    tester,
+  ) async {
+    final container = await pump(tester, const PipelineScreen());
+    await container
+        .read(crmRepositoryProvider)
+        .linkLevantamiento(surveyId: 'sv-chillan', opportunityId: 'opp-1');
+    container.invalidate(opportunitiesProvider);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Acciones').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mover a Cotización').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Pasar a Cotización'), findsWidgets);
+    expect(find.text('Crear cotización'), findsOneWidget);
+    expect(find.text('Adjuntar PDF'), findsOneWidget);
+    expect(find.text('Después'), findsOneWidget);
+  });
+
   testWidgets('mover a la reunión técnico-comercial sin OC la pide', (
     tester,
   ) async {

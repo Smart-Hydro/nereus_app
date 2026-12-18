@@ -8,6 +8,7 @@ import 'package:nereus_app/core/widgets/form_fields.dart';
 import 'package:nereus_app/features/catalog/domain/journey_models.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/presentation/nubox_import_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
@@ -99,17 +100,27 @@ Future<bool> showPassToQuote(
     await showNoSurveyDialog(context);
     return false;
   }
-  final result = await showEntitySheet<bool>(
+  final result = await showEntitySheet<_QuoteNext>(
     context: context,
     title: 'Pasar a ${target.name}',
     child: _PassToQuoteForm(deal: deal, target: target),
   );
   if (result == null) return false;
-  if (result && context.mounted) {
-    await showQuoteCreateDialog(context, ref, deal: deal, survey: survey);
+  if (context.mounted) {
+    switch (result) {
+      case _QuoteNext.create:
+        await showQuoteCreateDialog(context, ref, deal: deal, survey: survey);
+      case _QuoteNext.upload:
+        await startNuboxImport(context, ref, deal: deal);
+      case _QuoteNext.later:
+        break;
+    }
   }
   return true;
 }
+
+/// Qué se hace con la cotización al pasar de etapa.
+enum _QuoteNext { create, upload, later }
 
 class _PassToQuoteForm extends ConsumerStatefulWidget {
   const _PassToQuoteForm({required this.deal, required this.target});
@@ -125,7 +136,7 @@ class _PassToQuoteFormState extends ConsumerState<_PassToQuoteForm> {
   final _notes = TextEditingController();
   String? _assignee;
   DateTime? _due;
-  var _createNow = true;
+  var _next = _QuoteNext.create;
   var _busy = false;
   String? _error;
 
@@ -166,7 +177,7 @@ class _PassToQuoteFormState extends ConsumerState<_PassToQuoteForm> {
         assignedToId: _assignee,
         priority: 'high',
       );
-      if (mounted) Navigator.pop(context, _createNow);
+      if (mounted) Navigator.pop(context, _next);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -228,14 +239,44 @@ class _PassToQuoteFormState extends ConsumerState<_PassToQuoteForm> {
             labelText: 'Indicaciones para la cotización (opcional)',
           ),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Crear la cotización ahora'),
-          subtitle: const Text(
-            'Se abre el formulario con los datos del levantamiento.',
-          ),
-          value: _createNow,
-          onChanged: (v) => setState(() => _createNow = v),
+        const SizedBox(height: 4),
+        Text(
+          'Cotización',
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const SizedBox(height: 6),
+        SegmentedButton<_QuoteNext>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: _QuoteNext.create,
+              icon: Icon(Icons.edit_note, size: 18),
+              label: Text('Crear cotización'),
+            ),
+            ButtonSegment(
+              value: _QuoteNext.upload,
+              icon: Icon(Icons.upload_file, size: 18),
+              label: Text('Adjuntar PDF'),
+            ),
+            ButtonSegment(
+              value: _QuoteNext.later,
+              icon: Icon(Icons.schedule, size: 18),
+              label: Text('Después'),
+            ),
+          ],
+          selected: {_next},
+          onSelectionChanged: (v) => setState(() => _next = v.first),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          switch (_next) {
+            _QuoteNext.create =>
+              'Se abre el formulario con los datos del levantamiento.',
+            _QuoteNext.upload =>
+              'Se pide el PDF de Nubox y se lee para armar la cotización.',
+            _QuoteNext.later => 'La cotización se arma más tarde.',
+          },
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     );
