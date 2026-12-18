@@ -209,6 +209,34 @@ void main() {
     expect(find.textContaining('COT-'), findsWidgets);
   });
 
+  testWidgets('la cotización cambia de estado desde el detalle', (
+    tester,
+  ) async {
+    final container = await pump(
+      tester,
+      const OpportunityScreen(opportunityId: 'opp-2'),
+    );
+    final repo = container.read(crmRepositoryProvider);
+
+    Future<void> choose(String label) async {
+      await tester.tap(find.byTooltip('Cambiar estado').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('Marcar como enviada');
+    var rows = await repo.quotations(opportunityId: 'opp-2');
+    expect(rows.first.status, 'sent');
+
+    await choose('Marcar como objetada');
+    await tester.enterText(find.byType(TextField).last, 'Precio alto');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    rows = await repo.quotations(opportunityId: 'opp-2');
+    expect(rows.first.status, 'objected');
+  });
+
   testWidgets('no se puede cotizar una oportunidad sin levantamiento', (
     tester,
   ) async {

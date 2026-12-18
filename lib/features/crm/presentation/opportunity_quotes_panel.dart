@@ -23,6 +23,8 @@ import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+import 'package:nereus_app/features/crm/presentation/quote_new_version_dialog.dart';
+import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 
 class OpportunityQuotesPanel extends ConsumerWidget {
   const OpportunityQuotesPanel({
@@ -198,6 +200,9 @@ class OpportunityQuotesPanel extends ConsumerWidget {
                 );
               },
               onOpen: () => context.go(quoteSharePath(quote.id, demo: demo)),
+              onStatus: canWrite
+                  ? (action) => _changeStatus(context, ref, quote, action)
+                  : null,
             ),
         ],
       ),
@@ -259,12 +264,14 @@ class _QuoteRow extends StatelessWidget {
     required this.onCopy,
     required this.onOpen,
     this.onNubox,
+    this.onStatus,
   });
 
   final KildeQuote quote;
   final VoidCallback onCopy;
   final VoidCallback onOpen;
   final VoidCallback? onNubox;
+  final void Function(String action)? onStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +299,29 @@ class _QuoteRow extends StatelessWidget {
         fontWeight: FontWeight.w800,
       ),
     );
+    final statusActions = onStatus == null
+        ? const <(String, String, IconData)>[]
+        : _statusActions(quote);
     final actions = [
+      if (statusActions.isNotEmpty)
+        PopupMenuButton<String>(
+          tooltip: 'Cambiar estado',
+          icon: const Icon(Icons.swap_horiz, size: 18),
+          onSelected: onStatus,
+          itemBuilder: (context) => [
+            for (final (action, label, icon) in statusActions)
+              PopupMenuItem<String>(
+                value: action,
+                child: Row(
+                  children: [
+                    Icon(icon, size: 18),
+                    const SizedBox(width: 10),
+                    Text(label),
+                  ],
+                ),
+              ),
+          ],
+        ),
       if (onNubox != null)
         IconButton(
           tooltip: 'PDF de Nubox',
@@ -401,4 +430,111 @@ Future<void> _downloadNubox(
   } on Object catch (error) {
     if (context.mounted) showFriendlyError(context, error);
   }
+}
+
+/// Estados a los que se puede pasar una versión desde el estado actual.
+/// Respetan la máquina de estados de la API: enviar sale de borrador y
+/// aprobar, objetar o rechazar salen de enviada. «Borrador» crea una versión
+/// nueva, porque la API no devuelve una cotización enviada a borrador.
+List<(String, String, IconData)> _statusActions(KildeQuote quote) => [
+  if (quote.status == 'draft')
+    ('send', 'Marcar como enviada', Icons.send_outlined),
+  if (quote.status == 'sent') ...[
+    ('accept', 'Marcar como aprobada', Icons.check_circle_outline),
+    ('object', 'Marcar como objetada', Icons.report_gmailerrorred_outlined),
+    ('reject', 'Marcar como rechazada', Icons.cancel_outlined),
+  ],
+  if (!quote.immutable && quote.status != 'draft' && quote.status != 'rejected')
+    ('draft', 'Nueva versión en borrador', Icons.edit_note),
+];
+
+Future<void> _changeStatus(
+  BuildContext context,
+  WidgetRef ref,
+  KildeQuote quote,
+  String action,
+) async {
+  try {
+    final repo = ref.read(crmRepositoryProvider);
+    switch (action) {
+      case 'object' || 'reject':
+        final isObject = action == 'object';
+        final text = await _askReason(
+          context,
+          isObject ? 'Motivo de la objeción' : 'Motivo del rechazo',
+        );
+        if (text == null) return;
+        await repo.quoteAction(quote.id, action, {
+          isObject ? 'objection' : 'rejection_reason': text,
+        });
+      case 'draft':
+        final draft = await askNewQuoteVersion(context, quote);
+        if (draft == null || !context.mounted) return;
+        await repo.saveQuotationVersion(
+          id: quote.id,
+          validUntil: draft.validUntil,
+          total: draft.total,
+          items: draft.items,
+        );
+        refreshCrm(ref);
+      default:
+        await repo.quoteAction(quote.id, action);
+    }
+    ref.invalidate(kildeQuotesProvider);
+    ref.invalidate(opportunityQuotesProvider);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          action == 'draft' ? 'Versión nueva creada.' : 'Estado actualizado.',
+        ),
+      ),
+    );
+  } on Object catch (error) {
+    if (context.mounted) showFriendlyError(context, error);
+  }
+}
+
+Future<String?> _askReason(BuildContext context, String label) async {
+  final text = await showDialog<String>(
+    context: context,
+    builder: (context) => _ReasonDialog(label: label),
+  );
+  final clean = text?.trim() ?? '';
+  return clean.isEmpty ? null : clean;
+}
+
+class _ReasonDialog extends StatefulWidget {
+  const _ReasonDialog({required this.label});
+
+  final String label;
+
+  @override
+  State<_ReasonDialog> createState() => _ReasonDialogState();
+}
+
+class _ReasonDialogState extends State<_ReasonDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.label),
+    content: TextField(controller: _controller, maxLines: 3, autofocus: true),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _controller.text),
+        child: const Text('Guardar'),
+      ),
+    ],
+  );
 }
