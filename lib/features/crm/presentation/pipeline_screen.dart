@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/access.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/theme/breakpoints.dart';
@@ -216,7 +217,7 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
         return;
       }
       if (movingToQuoteOrBeyond(stages, stageId)) {
-        final surveys = await ref.read(levantamientosProvider.future);
+        final surveys = await ref.read(levantamientoRepositoryProvider).list();
         if (completedSurveyOf(deal, surveys) == null) {
           if (mounted) await showNoSurveyDialog(context);
           return;

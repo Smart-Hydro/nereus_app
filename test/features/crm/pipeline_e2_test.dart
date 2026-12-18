@@ -228,6 +228,19 @@ void main() {
     expect(find.text('Falta el levantamiento'), findsOneWidget);
   });
 
+  testWidgets('mover una tarjeta a Cotización sin levantamiento avisa', (
+    tester,
+  ) async {
+    await pump(tester, const PipelineScreen());
+    final menu = find.byTooltip('Acciones');
+    expect(menu, findsWidgets);
+    await tester.tap(menu.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mover a Cotización').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Falta el levantamiento'), findsOneWidget);
+  });
+
   testWidgets('la ficha no ofrece mover a una etapa oculta', (tester) async {
     await pump(tester, const OpportunityScreen(opportunityId: 'opp-1'));
     expect(find.text('Levantamiento'), findsWidgets);
