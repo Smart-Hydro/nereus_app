@@ -50,7 +50,7 @@ Future<void> _openIndicators(WidgetTester tester, List<LeadItem> leads) async {
 
 void main() {
   final leads = [
-    LeadItem.fromJson({
+    LeadItem.fromJson(const {
       'id': 'l1',
       'first_name': 'Ana',
       'status': 'NEW',
@@ -58,7 +58,7 @@ void main() {
       'source': {'id': 's1', 'name': 'Web'},
       'created': '2026-12-14T08:00:00',
     }),
-    LeadItem.fromJson({
+    LeadItem.fromJson(const {
       'id': 'l2',
       'first_name': 'Beto',
       'status': 'NEW',

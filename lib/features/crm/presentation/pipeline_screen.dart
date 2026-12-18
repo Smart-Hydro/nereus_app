@@ -235,8 +235,9 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       if (movingToQuoteOrBeyond(stages, stageId)) {
         final surveys = await ref.read(levantamientoRepositoryProvider).list();
         if (surveyMissing(deal, surveys)) {
-          if (mounted)
+          if (mounted) {
             await showNoSurveyDialog(context, deal: deal, surveys: surveys);
+          }
           return;
         }
       }
@@ -393,7 +394,9 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
               if (canWrite)
                 FilledButton.icon(
                   onPressed: () async {
-                    if (await startNewDeal(context, ref)) _reload();
+                    if (await startNewDeal(context, ref)) {
+                      await _reload();
+                    }
                   },
                   icon: const Icon(Icons.add, size: 18),
                   label: Text(

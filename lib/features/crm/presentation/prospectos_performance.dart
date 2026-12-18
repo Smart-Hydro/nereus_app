@@ -137,7 +137,7 @@ class _Timeline extends StatelessWidget {
           false => 'Pendiente',
           null => NereusFormat.placeholder,
         },
-        done: p.converted == true,
+        done: p.converted ?? false,
         gapBefore: gapToConversion,
       ),
     ];

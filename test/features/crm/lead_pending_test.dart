@@ -5,7 +5,7 @@ import 'package:nereus_app/features/crm/domain/lead_priority.dart';
 
 void main() {
   test('parsea una fila de my_pending', () {
-    final item = LeadPendingItem.fromJson({
+    final item = LeadPendingItem.fromJson(const {
       'id': '7',
       'full_name': 'Roberto Henríquez',
       'company': 'Agrícola Los Aromos',
@@ -30,14 +30,17 @@ void main() {
     expect(LeadPriority.normalize(null), 'NORMAL');
     expect(LeadPriority.normalize('crítica'), 'NORMAL');
     expect(LeadPriority.normalize(' low '), 'LOW');
-    final item = LeadPendingItem.fromJson({'id': '1'});
+    final item = LeadPendingItem.fromJson(const {'id': '1'});
     expect(item.priorityLevel, LeadPriority.normal);
     expect(item.isOverdue, isFalse);
     expect(item.name, 'Prospecto');
   });
 
   test('LeadItem toma la prioridad del API y por defecto es Normal', () {
-    expect(LeadItem.fromJson({'id': 1, 'priority': 'HIGH'}).priority, 'HIGH');
-    expect(LeadItem.fromJson({'id': 1}).priority, 'NORMAL');
+    expect(
+      LeadItem.fromJson(const {'id': 1, 'priority': 'HIGH'}).priority,
+      'HIGH',
+    );
+    expect(LeadItem.fromJson(const {'id': 1}).priority, 'NORMAL');
   });
 }

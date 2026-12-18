@@ -106,7 +106,7 @@ void main() {
       ),
       opportunitiesProvider().overrideWith(
         (ref) async => [
-          OpportunityItem(
+          const OpportunityItem(
             id: 'op-1',
             title: 'Pozo Nahuen',
             stageId: 's1',
@@ -250,8 +250,9 @@ void main() {
             estimatedValue: 1500000,
             region: 'NUBLE',
             nextActionType: 'CALL',
-            nextActionAt:
-                '${DateTime.now().add(const Duration(days: 1)).toIso8601String()}',
+            nextActionAt: DateTime.now()
+                .add(const Duration(days: 1))
+                .toIso8601String(),
             expectedCloseDate: DateTime.now().toIso8601String().substring(
               0,
               10,

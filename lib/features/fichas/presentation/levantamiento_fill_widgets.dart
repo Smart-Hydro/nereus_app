@@ -594,7 +594,16 @@ class _QuestionFieldState extends State<_QuestionField> {
       case LevantamientoQuestionType.date:
       case LevantamientoQuestionType.datetime:
         _dateText.text = '$initial';
-      default:
+      case LevantamientoQuestionType.text:
+      case LevantamientoQuestionType.number:
+      case LevantamientoQuestionType.integer:
+      case LevantamientoQuestionType.decimal:
+      case LevantamientoQuestionType.url:
+      case LevantamientoQuestionType.email:
+      case LevantamientoQuestionType.phone:
+      case LevantamientoQuestionType.file:
+      case LevantamientoQuestionType.image:
+      case LevantamientoQuestionType.location:
         break;
     }
   }

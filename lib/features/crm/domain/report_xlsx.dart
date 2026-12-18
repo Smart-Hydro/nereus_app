@@ -23,12 +23,13 @@ Uint8List reportToXlsx(Report report) {
     out.appendRow([for (final h in sheet.headers) TextCellValue(h)]);
     final headerRow = 3;
     for (var c = 0; c < sheet.headers.length; c++) {
-      out.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: headerRow))
-        ..cellStyle = CellStyle(
-          bold: true,
-          backgroundColorHex: ExcelColor.fromHexString('#193665'),
-          fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
-        );
+      out
+          .cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: headerRow))
+          .cellStyle = CellStyle(
+        bold: true,
+        backgroundColorHex: ExcelColor.fromHexString('#193665'),
+        fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
+      );
       out.setColumnWidth(c, c == 0 ? 28 : 18);
     }
     out

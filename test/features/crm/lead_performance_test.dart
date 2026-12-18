@@ -3,7 +3,7 @@ import 'package:nereus_app/features/crm/domain/lead_performance.dart';
 
 void main() {
   test('parsea todos los campos del API', () {
-    final perf = LeadPerformance.fromJson({
+    final perf = LeadPerformance.fromJson(const {
       'days_open': 12,
       'days_to_first_contact': 2,
       'contacts_count': 3,
@@ -29,7 +29,7 @@ void main() {
   });
 
   test('todos los campos nulos quedan nulos, sin lanzar', () {
-    final perf = LeadPerformance.fromJson({
+    final perf = LeadPerformance.fromJson(const {
       'days_open': null,
       'days_to_first_contact': null,
       'contacts_count': null,
@@ -47,7 +47,7 @@ void main() {
   });
 
   test('acepta números y booleanos como texto', () {
-    final perf = LeadPerformance.fromJson({
+    final perf = LeadPerformance.fromJson(const {
       'days_open': '7',
       'activities_count': 4.0,
       'converted': 'false',

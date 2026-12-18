@@ -6,7 +6,7 @@ import 'package:nereus_app/features/crm/domain/lead_funnel.dart';
 void main() {
   group('embudo', () {
     test('parsea los conteos acumulados del API', () {
-      final f = LeadFunnel.fromJson({
+      final f = LeadFunnel.fromJson(const {
         'prospects_count': 20,
         'contacted_count': 13,
         'with_requirement_count': 12,
@@ -47,7 +47,7 @@ void main() {
 
   group('calendario', () {
     test('parsea un evento del API', () {
-      final e = LeadCalendarEvent.fromJson({
+      final e = LeadCalendarEvent.fromJson(const {
         'id': 'activity-1',
         'type': 'activity',
         'date': '2026-12-10',
@@ -69,7 +69,7 @@ void main() {
     });
 
     test('tipo y prioridad ausentes usan valores seguros', () {
-      final e = LeadCalendarEvent.fromJson({'id': 'x'});
+      final e = LeadCalendarEvent.fromJson(const {'id': 'x'});
       expect(e.type, 'activity');
       expect(e.title, 'Evento');
       expect(e.done, isFalse);
@@ -79,7 +79,7 @@ void main() {
 
   group('levantamiento en el prospecto', () {
     test('LeadItem toma has_survey, survey_id y survey_status', () {
-      final lead = LeadItem.fromJson({
+      final lead = LeadItem.fromJson(const {
         'id': 1,
         'first_name': 'Ana',
         'has_survey': true,
@@ -92,7 +92,7 @@ void main() {
     });
 
     test('sin levantamiento los campos quedan vacíos', () {
-      final lead = LeadItem.fromJson({'id': 1, 'has_survey': false});
+      final lead = LeadItem.fromJson(const {'id': 1, 'has_survey': false});
       expect(lead.hasSurvey, isFalse);
       expect(lead.surveyId, isNull);
       expect(lead.surveyStatus, isNull);

@@ -6,12 +6,12 @@ Future<void> _showProspectosHelp(BuildContext context) {
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Cómo leer Prospectos'),
-      content: SingleChildScrollView(
+      content: const SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const _HelpItem(
+            _HelpItem(
               title: 'Columnas',
               body:
                   'No contactado: aún no hay un contacto registrado. '
@@ -20,13 +20,13 @@ Future<void> _showProspectosHelp(BuildContext context) {
                   'Convertido a oportunidad: tiene oportunidad abierta o ya es cliente. '
                   'Perdido/Archivado: cerrado sin avanzar.',
             ),
-            const _HelpItem(
+            _HelpItem(
               title: 'Estados',
               body:
                   'En gestión muestra los prospectos que siguen abiertos. '
                   'Todos incluye también los cerrados.',
             ),
-            const _HelpItem(
+            _HelpItem(
               title: 'Rango de fechas',
               body:
                   'Filtra por la fecha de creación del prospecto. Hoy, 7 días '

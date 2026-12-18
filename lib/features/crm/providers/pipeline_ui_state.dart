@@ -50,7 +50,6 @@ class PipelineUi extends Notifier<PipelineUiState> {
   @override
   PipelineUiState build() => const PipelineUiState();
 
-  // ignore: use_setters_to_change_properties
   void save(PipelineUiState next) => state = next;
 }
 

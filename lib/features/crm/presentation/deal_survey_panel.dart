@@ -88,7 +88,7 @@ class DealSurveyPanel extends ConsumerWidget {
                 subtitle: Text(
                   [
                     if (s.createdAt != null) NereusFormat.date(s.createdAt),
-                    s.isCompleted ? 'Completo' : 'Por completar',
+                    if (s.isCompleted) 'Completo' else 'Por completar',
                   ].join(' · '),
                 ),
               ),

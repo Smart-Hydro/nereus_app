@@ -61,7 +61,7 @@ class _TwoMonthsGrid extends StatelessWidget {
           final avail = bounded
               ? (box.maxHeight - _blockExtra) / maxRows
               : cellW;
-          cellH = avail.clamp(minCell, cellW * 2).toDouble();
+          cellH = avail.clamp(minCell, cellW * 2);
           total = _blockExtra + maxRows * cellH;
         } else {
           cellH = cellW < minCell ? minCell : cellW;

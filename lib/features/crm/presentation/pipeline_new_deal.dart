@@ -72,12 +72,12 @@ Future<bool> startNewDeal(BuildContext context, WidgetRef ref) async {
             : (company.isNotEmpty ? company : lead.firstName),
       ),
     );
-    if (created == true && context.mounted) {
+    if ((created ?? false) && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Oportunidad creada.')),
       );
     }
-    return created == true;
+    return created ?? false;
   } on Object catch (error) {
     if (context.mounted) showFriendlyError(context, error);
     return false;

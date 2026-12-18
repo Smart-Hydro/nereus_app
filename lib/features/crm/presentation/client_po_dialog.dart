@@ -186,7 +186,7 @@ class _ClientPoDialogState extends State<_ClientPoDialog> {
                 controller: _amount,
                 decoration: const InputDecoration(
                   labelText: 'Monto neto',
-                  prefixText: '\$ ',
+                  prefixText: r'$ ',
                 ),
                 keyboardType: TextInputType.number,
                 onSubmitted: (_) => _save(),

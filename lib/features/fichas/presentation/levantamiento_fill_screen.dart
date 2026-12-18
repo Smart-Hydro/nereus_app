@@ -269,8 +269,7 @@ class _LevantamientoFillScreenState
               if ((detail.value?.opportunityId ?? '').isNotEmpty)
                 'Llénalo en terreno. Queda guardado en la oportunidad.'
               else
-                'Llénalo en terreno. Lo que respondas se guarda en la ficha '
-                    'del cliente.',
+                'Llénalo en terreno. Lo que respondas se guarda en la ficha del cliente.',
               if (_loaded && (_passes > 0 || _newPass))
                 'Pasada ${_newPass ? _passes + 1 : _passes}.',
             ].join(' '),

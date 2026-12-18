@@ -104,7 +104,7 @@ Future<Uint8List> levantamientoToPdf({
     ),
     child: pw.Text(
       title,
-      style: pw.TextStyle(fontSize: 11.5, color: _navy),
+      style: const pw.TextStyle(fontSize: 11.5, color: _navy),
     ),
   );
 
@@ -201,7 +201,10 @@ Future<Uint8List> levantamientoToPdf({
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(q.label, style: pw.TextStyle(fontSize: 9, color: _muted)),
+              pw.Text(
+                q.label,
+                style: const pw.TextStyle(fontSize: 9, color: _muted),
+              ),
               pw.SizedBox(height: 4),
               if (urls.isEmpty)
                 pw.Text('Sin archivos', style: const pw.TextStyle(fontSize: 10))
@@ -281,7 +284,7 @@ Future<Uint8List> levantamientoToPdf({
                   ),
                   pw.Text(
                     survey.title,
-                    style: pw.TextStyle(fontSize: 14, color: _navy),
+                    style: const pw.TextStyle(fontSize: 14, color: _navy),
                   ),
                 ],
               ),

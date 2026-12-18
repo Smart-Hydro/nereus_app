@@ -104,7 +104,7 @@ class _TypesDialog extends ConsumerWidget {
                 title: Text(t.label),
                 subtitle: Text(
                   [
-                    t.custom ? 'Propio' : 'Base',
+                    if (t.custom) 'Propio' else 'Base',
                     '${t.points} pts',
                     if (t.value > 0) clp(t.value),
                   ].join(' · '),

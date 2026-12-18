@@ -293,7 +293,10 @@ List<pw.Widget> _sectionParts(ReportSheet sheet, double width) {
   ];
   final widths =
       sheet.widths ??
-      [for (var c = 0; c < sheet.headers.length; c++) c == 0 ? 2.4 : 1.0];
+      [
+        for (var c = 0; c < sheet.headers.length; c++)
+          if (c == 0) 2.4 else 1.0,
+      ];
   final size = width == _contentWidth ? 7.0 : 8.5;
   final alignments = {
     for (var c = 0; c < numeric.length; c++)

@@ -454,7 +454,7 @@ class FixtureCrmRepository extends CrmRepository {
   }) async {
     final clean = name.trim();
     if (_sources.any((s) => s.name.toLowerCase() == clean.toLowerCase())) {
-      throw ApiError(
+      throw const ApiError(
         message: 'Ya existe un registro con este nombre en esta sucursal.',
       );
     }
@@ -476,14 +476,14 @@ class FixtureCrmRepository extends CrmRepository {
     bool? isActive,
   }) async {
     final index = _sources.indexWhere((s) => s.id == id);
-    if (index < 0) throw ApiError(message: 'No encontramos esta fuente.');
+    if (index < 0) throw const ApiError(message: 'No encontramos esta fuente.');
     final current = _sources[index];
     final clean = name?.trim();
     if (clean != null &&
         _sources.any(
           (s) => s.id != id && s.name.toLowerCase() == clean.toLowerCase(),
         )) {
-      throw ApiError(
+      throw const ApiError(
         message: 'Ya existe un registro con este nombre en esta sucursal.',
       );
     }
@@ -705,7 +705,7 @@ class FixtureCrmRepository extends CrmRepository {
     final current = _requirements[leadId] ?? const <LeadRequirementItem>[];
     _requirements[leadId] = [
       for (final item in current)
-        item.id == requirementId ? change(item) : item,
+        if (item.id == requirementId) change(item) else item,
     ];
   }
 

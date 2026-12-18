@@ -31,7 +31,7 @@ Widget _host({
     overrides: [
       leadPerformanceProvider.overrideWith((ref, leadId) async {
         if (leadId == 'a') {
-          return LeadPerformance.fromJson({
+          return LeadPerformance.fromJson(const {
             'days_open': 12,
             'days_to_first_contact': 2,
             'contacts_count': 3,

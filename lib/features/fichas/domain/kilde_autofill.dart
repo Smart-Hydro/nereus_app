@@ -20,7 +20,7 @@ Map<String, Object?> kildeAutofill({
     return null;
   }
 
-  final contact = lead == null ? null : lead.name;
+  final contact = lead?.name;
   final leadCompany = lead == null ? null : (lead.company ?? lead.name);
   final values = <String, String?>{
     'ejecutivo': pick([deal?.assignedToName, lead?.assignedToName, executive]),

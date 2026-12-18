@@ -17,7 +17,12 @@ void main() {
       company: 'Aguas Ñuble',
       createdAt: DateTime(2026, 12, 1),
     ),
-    LeadItem(id: '2', firstName: 'Beto', status: 'CONVERTED', priority: 'HIGH'),
+    const LeadItem(
+      id: '2',
+      firstName: 'Beto',
+      status: 'CONVERTED',
+      priority: 'HIGH',
+    ),
   ];
 
   test('informe de prospectos: encabezados y filas', () {

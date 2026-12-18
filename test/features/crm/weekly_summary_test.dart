@@ -3,7 +3,7 @@ import 'package:nereus_app/features/crm/domain/weekly_summary.dart';
 
 void main() {
   test('parsea el contrato real de weekly_summary', () {
-    final s = WeeklySummary.fromJson({
+    final s = WeeklySummary.fromJson(const {
       'period_days': 30,
       'period_start': '2026-11-15',
       'contacts_count': 14,
@@ -30,7 +30,7 @@ void main() {
   });
 
   test('porcentajes nulos quedan nulos, sin lanzar', () {
-    final s = WeeklySummary.fromJson({
+    final s = WeeklySummary.fromJson(const {
       'contacts_count': 0,
       'first_contact_within_48h_pct': null,
       'conversion_rate_pct': null,

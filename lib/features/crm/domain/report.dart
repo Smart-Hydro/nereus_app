@@ -99,9 +99,10 @@ ReportSheet leadsSheet(List<LeadItem> leads) => ReportSheet(
         leadStatusLabel(l.status),
         LeadPriority.of(l.priority).label,
         _outcomeLabel(l.requirementOutcome),
-        l.requirementDueDate == null
-            ? ''
-            : NereusFormat.dateOf(l.requirementDueDate!),
+        if (l.requirementDueDate == null)
+          ''
+        else
+          NereusFormat.dateOf(l.requirementDueDate!),
         l.requirementAssignedToName ?? l.assignedToName ?? '',
         leadLastRequirementValue(l),
         _day(l.lastContactAt),
@@ -148,7 +149,10 @@ Report agendaReport(
         rows: [
           for (final l in sorted)
             [
-              (l.company ?? '').trim().isEmpty ? 'Sin empresa' : l.company!,
+              if ((l.company ?? '').trim().isEmpty)
+                'Sin empresa'
+              else
+                l.company!,
               l.name,
               l.jobTitleName ?? '',
               l.email ?? '',
@@ -194,9 +198,10 @@ Report indicatorsReport(
           ['Prospectos', indicators.total],
           [
             'Tasa de conversión (%)',
-            conversion == null
-                ? ''
-                : double.parse(conversion.toStringAsFixed(1)),
+            if (conversion == null)
+              ''
+            else
+              double.parse(conversion.toStringAsFixed(1)),
           ],
           ['Requerimientos abiertos', indicators.openRequirements.length],
           ['Requerimientos vencidos', indicators.overdueCount],

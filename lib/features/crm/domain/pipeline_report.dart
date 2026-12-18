@@ -44,9 +44,10 @@ Report pipelineReport(
           ['Perdidas', ind.lost.length],
           [
             'Conversión (%)',
-            conversion == null
-                ? ''
-                : double.parse(conversion.toStringAsFixed(1)),
+            if (conversion == null)
+              ''
+            else
+              double.parse(conversion.toStringAsFixed(1)),
           ],
           ['Requieren atención', ind.needAttention.length],
           ['Cierre atrasado', ind.closeLate.length],
@@ -95,10 +96,11 @@ Report pipelineReport(
               d.estimatedValue.round(),
               d.assignedToName ?? '',
               d.nextActionLabel ?? '',
-              d.expectedCloseDate == null
-                  ? ''
-                  : NereusFormat.date(d.expectedCloseDate),
-              d.createdAt == null ? '' : NereusFormat.date(d.createdAt),
+              if (d.expectedCloseDate == null)
+                ''
+              else
+                NereusFormat.date(d.expectedCloseDate),
+              if (d.createdAt == null) '' else NereusFormat.date(d.createdAt),
             ],
         ],
       ),

@@ -22,7 +22,7 @@ void main() {
         status: 'CONTACTED',
         lastContactAt: DateTime(2026, 12, 1),
       ),
-      LeadItem(id: '3', firstName: 'C', status: 'LOST'),
+      const LeadItem(id: '3', firstName: 'C', status: 'LOST'),
     ], now: now);
     expect(stats.overdue, 1);
     expect(stats.stale, 1);

@@ -319,7 +319,7 @@ class _DealCard extends ConsumerWidget {
                       if (item.assignedToName != null &&
                           item.assignedToName!.isNotEmpty) ...[
                         Tooltip(
-                          message: item.assignedToName!,
+                          message: item.assignedToName,
                           child: CircleAvatar(
                             radius: 11,
                             backgroundColor: stageColor.withValues(alpha: 0.18),

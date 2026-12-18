@@ -40,11 +40,11 @@ void main() {
   });
 
   test('el PDF del levantamiento se arma con respuestas e imágenes', () async {
-    final survey = Levantamiento(
+    final survey = const Levantamiento(
       id: 's1',
       title: 'Levantamiento Pozo Norte',
       clientName: 'Agrícola Valle del Itata SpA',
-      questions: const [
+      questions: [
         LevantamientoQuestion(
           id: 'pozo',
           label: 'Nombre del punto de captación',
