@@ -648,6 +648,7 @@ class CrmRepository {
     required String stageId,
     String? lostReasonId,
     String? lostReasonText,
+    String? overrideReason,
   }) async {
     try {
       await _dio.post<dynamic>(
@@ -658,6 +659,8 @@ class CrmRepository {
             'lost_reason_id': lostReasonId,
           if (lostReasonText != null && lostReasonText.isNotEmpty)
             'lost_reason_text': lostReasonText,
+          if (overrideReason != null && overrideReason.isNotEmpty)
+            'override_reason': overrideReason,
         },
       );
     } on Object catch (error, stack) {

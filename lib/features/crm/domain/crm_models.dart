@@ -636,7 +636,11 @@ class FollowUpItem {
     this.points = 0,
     this.value = 0,
     this.assignedToId,
+    this.stageName,
   });
+
+  /// Etapa de la oportunidad en que se creó la tarea.
+  final String? stageName;
 
   /// Columna del mini kanban: `todo`, `doing` o `done`.
   final String status;
@@ -676,6 +680,7 @@ class FollowUpItem {
       categoryId: cat is Map ? asStringOrNull(cat['id']) : asStringOrNull(cat),
       categoryName: asStringOrNull(json['category_name']),
       categoryColor: asStringOrNull(json['category_color']),
+      stageName: asStringOrNull(json['stage_name']),
       scheduledAt: asDateTime(json['start_at'] ?? json['scheduled_at']),
       endAt: asDateTime(json['end_at']),
       createdAt: asDateTime(json['created']),

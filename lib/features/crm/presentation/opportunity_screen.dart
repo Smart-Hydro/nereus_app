@@ -37,6 +37,7 @@ import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
+import 'package:nereus_app/features/crm/presentation/stage_tasks_gate.dart';
 
 part 'opportunity_header_actions.dart';
 part 'opportunity_panels.dart';
@@ -159,14 +160,15 @@ class OpportunityScreen extends ConsumerWidget {
         if (lostReasonId == null || lostReasonId.isEmpty) return;
       }
       try {
-        await ref
-            .read(crmRepositoryProvider)
-            .move(
-              id: opportunityId,
-              stageId: stageId,
-              lostReasonId: lostReasonId,
-            );
-        await reload();
+        if (!context.mounted) return;
+        final moved = await moveDealOrAsk(
+          context,
+          ref.read(crmRepositoryProvider),
+          id: opportunityId,
+          stageId: stageId,
+          lostReasonId: lostReasonId,
+        );
+        if (moved) await reload();
       } on Object catch (error) {
         if (context.mounted) showFriendlyError(context, error);
       }

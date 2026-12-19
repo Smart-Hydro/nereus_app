@@ -13,6 +13,7 @@ import 'package:nereus_app/features/crm/presentation/quote_create_dialog.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
+import 'package:nereus_app/features/crm/presentation/stage_tasks_gate.dart';
 
 const noSurveyQuoteMessage =
     'No se puede cotizar sin levantamiento. Registra el levantamiento de '
@@ -209,7 +210,16 @@ class _PassToQuoteFormState extends ConsumerState<_PassToQuoteForm> {
     final repo = ref.read(crmRepositoryProvider);
     final deal = widget.deal;
     try {
-      await repo.move(id: deal.id, stageId: widget.target.id);
+      final moved = await moveDealOrAsk(
+        context,
+        repo,
+        id: deal.id,
+        stageId: widget.target.id,
+      );
+      if (!moved) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       final notes = _notes.text.trim();
       await repo.createActivity(
         opportunityId: deal.id,
