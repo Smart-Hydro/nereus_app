@@ -75,6 +75,20 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
     );
   }
 
+  Future<void> _sendEmail(LeadItem lead) async {
+    final sent = await showSendEmailDialog(
+      context,
+      leadId: lead.id,
+      leadName: lead.name,
+      email: lead.email,
+    );
+    if (!mounted || sent != true) return;
+    refreshCrm(ref);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Correo enviado y anotado en el prospecto.')),
+    );
+  }
+
   Future<void> _changePriority(LeadItem lead, String code) async {
     setState(() => _priority = code);
     final saved = await widget.actions.setPriority(lead, code);
@@ -170,6 +184,13 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             ),
                             style: _touchButton,
                             label: const Text('Crear oportunidad'),
+                          ),
+                        if (widget.canWrite && (lead.email ?? '').isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: () => _sendEmail(lead),
+                            icon: const Icon(Icons.mail_outline, size: 16),
+                            style: _touchButton,
+                            label: const Text('Enviar correo'),
                           ),
                         OutlinedButton.icon(
                           onPressed: () => _copySummary(lead),
