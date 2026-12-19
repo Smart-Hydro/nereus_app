@@ -12,17 +12,26 @@ Future<String?> showCloseRequirementDialog(
   BuildContext context, {
   required String leadId,
   required String requirementId,
+  String? initialResult,
 }) {
   return showDialog<String>(
     context: context,
-    builder: (context) =>
-        _CloseDialog(leadId: leadId, requirementId: requirementId),
+    builder: (context) => _CloseDialog(
+      leadId: leadId,
+      requirementId: requirementId,
+      initialResult: initialResult,
+    ),
   );
 }
 
 class _CloseDialog extends ConsumerStatefulWidget {
-  const _CloseDialog({required this.leadId, required this.requirementId});
+  const _CloseDialog({
+    required this.leadId,
+    required this.requirementId,
+    this.initialResult,
+  });
 
+  final String? initialResult;
   final String leadId;
   final String requirementId;
 
@@ -32,7 +41,7 @@ class _CloseDialog extends ConsumerStatefulWidget {
 
 class _CloseDialogState extends ConsumerState<_CloseDialog> {
   final _reason = TextEditingController();
-  String? _result;
+  late String? _result = widget.initialResult;
   var _tried = false;
   var _saving = false;
   Object? _error;
@@ -106,6 +115,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _reason,
+                  autofocus: widget.initialResult != null,
                   maxLines: 3,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(

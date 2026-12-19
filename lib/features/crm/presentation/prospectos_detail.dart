@@ -112,29 +112,41 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
                     _LeadHeader(lead: lead),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Prioridad',
-                      style: Theme.of(context).textTheme.labelMedium,
+                    const SizedBox(height: 14),
+                    const Divider(height: 1),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Text(
+                          'Prioridad',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: open
+                              ? LeadPrioritySelector(
+                                  value: priority,
+                                  onChanged: (code) =>
+                                      _changePriority(lead, code),
+                                )
+                              : Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: LeadPriorityChip(priority: priority),
+                                ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 14),
                     const SizedBox(height: 6),
-                    if (open)
-                      LeadPrioritySelector(
-                        value: priority,
-                        onChanged: (code) => _changePriority(lead, code),
-                      )
-                    else
-                      LeadPriorityChip(priority: priority),
-                    const SizedBox(height: 12),
                     _NextStepCard(step: leadNextStep(lead)),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 22),
                     _cycleBar(lead, open),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     if (_openRequirement case final item?) ...[
                       _OpenRequirementCard(
                         item: item,
                         onClose: widget.canWrite
-                            ? () => _closeRequirement(lead, item)
+                            ? (result) => _closeRequirement(lead, item, result)
                             : null,
                       ),
                       const SizedBox(height: 12),
@@ -148,7 +160,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                         if (open &&
                             salesCycle(lead, history: _items).current !=
                                 SalesStep.requerimiento)
-                          FilledButton.icon(
+                          TextButton.icon(
                             onPressed: () => widget.actions.register(lead),
                             icon: const Icon(
                               KildeIcons.addNote,
@@ -162,7 +174,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             !lead.hasOpportunity &&
                             salesCycle(lead, history: _items).current !=
                                 SalesStep.oportunidad)
-                          OutlinedButton.icon(
+                          TextButton.icon(
                             onPressed: () => widget.actions.createDeal(lead),
                             icon: const Icon(
                               KildeIcons.deal,
@@ -171,7 +183,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             style: _touchButton,
                             label: const Text('Crear oportunidad'),
                           ),
-                        OutlinedButton.icon(
+                        TextButton.icon(
                           onPressed: () => _copySummary(lead),
                           icon: const Icon(
                             KildeIcons.copy,
@@ -221,12 +233,14 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
 
   Future<void> _closeRequirement(
     LeadItem lead,
-    LeadRequirementItem item,
-  ) async {
+    LeadRequirementItem item, [
+    String? initialResult,
+  ]) async {
     final result = await showCloseRequirementDialog(
       context,
       leadId: lead.id,
       requirementId: item.id,
+      initialResult: initialResult,
     );
     if (result != 'procede' || !mounted) return;
     if (lead.hasOpportunity || lead.isClosed) return;
@@ -329,53 +343,36 @@ class _NextStepCard extends StatelessWidget {
     final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
     return Semantics(
       label: 'Próximo paso: ${step.title}. ${step.body}',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: dark ? 0.14 : 0.08),
-          borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
-          border: Border.all(color: accent.withValues(alpha: 0.35)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                step.urgent ? Icons.warning_amber_rounded : Icons.flag_outlined,
-                size: 18,
-                color: accent,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'PRÓXIMO PASO',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.8,
-                        color: muted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      step.title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(step.body, style: const TextStyle(fontSize: 13)),
-                  ],
-                ),
-              ),
-            ],
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            step.urgent ? Icons.warning_amber_rounded : Icons.flag_outlined,
+            size: 18,
+            color: accent,
           ),
-        ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  step.title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  step.body,
+                  style: TextStyle(fontSize: 13, color: muted),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
