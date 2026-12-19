@@ -98,7 +98,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
             tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'Detalle'),
-              Tab(text: 'Requerimientos'),
+              Tab(text: 'Acciones'),
               Tab(text: 'Historial'),
               Tab(text: 'Rendimiento'),
               Tab(text: 'Notas'),
@@ -155,7 +155,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                               size: 18,
                             ),
                             style: _touchButton,
-                            label: const Text('Requerimiento'),
+                            label: const Text('Acción'),
                           ),
                         // La barra ya lo ofrece cuando es el paso actual.
                         if (open &&
@@ -232,7 +232,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
     if (lead.hasOpportunity || lead.isClosed) return;
     final create = await confirmAction(
       context,
-      title: 'Requerimiento cerrado',
+      title: 'Acción cerrada',
       message: '¿Quieres crear la oportunidad en el Pipeline?',
       confirmLabel: 'Crear oportunidad',
     );
@@ -305,9 +305,9 @@ String _requirementSummary(LeadItem lead) {
     if (contact.isNotEmpty) 'Contacto: $contact',
     'Estado: ${leadStatusLabel(lead.status)}',
     if (withRequirement)
-      'Requerimiento: ${lead.requirementText ?? '—'}'
+      'Acción: ${lead.requirementText ?? '—'}'
     else if (lead.requirementOutcome == 'without_requirement')
-      'Sin requerimiento: ${lead.noRequirementReason ?? '—'}',
+      'Sin acción: ${lead.noRequirementReason ?? '—'}',
     if (due != null) 'Fecha comprometida: ${NereusFormat.dateOf(due)}',
     if ((lead.requirementAssignedToName ?? '').isNotEmpty)
       'Atiende: ${lead.requirementAssignedToName}',
@@ -433,7 +433,7 @@ class _LeadHeader extends StatelessWidget {
             ),
             if (overdue)
               const StatusChip(
-                label: 'Requerimiento vencido',
+                label: 'Acción vencida',
                 tone: NereusTokens.danger,
                 icon: KildeIcons.overdue,
               ),

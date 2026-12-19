@@ -593,7 +593,7 @@ class FixtureCrmRepository extends CrmRepository {
             LeadCalendarEvent(
               id: 'req-${lead.id}',
               type: 'requirement',
-              title: lead.requirementText ?? 'Requerimiento',
+              title: lead.requirementText ?? 'Acción',
               date: due,
               leadId: lead.id,
               leadName: lead.name,
@@ -974,6 +974,7 @@ class FixtureCrmRepository extends CrmRepository {
       leadId: leadId,
       pointsCount: extras?.points ?? 0,
       region: extras?.region ?? '',
+      commune: extras?.commune ?? '',
       sectorId: extras?.sectorId,
       requiresSurvey: extras?.requiresSurvey ?? true,
     );
@@ -1354,9 +1355,7 @@ class FixtureCrmRepository extends CrmRepository {
       LeadRequirementItem(
         id: 'req-${++_seq}',
         outcome: outcome,
-        outcomeDisplay: withRequirement
-            ? 'Con requerimiento'
-            : 'Sin requerimiento',
+        outcomeDisplay: withRequirement ? 'Con acción' : 'Sin acción',
         channel: channel,
         channelDisplay:
             contactChannelLabels[channel] ??
@@ -2427,6 +2426,7 @@ class FixtureCrmRepository extends CrmRepository {
     return OpportunityItem(
       pointsCount: extras?.points ?? prev.pointsCount,
       region: extras?.region ?? prev.region,
+      commune: extras?.commune ?? prev.commune,
       sectorId: extras != null ? extras.sectorId : prev.sectorId,
       requiresSurvey: extras?.requiresSurvey ?? prev.requiresSurvey,
       id: prev.id,

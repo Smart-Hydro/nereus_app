@@ -9,7 +9,7 @@ import 'package:nereus_app/features/crm/providers/lead_records_providers.dart';
 
 const _parentLabels = {
   'lead': 'Prospecto',
-  'requirement': 'Requerimiento',
+  'requirement': 'Acción',
   'note': 'Nota',
 };
 

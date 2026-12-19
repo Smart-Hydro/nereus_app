@@ -126,17 +126,17 @@ void main() {
       await _tap(tester, find.text(lead.name).first);
       expect(find.text('Ciclo de venta'), findsOneWidget);
 
-      await _tap(tester, find.text('Cerrar requerimiento').first);
+      await _tap(tester, find.text('Cerrar acción').first);
       await _tap(
         tester,
-        find.widgetWithText(FilledButton, 'Cerrar requerimiento'),
+        find.widgetWithText(FilledButton, 'Cerrar acción'),
       );
       expect(find.text('Escribe el motivo'), findsOneWidget);
       await _tap(tester, find.widgetWithText(ChoiceChip, 'No procede'));
       await tester.enterText(find.byType(TextField).last, 'Sin presupuesto');
       await _tap(
         tester,
-        find.widgetWithText(FilledButton, 'Cerrar requerimiento'),
+        find.widgetWithText(FilledButton, 'Cerrar acción'),
       );
       final history = await repo.leadRequirements('lead-1');
       expect(history.items.first.closeResult, 'no_procede');

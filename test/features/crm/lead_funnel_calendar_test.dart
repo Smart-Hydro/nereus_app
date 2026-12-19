@@ -28,7 +28,7 @@ void main() {
       expect(stages.map((s) => s.label).toList(), [
         'Prospectos',
         'Contactados',
-        'Con requerimiento',
+        'Con acción',
         'Con oportunidad',
         'Cotizados',
         'Ganados',

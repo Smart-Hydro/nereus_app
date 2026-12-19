@@ -5,6 +5,7 @@ import 'package:nereus_app/core/theme/breakpoints.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/core/widgets/form_fields.dart';
+import 'package:nereus_app/features/crm/domain/commune_options.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/presentation/job_title_field.dart';
@@ -107,6 +108,15 @@ class _LeadFormState extends ConsumerState<LeadForm> {
       setState(() => _error = 'Indica quién refirió el contacto.');
       return;
     }
+    final commune = checkedCommune(
+      communesOfLeadRegion(_region),
+      _commune.text,
+      saved: widget.initial?.commune ?? '',
+    );
+    if (commune == null) {
+      setState(() => _error = 'Elige una comuna de la región seleccionada.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -135,7 +145,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           sourceId: _sourceId,
           links: links,
           region: _region,
-          commune: _commune.text.trim(),
+          commune: commune,
         );
       } else {
         await repo.updateLead(
@@ -150,7 +160,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           sourceId: _sourceId,
           links: links,
           region: _region,
-          commune: _commune.text.trim(),
+          commune: commune,
         );
       }
       if (mounted) Navigator.pop(context, true);
@@ -261,12 +271,6 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           communeError: _fieldError('commune'),
           onRegion: (code) => setState(() => _region = code),
         ),
-        LeadSourceField(
-          value: _sourceId,
-          canCreate: _canCreateSource,
-          onChanged: (id) => setState(() => _sourceId = id),
-        ),
-        const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           isExpanded: true,
           // This Flutter SDK still reads `value` on DropdownButtonFormField.
@@ -279,6 +283,11 @@ class _LeadFormState extends ConsumerState<LeadForm> {
               DropdownMenuItem(value: entry.key, child: Text(entry.value)),
           ],
           onChanged: (value) => setState(() => _origin = value ?? ''),
+        ),
+        LeadSourceField(
+          value: _sourceId,
+          canCreate: _canCreateSource,
+          onChanged: (id) => setState(() => _sourceId = id),
         ),
         if (_origin == referralOrigin) ...[
           CompanyField(

@@ -79,6 +79,9 @@ void main() {
     await tester.tap(find.byTooltip('Editar prospecto'));
     await tester.pumpAndSettle();
 
+    // El formulario es largo: las notas quedan al final.
+    await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+    await tester.pumpAndSettle();
     expect(find.text('Llamar después de cosecha'), findsOneWidget);
   });
 
@@ -185,10 +188,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Acciones del prospecto').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Registrar requerimiento'));
+    await tester.tap(find.text('Registrar acción'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Requerimiento'),
+      find.widgetWithText(TextField, 'Acción'),
       'Telemetría en 3 pozos',
     );
     await tester.tap(find.text('Yo'));

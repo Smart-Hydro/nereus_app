@@ -252,9 +252,9 @@ void main() {
     final repo = await _pump(tester);
     await _tap(tester, find.text(_andres));
     await _expectRefresh(repo, () async {
-      await _tap(tester, find.text('Registrar requerimiento'));
+      await _tap(tester, find.text('Registrar acción'));
       await tester.enterText(
-        find.widgetWithText(TextField, 'Requerimiento'),
+        find.widgetWithText(TextField, 'Acción'),
         'Cambio de sensor',
       );
       await _tap(tester, find.text('Guardar'));
@@ -279,7 +279,7 @@ void main() {
   testWidgets('mover en el kanban refresca todo', (tester) async {
     final repo = await _pump(tester);
     await _expectRefresh(repo, () async {
-      await _menu(tester, _andres, 'Registrar sin requerimiento');
+      await _menu(tester, _andres, 'Registrar sin acción');
       await tester.enterText(
         find.widgetWithText(TextField, 'Motivo'),
         'Sin presupuesto',

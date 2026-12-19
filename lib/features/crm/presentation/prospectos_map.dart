@@ -75,10 +75,10 @@ class ProspectosMapView extends ConsumerWidget {
       emptyText: 'No hay prospectos con región en este rango.',
       detail: (row) =>
           '${row.prospects} prospectos · ${row.withRequirement} con '
-          'requerimiento · ${row.withOpportunity} con oportunidad · '
+          'acción · ${row.withOpportunity} con oportunidad · '
           '${row.won} ganados',
       rowDetail: (row) =>
-          '${row.withRequirement} con requerimiento · '
+          '${row.withRequirement} con acción · '
           '${row.withOpportunity} con oportunidad · ${row.won} ganados',
       onOpen: (row) => showIndicatorGroupPanel(
         context,

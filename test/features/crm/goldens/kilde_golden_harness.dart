@@ -8,6 +8,7 @@ import 'package:golden_toolkit/golden_toolkit.dart';
 import 'package:nereus_app/core/cache/read_cache.dart';
 import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
+import 'package:nereus_app/features/crm/domain/lead_board.dart';
 import 'package:nereus_app/features/auth/domain/session_models.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/data/fixture_crm_repository.dart';
@@ -32,6 +33,9 @@ Future<void> expectKildeGolden(
   // Los desbordes de layout que hoy existen quedan a la vista en la imagen del
   // golden (franja amarilla) en vez de romper el test; se corrigen en los PR de
   // UI y el golden se regenera. Cualquier otro error sigue fallando.
+  // Los goldens se generaron el 18-12-2026: el reloj queda fijo en ese día.
+  leadClock = () => DateTime(2026, 12, 18, 12);
+  addTearDown(() => leadClock = DateTime.now);
   final previous = FlutterError.onError;
   FlutterError.onError = (details) {
     if (details.exceptionAsString().contains('overflowed')) return;

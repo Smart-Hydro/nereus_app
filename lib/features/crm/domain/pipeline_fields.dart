@@ -26,6 +26,7 @@ class OpportunityExtras {
   const OpportunityExtras({
     this.points = 0,
     this.region = '',
+    this.commune = '',
     this.sectorId,
     this.requiresSurvey = true,
   });
@@ -34,11 +35,13 @@ class OpportunityExtras {
   final bool requiresSurvey;
   final int points;
   final String region;
+  final String commune;
   final String? sectorId;
 
   Map<String, dynamic> toBody() => {
     'points_count': points,
     'location': region,
+    'commune': commune,
     'sector': sectorId,
     'requires_survey': requiresSurvey,
   };

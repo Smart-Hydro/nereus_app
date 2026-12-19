@@ -59,7 +59,7 @@ class _EffortListState extends State<_EffortList> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Cuenta acciones del período (requerimientos, contactos y '
+          'Cuenta las gestiones del período (acciones, contactos y '
           'actividades realizadas). No mide horas ni dinero.',
           style: TextStyle(fontSize: 11, color: muted),
         ),
@@ -105,7 +105,7 @@ class _EffortClientTile extends StatelessWidget {
       );
     final summary = [
       for (final (type, one, many) in const [
-        ('requirement', 'requerimiento', 'requerimientos'),
+        ('requirement', 'acción', 'acciones'),
         ('contact', 'contacto', 'contactos'),
         ('activity', 'actividad', 'actividades'),
       ])
@@ -190,7 +190,7 @@ class _EffortEventTile extends StatelessWidget {
     final day = _dayOf(event);
     final who = (event.assignedToName ?? '').trim();
     final typeLabel = switch (event.type) {
-      'requirement' => 'Requerimiento',
+      'requirement' => 'Acción',
       'contact' => 'Contacto',
       _ => 'Actividad',
     };

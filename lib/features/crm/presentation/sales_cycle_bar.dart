@@ -55,7 +55,7 @@ class SalesCycleBar extends ConsumerWidget {
     final deal = deals.firstOrNull;
 
     final next = switch (cycle.current) {
-      SalesStep.requerimiento => ('Registrar requerimiento', onRegister),
+      SalesStep.requerimiento => ('Registrar acción', onRegister),
       SalesStep.oportunidad => ('Crear oportunidad', onCreateDeal),
       SalesStep.cotizacion => (
         'Crear cotización',

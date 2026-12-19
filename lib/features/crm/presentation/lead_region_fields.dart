@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nereus_app/features/crm/domain/chile_regions.dart';
+import 'package:nereus_app/features/crm/domain/commune_options.dart';
+import 'package:nereus_app/features/crm/presentation/commune_field.dart';
 
 /// Región y comuna del prospecto.
 class LeadRegionFields extends StatelessWidget {
@@ -46,15 +48,19 @@ class LeadRegionFields extends StatelessWidget {
             for (final item in chileRegions)
               DropdownMenuItem(value: item.code, child: Text(item.short)),
           ],
-          onChanged: (value) => onRegion(value ?? ''),
+          onChanged: (value) {
+            final code = value ?? '';
+            // La comuna de otra región ya no corresponde.
+            final options = communesOfLeadRegion(code);
+            if (matchCommune(options, commune.text) == null) commune.clear();
+            onRegion(code);
+          },
         ),
         const SizedBox(height: 12),
-        TextField(
+        CommuneField(
           controller: commune,
-          decoration: InputDecoration(
-            labelText: 'Comuna',
-            errorText: communeError,
-          ),
+          options: communesOfLeadRegion(region),
+          errorText: communeError,
         ),
       ],
     );

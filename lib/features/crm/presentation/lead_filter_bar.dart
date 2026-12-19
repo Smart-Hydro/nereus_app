@@ -186,7 +186,7 @@ class _FilterPanelState extends State<_FilterPanel> {
                 () => _set(_f.copyWith(stale: !_f.stale)),
               ),
               _chip(
-                'Requerimiento vencido',
+                'Acción vencida',
                 _f.overdue,
                 () => _set(_f.copyWith(overdue: !_f.overdue)),
               ),
@@ -266,7 +266,7 @@ class LeadActiveFilters extends StatelessWidget {
             ),
           if (filter.overdue)
             chip(
-              'Requerimiento vencido',
+              'Acción vencida',
               () => onChanged(filter.copyWith(overdue: false)),
             ),
           TextButton(

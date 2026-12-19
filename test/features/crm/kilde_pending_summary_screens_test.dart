@@ -17,7 +17,7 @@ void main() {
         const MyPendingScreen(),
         overrides: [myPendingProvider.overrideWith((ref) async => const [])],
       );
-      expect(find.text('No tienes requerimientos pendientes'), findsOneWidget);
+      expect(find.text('No tienes acciones pendientes'), findsOneWidget);
     });
 
     testWidgets('un error ofrece Reintentar', (tester) async {
