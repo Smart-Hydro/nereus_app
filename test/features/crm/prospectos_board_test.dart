@@ -75,6 +75,10 @@ const _andres = 'Andrés Valenzuela';
 const _carmen = 'Carmen Sepúlveda';
 
 void main() {
+  // Las tarjetas ordenan y cuentan días contra hoy: se fija un día conocido.
+  setUp(() => leadClock = () => DateTime(2026, 12, 18, 12));
+  tearDown(() => leadClock = DateTime.now);
+
   test('los requerimientos cerrados tienen su propia columna', () {
     LeadItem lead({int? open, int? closed, String? outcome}) => LeadItem(
       id: 'l',

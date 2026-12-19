@@ -65,13 +65,18 @@ bool leadRequirementOverdue(LeadItem lead, {DateTime? now}) {
   if (lead.isClosed) {
     return false;
   }
-  final today = now ?? DateTime.now();
+  final today = now ?? leadClock();
   return DateTime(
     due.year,
     due.month,
     due.day,
   ).isBefore(DateTime(today.year, today.month, today.day));
 }
+
+/// Reloj de las reglas del tablero. Los tests de pantalla lo fijan para que
+/// "N días sin contacto" no cambie con el día en que corren.
+@visibleForTesting
+DateTime Function() leadClock = DateTime.now;
 
 /// Desde cuántos días sin contacto se resalta.
 const leadStaleDays = 7;
@@ -88,7 +93,7 @@ int? leadDaysWithoutContact(LeadItem lead, {DateTime? now}) {
   if (since == null) return null;
   DateTime day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
   final days = day(
-    now ?? DateTime.now(),
+    now ?? leadClock(),
   ).difference(day(since.toLocal())).inDays;
   return days < 0 ? 0 : days;
 }
