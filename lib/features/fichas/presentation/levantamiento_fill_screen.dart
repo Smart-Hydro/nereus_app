@@ -1,10 +1,14 @@
-import 'package:flutter/material.dart';
-
+import 'dart:async';
 import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:nereus_app/features/fichas/data/levantamiento_outbox.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -30,6 +34,7 @@ import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/presentation/ficha_ui.dart';
 import 'package:nereus_app/features/fichas/presentation/levantamiento_pdf_action.dart';
 import 'package:nereus_app/features/fichas/providers/fichas_provider.dart';
+import 'package:nereus_app/features/fichas/providers/levantamiento_sync.dart';
 
 part 'levantamiento_fill_widgets.dart';
 
@@ -117,10 +122,64 @@ class _LevantamientoFillScreenState
   }
 
   void _markDirty() {
+    _scheduleDraft();
     if (_dirty) return;
     _dirty = true;
     widget.onDirtyChanged?.call(true);
   }
+
+  Timer? _draftTimer;
+
+  String get _draftKey => 'lev/draft/${widget.surveyId}';
+
+  /// Guarda lo escrito en el teléfono cada vez que se detiene la edición: si
+  /// la app se cierra o el teléfono se queda sin batería, no se pierde nada.
+  void _scheduleDraft() {
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 700), _saveDraft);
+  }
+
+  Future<void> _saveDraft() async {
+    try {
+      await ref.read(readCacheProvider).putJson(_draftKey, {
+        'answers': _answers,
+        'contact': _contact.text,
+        'clientId': _clientId,
+        'savedAt': DateTime.now().toIso8601String(),
+      });
+    } on Object {
+      // El borrador es un extra: si no se puede guardar, se sigue igual.
+    }
+  }
+
+  Future<void> _clearDraft() async {
+    _draftTimer?.cancel();
+    try {
+      await ref.read(readCacheProvider).putJson(_draftKey, {'answers': null});
+    } on Object {
+      // Nada que limpiar.
+    }
+  }
+
+  /// Devuelve lo que había quedado sin guardar la última vez.
+  Future<void> _restoreDraft() async {
+    try {
+      final draft = await ref.read(readCacheProvider).getJson(_draftKey);
+      final saved = draft?['answers'];
+      if (saved is! Map || saved.isEmpty) return;
+      _answers.addAll(Map<String, Object?>.from(saved));
+      final contact = draft?['contact'];
+      if (contact is String && contact.isNotEmpty) _contact.text = contact;
+      _clientId ??= draft?['clientId'] as String?;
+      _dirty = true;
+      widget.onDirtyChanged?.call(true);
+      _restored = true;
+    } on Object {
+      // Sin borrador legible se parte de lo guardado.
+    }
+  }
+
+  var _restored = false;
 
   @override
   void initState() {
@@ -154,7 +213,18 @@ class _LevantamientoFillScreenState
       // Sin respuesta previa legible, se llena desde cero.
     }
     await _autofill();
+    await _restoreDraft();
     if (mounted) setState(() => _loaded = true);
+    if (_restored && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          showFriendlyOk(
+            context,
+            'Recuperamos lo que tenías sin guardar en este levantamiento.',
+          );
+        }
+      });
+    }
   }
 
   /// Rellena con lo que el CRM ya sabe (empresa, contacto, región, ejecutivo…)
@@ -222,6 +292,9 @@ class _LevantamientoFillScreenState
 
   @override
   void dispose() {
+    // Lo último escrito (menos de un segundo) también se guarda al salir.
+    if (_dirty && (_draftTimer?.isActive ?? false)) unawaited(_saveDraft());
+    _draftTimer?.cancel();
     _contact.dispose();
     super.dispose();
   }
@@ -577,7 +650,11 @@ class _LevantamientoFillScreenState
       final repo = ref.read(levantamientoRepositoryProvider);
       final answers = Map<String, Object?>.from(_answers);
       if (_responseId != null) {
-        await repo.updateResponse(id: _responseId!, answers: answers);
+        await repo.updateResponse(
+          id: _responseId!,
+          answers: answers,
+          clientId: clientId,
+        );
       } else {
         final saved = await repo.submit(
           surveyId: survey.id,
@@ -591,10 +668,14 @@ class _LevantamientoFillScreenState
       }
       ref.invalidate(levantamientosProvider);
       ref.invalidate(levantamientoRespuestasProvider);
+      // Sin señal quedó en el teléfono: se envía solo al volver la conexión.
+      final pending = await repo.pendingCount();
+      unawaited(ref.read(levantamientoSyncProvider.notifier).refresh());
+      final stored = pending > 0;
       // Con cliente, las respuestas también pasan a su ficha. Un prospecto no
       // tiene ficha todavía: queda guardado en la oportunidad.
       ({int applied})? result;
-      if (clientId != null) {
+      if (clientId != null && !stored) {
         final applied = await ref
             .read(fichaRepositoryProvider)
             .applyAnswers(
@@ -604,12 +685,15 @@ class _LevantamientoFillScreenState
         result = (applied: applied.applied);
         ref.invalidate(clientFichaValuesProvider(clientId));
       }
+      await _clearDraft();
       if (!mounted) return;
       _dirty = false;
       widget.onDirtyChanged?.call(false);
       showFriendlyOk(
         context,
-        result == null
+        stored
+            ? 'Guardado en el teléfono. Se enviará solo cuando haya conexión.'
+            : result == null
             ? 'Levantamiento guardado en la oportunidad.'
             : result.applied == 0
             ? 'Guardado. Completa al menos un campo para verlo en la ficha.'

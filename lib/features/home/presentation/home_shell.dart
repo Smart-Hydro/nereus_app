@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nereus_app/features/fichas/providers/levantamiento_sync.dart';
 import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/breakpoints.dart';
 import 'package:nereus_app/core/theme/glass.dart';
@@ -408,6 +409,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final breakpoint = context.breakpoint;
     final offline = ref.watch(isOfflineProvider).value ?? false;
+    final sync = ref.watch(levantamientoSyncProvider);
     final session = ref.watch(sessionProvider).value;
     final path = GoRouterState.of(context).uri.path;
     final selected = destinationIndexFor(path);
@@ -426,6 +428,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               children: [
                 const DebugOriginBanner(),
                 OfflineBanner(offline: offline),
+                PendingSyncBanner(
+                  pending: sync.pending,
+                  failed: sync.failed,
+                  syncing: sync.syncing,
+                  onSync: () =>
+                      ref.read(levantamientoSyncProvider.notifier).sync(),
+                ),
                 Expanded(
                   child: _ShellLayout(
                     breakpoint: breakpoint,

@@ -54,7 +54,7 @@ AppDatabase appDatabase(Ref ref) => AppDatabase();
 ReadCache readCache(Ref ref) {
   // driftDatabase() requires wasm worker files on web and throws ArgumentError
   // if they are omitted. Auth must not depend on that.
-  if (kIsWeb) {
+  if (kIsWeb || ref.watch(dataModeProvider) == NereusDataMode.fixture) {
     return ReadCache.memory();
   }
   try {
@@ -159,7 +159,10 @@ LevantamientoRepository levantamientoRepository(Ref ref) {
   if (ref.watch(dataModeProvider) == NereusDataMode.fixture) {
     return FixtureLevantamientoRepository(ref.watch(fixtureStoreProvider));
   }
-  return YggdraLevantamientoRepository(dio: ref.watch(dioProvider));
+  return YggdraLevantamientoRepository(
+    dio: ref.watch(dioProvider),
+    cache: ref.watch(readCacheProvider),
+  );
 }
 
 @Riverpod(keepAlive: true)
@@ -175,8 +178,15 @@ OrgRepository orgRepository(Ref ref) {
 @riverpod
 Stream<bool> isOffline(Ref ref) async* {
   final connectivity = Connectivity();
-  yield (await connectivity.checkConnectivity()).contains(ConnectivityResult.none);
-  yield* connectivity.onConnectivityChanged.map(
-    (event) => event.contains(ConnectivityResult.none),
-  );
+  try {
+    yield (await connectivity.checkConnectivity()).contains(
+      ConnectivityResult.none,
+    );
+    yield* connectivity.onConnectivityChanged.map(
+      (event) => event.contains(ConnectivityResult.none),
+    );
+  } on Object {
+    // Sin el plugin (pruebas, escritorio) se asume que hay conexión.
+    yield false;
+  }
 }
