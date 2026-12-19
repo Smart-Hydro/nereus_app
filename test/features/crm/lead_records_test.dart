@@ -126,13 +126,19 @@ void main() {
       await _tap(tester, find.text(lead.name).first);
       expect(find.text('Ciclo de venta'), findsOneWidget);
 
-      await _tap(tester, find.text('Cerrar acción').first);
+      // El resultado se elige en la tarjeta; el diálogo ya lo trae marcado.
+      await _tap(tester, find.widgetWithText(OutlinedButton, 'No procede'));
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'No procede'))
+            .selected,
+        isTrue,
+      );
       await _tap(
         tester,
         find.widgetWithText(FilledButton, 'Cerrar acción'),
       );
       expect(find.text('Escribe el motivo'), findsOneWidget);
-      await _tap(tester, find.widgetWithText(ChoiceChip, 'No procede'));
       await tester.enterText(find.byType(TextField).last, 'Sin presupuesto');
       await _tap(
         tester,

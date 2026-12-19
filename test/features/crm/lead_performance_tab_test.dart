@@ -27,7 +27,10 @@ void main() {
       ),
     );
     expect(find.text('12 días'), findsOneWidget);
-    expect(find.text('Prospección'), findsOneWidget);
+    expect(
+      find.textContaining('Estado del prospecto: Prospección'),
+      findsOneWidget,
+    );
     expect(find.text('Pendiente'), findsOneWidget);
     expect(find.text(_note), findsOneWidget);
   });
