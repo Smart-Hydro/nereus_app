@@ -61,6 +61,7 @@ import 'package:nereus_app/features/tickets/presentation/ticket_create_screen.da
 import 'package:nereus_app/features/tickets/presentation/ticket_detail_screen.dart';
 import 'package:nereus_app/features/tickets/presentation/tickets_screen.dart';
 import 'package:nereus_app/features/tour/presentation/tour_screen.dart';
+import 'package:nereus_app/features/google/google_callback_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';
@@ -112,6 +113,14 @@ GoRouter appRouter(Ref ref) {
         path: '/reset-password/:token',
         builder: (context, state) => ResetPasswordScreen(
           token: state.pathParameters['token'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/google/callback',
+        builder: (context, state) => GoogleCallbackScreen(
+          code: state.uri.queryParameters['code'],
+          state: state.uri.queryParameters['state'],
+          error: state.uri.queryParameters['error'],
         ),
       ),
       GoRoute(path: '/branch', builder: (_, __) => const BranchPickerScreen()),
