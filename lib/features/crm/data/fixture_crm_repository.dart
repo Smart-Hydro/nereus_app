@@ -12,6 +12,7 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/lead_board.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
+import 'package:nereus_app/features/crm/domain/lead_import.dart';
 import 'package:nereus_app/features/crm/domain/lead_performance.dart';
 import 'package:nereus_app/features/crm/domain/lead_calendar.dart';
 import 'package:nereus_app/features/crm/domain/lead_funnel.dart';
@@ -770,6 +771,23 @@ class FixtureCrmRepository extends CrmRepository {
 
   String? _jobTitleName(String? id) =>
       _jobTitles.where((t) => t.id == id).firstOrNull?.name;
+
+  @override
+  Future<List<int>> leadImportTemplate() async => const [80, 75, 3, 4];
+
+  @override
+  Future<LeadImportReport> importLeads({
+    required String name,
+    required List<int> bytes,
+    required bool dryRun,
+  }) async => LeadImportReport(
+    dryRun: dryRun,
+    total: 0,
+    valid: 0,
+    duplicates: 0,
+    errors: 0,
+    rows: const [],
+  );
 
   @override
   Future<LeadItem> createLead({
