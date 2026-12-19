@@ -10,6 +10,8 @@ import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/widgets/nereus_brand.dart';
+import 'package:nereus_app/features/auth/data/google_config.dart';
+import 'package:nereus_app/features/auth/presentation/google_sign_in_button.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 
 part 'login_widgets.dart';
@@ -67,6 +69,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _googleLogin(String idToken) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sessionProvider.notifier).loginWithGoogle(idToken);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error is ApiError
+            ? error.message
+            : 'No pudimos iniciar sesión con Google. Intenta de nuevo.';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     setState(() {
@@ -114,6 +136,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       onSubmit: _submit,
       onForgotPassword: () => context.go('/forgot-password'),
       onEnterDemo: _enterDemo,
+      googleButton: googleLoginEnabled
+          ? GoogleSignInButton(
+              busy: _busy,
+              onToken: _googleLogin,
+              onError: (message) {
+                if (mounted) setState(() => _error = message);
+              },
+            )
+          : null,
     );
 
     return AnimatedWaterBackdrop(
