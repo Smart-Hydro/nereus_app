@@ -22,6 +22,7 @@ import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
+import 'package:nereus_app/features/crm/presentation/lead_business_card.dart';
 import 'package:nereus_app/features/crm/presentation/calendar_panels.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_charts.dart';
 import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
