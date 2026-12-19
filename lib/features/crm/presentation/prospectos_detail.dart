@@ -381,7 +381,7 @@ class _NextStepCard extends StatelessWidget {
   }
 }
 
-/// Cabecera de la ficha: etiquetas de estado y datos de contacto con icono.
+/// Cabecera de la ficha: tarjeta de presentación del prospecto.
 class _LeadHeader extends StatelessWidget {
   const _LeadHeader({required this.lead});
 
@@ -389,63 +389,10 @@ class _LeadHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = inkOf(context);
-    final column = leadColumnOf(lead);
-    final overdue = leadRequirementOverdue(lead);
-    Widget line(IconData icon, String? value) {
-      if (value == null || value.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Row(
-          children: [
-            Icon(icon, size: 15, color: muted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: SelectableText(
-                value,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            StatusChip(
-              label: leadStatusLabel(lead.status),
-              tone: switch (lead.status) {
-                'CONVERTED' => NereusTokens.emerald,
-                'LOST' || 'ARCHIVED' => NereusTokens.danger,
-                _ => NereusTokens.hydroBlue,
-              },
-              dot: true,
-            ),
-            StatusChip(
-              label: column.label,
-              tone: _columnColors[column] ?? NereusTokens.hydroBlue,
-            ),
-            if (overdue)
-              const StatusChip(
-                label: 'Acción vencida',
-                tone: NereusTokens.danger,
-                icon: KildeIcons.overdue,
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        line(KildeIcons.job, lead.jobTitleName),
-        line(KildeIcons.company, lead.company),
-        line(KildeIcons.phone, lead.phone),
-        line(KildeIcons.mail, lead.email),
-        line(KildeIcons.origin, lead.originLabel),
-      ],
+    return LeadBusinessCard(
+      lead: lead,
+      columnTone: _columnColors[leadColumnOf(lead)] ?? NereusTokens.hydroBlue,
+      planta: lead.links.plantName,
     );
   }
 }
