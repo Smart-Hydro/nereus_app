@@ -24,7 +24,8 @@ class AuthSession {
   final List<String> enabledApps;
 
   bool get isAuthenticated => token != null && token!.isNotEmpty;
-  bool get needsBranch => isAuthenticated && branchId == null && branches.isNotEmpty;
+  bool get needsBranch =>
+      isAuthenticated && branchId == null && branches.isNotEmpty;
 
   BranchAssignment? get currentBranch {
     if (branchId == null) return null;
@@ -36,7 +37,8 @@ class AuthSession {
 
   bool get isClient {
     if (user?.isSuperuser ?? false) return false;
-    final role = currentBranch?.roleCode ??
+    final role =
+        currentBranch?.roleCode ??
         (branches.isEmpty ? 'CL' : branches.first.roleCode);
     return isClientRole(role);
   }
@@ -95,7 +97,8 @@ class Session extends _$Session {
         _live = kept;
         return kept;
       }
-      final branchId = restored.branchId ??
+      final branchId =
+          restored.branchId ??
           (profile.branches.length == 1
               ? '${profile.branches.first.branchId}'
               : null);
@@ -119,10 +122,23 @@ class Session extends _$Session {
   }
 
   Future<LoginComplete> login(String email, String password) async {
-    final login = await ref.read(authRepositoryProvider).login(
+    final login = await ref
+        .read(authRepositoryProvider)
+        .login(
           email: email,
           password: password,
         );
+    return _applyLogin(login);
+  }
+
+  Future<LoginComplete> loginWithGoogle(String idToken) async {
+    final login = await ref
+        .read(authRepositoryProvider)
+        .loginWithGoogle(idToken);
+    return _applyLogin(login);
+  }
+
+  Future<LoginComplete> _applyLogin(LoginComplete login) async {
     String? branchId;
     if (login.branches.length == 1) {
       branchId = '${login.branches.first.branchId}';

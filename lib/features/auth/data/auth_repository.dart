@@ -118,17 +118,34 @@ class AuthRepository {
           'device': 'phone',
         },
       );
-      final data = response.data ?? {};
-      final login = LoginComplete.fromJson(data);
-      _session.token = login.token;
-      try {
-        await _store.writeToken(login.token);
-        await _store.writeMode('yggdra');
-      } on Object catch (error, stack) {
-        nereusLog('AuthRepository.writeToken', error, stack);
-      }
-      await _rememberProfile(data);
-      return login;
+      return await _finishLogin(response.data ?? {});
+    } on Object catch (error, stack) {
+      throw _asApiError(error, stack);
+    }
+  }
+
+  Future<LoginComplete> _finishLogin(Map<String, dynamic> data) async {
+    final login = LoginComplete.fromJson(data);
+    _session.token = login.token;
+    try {
+      await _store.writeToken(login.token);
+      await _store.writeMode('yggdra');
+    } on Object catch (error, stack) {
+      nereusLog('AuthRepository.writeToken', error, stack);
+    }
+    await _rememberProfile(data);
+    return login;
+  }
+
+  /// Entra con el `id_token` de Google (solo cuentas del dominio, usuarios
+  /// que ya existen en Nereus).
+  Future<LoginComplete> loginWithGoogle(String idToken) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/accounts/users/google_login/',
+        data: {'id_token': idToken, 'device': 'phone'},
+      );
+      return await _finishLogin(response.data ?? {});
     } on Object catch (error, stack) {
       throw _asApiError(error, stack);
     }
