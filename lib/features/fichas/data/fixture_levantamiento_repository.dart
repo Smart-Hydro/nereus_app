@@ -9,6 +9,19 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
 
   final FixtureStore _store;
 
+  @override
+  Future<int> pendingCount() async => 0;
+
+  @override
+  Future<SyncReport> syncPending({AfterSubmit? afterSubmit}) async =>
+      const SyncReport();
+
+  @override
+  Future<void> prefetch() async {}
+
+  @override
+  Future<List<int>?> pendingFile(String url) async => null;
+
   /// Calcula lo mismo que el API: completo si tiene respuesta, cotizable si
   /// además tiene empresa y aún no hay cotización.
   Levantamiento _view(Map<String, dynamic> row) {
@@ -176,6 +189,7 @@ class FixtureLevantamientoRepository implements LevantamientoRepository {
   Future<LevantamientoRespuesta> updateResponse({
     required String id,
     required Map<String, Object?> answers,
+    String? clientId,
   }) async {
     final row = _store.responses[id];
     if (row == null) throw StateError('Respuesta no encontrada');
