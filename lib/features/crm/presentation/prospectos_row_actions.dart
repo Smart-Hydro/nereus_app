@@ -18,12 +18,12 @@ class _RowMenu extends StatelessWidget {
         if (open)
           PopupMenuItem(
             value: () => actions.register(lead),
-            child: const Text('Registrar requerimiento'),
+            child: const Text('Registrar acción'),
           ),
         if (open)
           PopupMenuItem(
             value: () => actions.register(lead, withRequirement: false),
-            child: const Text('Contacto sin requerimiento'),
+            child: const Text('Contacto sin acción'),
           ),
         if (lead.canConvert)
           PopupMenuItem(

@@ -159,8 +159,9 @@ class _LevantamientoDialogState extends ConsumerState<_LevantamientoDialog> {
                 helperText: 'Puede ser cliente o prospecto.',
                 errorText: _errors['client'],
                 onChanged: (value) => setState(() {
+                  // Elegir de nuevo la misma empresa no borra la planta.
+                  if (value?.id != _company?.id) _plantId = null;
                   _company = value;
-                  _plantId = null;
                   _errors = const {};
                 }),
               ),

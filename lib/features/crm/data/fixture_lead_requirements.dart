@@ -6,7 +6,7 @@ Map<String, List<LeadRequirementItem>> fixtureLeadRequirements() => {
     LeadRequirementItem(
       id: 'req-2',
       outcome: 'with_requirement',
-      outcomeDisplay: 'Con requerimiento',
+      outcomeDisplay: 'Con acción',
       channel: 'MEETING',
       channelDisplay: 'Reunión',
       text: 'Telemetría de nivel y caudal en 3 pozos, con alerta de freático.',
@@ -18,7 +18,7 @@ Map<String, List<LeadRequirementItem>> fixtureLeadRequirements() => {
     LeadRequirementItem(
       id: 'req-1',
       outcome: 'without_requirement',
-      outcomeDisplay: 'Sin requerimiento',
+      outcomeDisplay: 'Sin acción',
       channel: 'CALL',
       channelDisplay: 'Llamada',
       reason: 'Estaba evaluando presupuesto.',
@@ -30,7 +30,7 @@ Map<String, List<LeadRequirementItem>> fixtureLeadRequirements() => {
     LeadRequirementItem(
       id: 'req-3',
       outcome: 'without_requirement',
-      outcomeDisplay: 'Sin requerimiento',
+      outcomeDisplay: 'Sin acción',
       channel: 'CALL',
       channelDisplay: 'Llamada',
       reason: 'Solo pidió precios. El proyecto queda para el próximo año.',

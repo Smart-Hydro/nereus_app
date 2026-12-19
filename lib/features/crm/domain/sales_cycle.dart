@@ -3,7 +3,7 @@ import 'package:nereus_app/features/crm/domain/lead_requirement.dart';
 
 enum SalesStep {
   prospecto('Prospecto'),
-  requerimiento('Requerimiento'),
+  requerimiento('Acción'),
   oportunidad('Oportunidad'),
   cotizacion('Cotización'),
   aceptada('Aceptada'),

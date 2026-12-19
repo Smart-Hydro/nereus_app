@@ -62,7 +62,7 @@ void main() {
     );
   });
 
-  test('sin requerimiento no convierte y el equipo trae la agenda', () {
+  test('sin acción no convierte y el equipo trae la agenda', () {
     const blocked = LeadItem(
       id: '1',
       firstName: 'Ana',

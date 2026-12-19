@@ -394,7 +394,12 @@ void main() {
     expect(find.text('Crear cotización'), findsWidgets);
   });
 
-  Future<void> pumpForm(WidgetTester tester, {String? leadId}) async {
+  Future<ProviderContainer> pumpForm(
+    WidgetTester tester, {
+    String? leadId,
+    String? region,
+    String? commune,
+  }) async {
     final container = await pump(tester, const PipelineScreen());
     final stages = await container.read(crmRepositoryProvider).stages();
     await tester.pumpWidget(
@@ -406,18 +411,49 @@ void main() {
               stages: stages,
               clients: const [],
               initialLeadId: leadId,
+              initialRegion: region,
+              initialCommune: commune,
             ),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
+    return container;
   }
 
   testWidgets('la oportunidad de prospecto no pide cliente', (tester) async {
     await pumpForm(tester, leadId: 'lead-1');
     expect(find.text('Título'), findsOneWidget);
     expect(find.text('Cliente'), findsNothing);
+  });
+
+  testWidgets('crear una oportunidad no pide el monto estimado', (
+    tester,
+  ) async {
+    await pumpForm(tester);
+    expect(find.text('Valor estimado (CLP)'), findsNothing);
+  });
+
+  testWidgets('la oportunidad nace con la región y comuna del prospecto', (
+    tester,
+  ) async {
+    final container = await pumpForm(
+      tester,
+      leadId: 'lead-1',
+      region: 'RM',
+      commune: 'Providencia',
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'Título'), 'Desde P');
+    final repo = container.read(crmRepositoryProvider);
+    await tester.ensureVisible(find.text('Crear'));
+    await tester.tap(find.text('Crear'));
+    await tester.pumpAndSettle();
+    final created = (await repo.opportunities()).firstWhere(
+      (r) => r.title == 'Desde P',
+    );
+    expect(created.region, 'METROPOLITANA');
+    expect(created.commune, 'Providencia');
   });
 
   testWidgets('la oportunidad de cliente sí pide cliente', (tester) async {

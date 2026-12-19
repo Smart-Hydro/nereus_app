@@ -279,6 +279,7 @@ class OpportunityItem {
     this.probability = 0,
     this.pointsCount = 0,
     this.region = '',
+    this.commune = '',
     this.sectorId,
     this.requiresSurvey = true,
     this.createdAt,
@@ -297,6 +298,7 @@ class OpportunityItem {
   final DateTime? createdAt;
   final DateTime? modifiedAt;
   final String region;
+  final String commune;
   final String? sectorId;
   final String? stageId;
   final String? stageName;
@@ -388,6 +390,7 @@ class OpportunityItem {
       pointsCount: asInt(json['points_count']),
       requiresSurvey: json['requires_survey'] != false,
       region: asString(json['location']),
+      commune: asString(json['commune']),
       sectorId: asStringOrNull(json['sector']),
       createdAt: asDateTime(json['created']),
       modifiedAt: asDateTime(json['modified']),

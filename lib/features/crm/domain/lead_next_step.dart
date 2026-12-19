@@ -38,7 +38,7 @@ LeadNextStep leadNextStep(LeadItem lead, {DateTime? now}) {
   }
   if (leadRequirementOverdue(lead, now: now)) {
     return const LeadNextStep(
-      title: 'Requerimiento vencido',
+      title: 'Acción vencida',
       body: 'Contacta de nuevo y reprograma la fecha comprometida.',
       urgent: true,
     );
@@ -50,13 +50,13 @@ LeadNextStep leadNextStep(LeadItem lead, {DateTime? now}) {
         title: due == null
             ? 'Define una fecha y prepara la propuesta'
             : 'Prepara la propuesta antes del ${_dmy(due)}',
-        body: 'Crea la oportunidad para llevar el requerimiento al Pipeline.',
+        body: 'Crea la oportunidad para llevar la acción al Pipeline.',
       );
     case 'without_requirement':
       return const LeadNextStep(
         title: 'Agenda un nuevo contacto',
         body:
-            'Sin requerimiento por ahora. Registra el siguiente contacto '
+            'Sin acción por ahora. Registra el siguiente contacto '
             'cuando haya novedades.',
       );
     default:
@@ -65,11 +65,11 @@ LeadNextStep leadNextStep(LeadItem lead, {DateTime? now}) {
           title: 'Haz el primer contacto',
           body:
               'Registra la llamada, correo o reunión y confirma si hay '
-              'requerimiento.',
+              'acción.',
         );
       }
       return const LeadNextStep(
-        title: 'Confirma si hay requerimiento',
+        title: 'Confirma si hay acción',
         body: 'Registra un contacto con el resultado.',
       );
   }

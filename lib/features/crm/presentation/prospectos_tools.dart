@@ -15,10 +15,11 @@ Future<void> _showProspectosHelp(BuildContext context) {
               title: 'Columnas',
               body:
                   'No contactado: aún no hay un contacto registrado. '
-                  'Con requerimiento: el último requerimiento confirmó una necesidad. '
-                  'Sin requerimiento: hubo contacto, pero por ahora no hay necesidad. '
-                  'Convertido a oportunidad: tiene oportunidad abierta o ya es cliente. '
-                  'Perdido/Archivado: cerrado sin avanzar.',
+                  'Sin acción: hubo contacto, pero por ahora no hay necesidad. '
+                  'Oportunidad: tiene oportunidad abierta o ya es cliente. '
+                  'Acción activa: la última acción confirmó una necesidad. '
+                  'Acciones cerradas: la acción se cerró y espera retroalimentación. '
+                  'Archivar: cerrado sin avanzar.',
             ),
             _HelpItem(
               title: 'Estados',

@@ -100,4 +100,25 @@ void main() {
     expect(find.text('Elige la planta.'), findsOneWidget);
     expect((await repo.list()).length, before);
   });
+
+  testWidgets('con varias plantas, la elegida se guarda sin avisos', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    await tester.tap(find.text('Nuevo levantamiento').first);
+    await tester.pumpAndSettle();
+    await chooseCompany(tester, 'Agrícola Santa Rosa SpA');
+    await tester.tap(find.text('Planta *'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Planta Itata').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Elige la planta.'), findsNothing);
+    await tester.tap(find.text('Crear levantamiento'));
+    await tester.pumpAndSettle();
+    expect(find.text('Elige la planta.'), findsNothing);
+    expect(find.text('formulario'), findsOneWidget);
+    final rows = await container.read(levantamientoRepositoryProvider).list();
+    expect(rows.any((r) => r.plantName != null), isTrue);
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

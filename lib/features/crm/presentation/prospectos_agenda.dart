@@ -101,7 +101,7 @@ class _AgendaRow extends StatelessWidget {
 
   static String _typeLabel(String type) => switch (type) {
     'contact' => 'contacto',
-    'requirement' => 'requerimiento',
+    'requirement' => 'acción',
     'survey' => 'levantamiento',
     'close' => 'cierre estimado',
     _ => 'actividad',
@@ -136,7 +136,7 @@ class _LeadRequirements extends ConsumerWidget {
       isLoading: events.isLoading && !events.hasValue,
       hasError: events.hasError && !events.hasValue,
       isEmpty: requirements.isEmpty,
-      emptyMessage: 'Sin requerimientos programados para este prospecto.',
+      emptyMessage: 'Sin acciones programadas para este prospecto.',
       errorMessage: userFacingErrorMessage(events.error ?? 'Error'),
       isNetworkError: isNetworkFailure(events.error ?? 'Error'),
       onRetry: () => ref.invalidate(calendarEventsProvider),

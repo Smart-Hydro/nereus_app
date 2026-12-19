@@ -17,7 +17,7 @@ class _OpenRequirementCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Requerimiento abierto',
+              'Acción abierta',
               style: Theme.of(context).textTheme.labelMedium,
             ),
             if (item.text.isNotEmpty) Text(item.text),
@@ -26,7 +26,7 @@ class _OpenRequirementCard extends StatelessWidget {
                 onPressed: onClose,
                 icon: const Icon(Icons.task_alt, size: 16),
                 style: _touchButton,
-                label: const Text('Cerrar requerimiento'),
+                label: const Text('Cerrar acción'),
               ),
           ],
         ),
@@ -90,8 +90,8 @@ class _TimelineEntry extends StatelessWidget {
                 item.outcomeDisplay.isNotEmpty
                     ? item.outcomeDisplay
                     : withRequirement
-                    ? 'Con requerimiento'
-                    : 'Sin requerimiento',
+                    ? 'Con acción'
+                    : 'Sin acción',
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               if (body.isNotEmpty) Text(body),

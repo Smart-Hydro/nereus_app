@@ -54,8 +54,8 @@ class _BoardCard extends StatelessWidget {
             child: Text(switch (target) {
               LeadColumn.converted => 'Crear oportunidad',
               LeadColumn.lost => 'Marcar como perdido',
-              LeadColumn.withRequirement => 'Registrar con requerimiento',
-              LeadColumn.withoutRequirement => 'Registrar sin requerimiento',
+              LeadColumn.withRequirement => 'Registrar con acción',
+              LeadColumn.withoutRequirement => 'Registrar sin acción',
               _ => 'Registrar ${target.label.toLowerCase()}',
             }),
           ),
@@ -63,12 +63,12 @@ class _BoardCard extends StatelessWidget {
             column == LeadColumn.closedRequirement)
           PopupMenuItem(
             value: () => actions.register(lead),
-            child: const Text('Requerimiento'),
+            child: const Text('Acción'),
           ),
         if (column == LeadColumn.withoutRequirement)
           PopupMenuItem(
             value: () => actions.register(lead, withRequirement: false),
-            child: const Text('Contacto sin requerimiento'),
+            child: const Text('Contacto sin acción'),
           ),
         if (lead.status == 'NEW' && targets.isNotEmpty)
           PopupMenuItem(

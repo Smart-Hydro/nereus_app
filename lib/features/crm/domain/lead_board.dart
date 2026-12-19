@@ -5,11 +5,11 @@ import 'package:nereus_app/features/crm/domain/crm_models.dart';
 /// Columnas del tablero de prospectos.
 enum LeadColumn {
   notContacted('No contactado'),
-  withRequirement('Requerimiento activo'),
-  closedRequirement('Requerimientos cerrados'),
-  withoutRequirement('Sin requerimiento'),
-  converted('Convertido a oportunidad'),
-  lost('Perdido/Archivado');
+  withoutRequirement('Sin acción'),
+  converted('Oportunidad'),
+  withRequirement('Acción activa'),
+  closedRequirement('Acciones cerradas'),
+  lost('Archivar');
 
   const LeadColumn(this.label);
 
@@ -65,13 +65,18 @@ bool leadRequirementOverdue(LeadItem lead, {DateTime? now}) {
   if (lead.isClosed) {
     return false;
   }
-  final today = now ?? DateTime.now();
+  final today = now ?? leadClock();
   return DateTime(
     due.year,
     due.month,
     due.day,
   ).isBefore(DateTime(today.year, today.month, today.day));
 }
+
+/// Reloj de las reglas del tablero. Los tests de pantalla lo fijan para que
+/// "N días sin contacto" no cambie con el día en que corren.
+@visibleForTesting
+DateTime Function() leadClock = DateTime.now;
 
 /// Desde cuántos días sin contacto se resalta.
 const leadStaleDays = 7;
@@ -88,7 +93,7 @@ int? leadDaysWithoutContact(LeadItem lead, {DateTime? now}) {
   if (since == null) return null;
   DateTime day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
   final days = day(
-    now ?? DateTime.now(),
+    now ?? leadClock(),
   ).difference(day(since.toLocal())).inDays;
   return days < 0 ? 0 : days;
 }
@@ -104,16 +109,16 @@ String leadInitials(String name) {
 /// dice tal cual; si no hay dato, null.
 String? leadLastRequirementLabel(LeadItem lead) {
   final detail = lead.requirementOutcome == 'without_requirement'
-      ? 'sin requerimiento'
+      ? 'sin acción'
       : contactChannelLabels[lead.lastContactChannel] ??
             lead.lastContactChannelName;
-  return detail == null ? null : 'Último requerimiento: $detail';
+  return detail == null ? null : 'Última acción: $detail';
 }
 
 /// Fecha del último registro para tabla y CSV (vacío si no hay dato).
 String leadLastRequirementValue(LeadItem lead) => [
   if (lead.lastContactAt != null) NereusFormat.date(lead.lastContactAt),
-  if (lead.requirementOutcome == 'without_requirement') 'sin requerimiento',
+  if (lead.requirementOutcome == 'without_requirement') 'sin acción',
 ].join(' · ');
 
 const contactChannelLabels = <String, String>{

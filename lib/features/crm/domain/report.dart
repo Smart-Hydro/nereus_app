@@ -50,8 +50,8 @@ class Report {
 String _day(DateTime? d) => d == null ? '' : NereusFormat.date(d);
 
 String _outcomeLabel(String? outcome) => switch (outcome) {
-  'with_requirement' => 'Con requerimiento',
-  'without_requirement' => 'Sin requerimiento',
+  'with_requirement' => 'Con acción',
+  'without_requirement' => 'Sin acción',
   _ => 'No contactado',
 };
 
@@ -66,10 +66,10 @@ ReportSheet leadsSheet(List<LeadItem> leads) => ReportSheet(
     'Teléfono',
     'Estado',
     'Prioridad',
-    'Requerimiento',
-    'Fecha del requerimiento',
+    'Acción',
+    'Fecha de la acción',
     'Responsable',
-    'Último requerimiento',
+    'Última acción',
     'Último contacto',
     'Fecha de creación',
   ],
@@ -203,8 +203,8 @@ Report indicatorsReport(
             else
               double.parse(conversion.toStringAsFixed(1)),
           ],
-          ['Requerimientos abiertos', indicators.openRequirements.length],
-          ['Requerimientos vencidos', indicators.overdueCount],
+          ['Acciones abiertas', indicators.openRequirements.length],
+          ['Acciones vencidas', indicators.overdueCount],
         ],
       ),
       ReportSheet(
