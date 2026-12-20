@@ -52,158 +52,129 @@ class LeadBusinessCard extends StatelessWidget {
       if (where.isNotEmpty) where,
     ].join(' · ');
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            columnTone.withValues(alpha: 0.10),
-            theme.colorScheme.surface,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Initials(name: lead.name, tone: columnTone),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lead.name,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (jobAndCompany.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        jobAndCompany,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  if (place.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        children: [
+                          Icon(
+                            KildeIcons.origin,
+                            size: 14,
+                            color: muted,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              place,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ColoredBox(color: columnTone, child: const SizedBox(width: 5)),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _Initials(name: lead.name, tone: columnTone),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  lead.name,
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                if (jobAndCompany.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Text(
-                                      jobAndCompany,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(color: muted),
-                                    ),
-                                  ),
-                                if (place.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 6),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          KildeIcons.origin,
-                                          size: 14,
-                                          color: muted,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            place,
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(color: muted),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          StatusChip(
-                            label: leadStatusLabel(lead.status),
-                            tone: switch (lead.status) {
-                              'CONVERTED' => NereusTokens.emerald,
-                              'LOST' || 'ARCHIVED' => NereusTokens.danger,
-                              _ => NereusTokens.hydroBlue,
-                            },
-                            dot: true,
-                          ),
-                          StatusChip(label: column.label, tone: columnTone),
-                          if (overdue)
-                            const StatusChip(
-                              label: 'Acción vencida',
-                              tone: NereusTokens.danger,
-                              icon: KildeIcons.overdue,
-                            ),
-                        ],
-                      ),
-                      if ((lead.phone ?? '').isNotEmpty ||
-                          (lead.email ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Divider(height: 1, color: theme.dividerColor),
-                        const SizedBox(height: 6),
-                        if ((lead.phone ?? '').isNotEmpty)
-                          _ContactRow(
-                            icon: KildeIcons.phone,
-                            value: lead.phone!,
-                            actionIcon: KildeIcons.contacted,
-                            actionLabel: 'Llamar',
-                            uri: Uri(scheme: 'tel', path: lead.phone!.trim()),
-                          ),
-                        if ((lead.email ?? '').isNotEmpty)
-                          _ContactRow(
-                            icon: KildeIcons.mail,
-                            value: lead.email!,
-                            actionIcon: KildeIcons.mail,
-                            actionLabel: 'Escribir',
-                            uri: Uri(
-                              scheme: 'mailto',
-                              path: lead.email!.trim(),
-                            ),
-                          ),
-                      ],
-                      if ((lead.originLabel ?? '').isNotEmpty ||
-                          (lead.assignedToName ?? '').isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 4,
-                          children: [
-                            if ((lead.originLabel ?? '').isNotEmpty)
-                              _Fact(
-                                icon: KildeIcons.link,
-                                text: 'Origen: ${lead.originLabel}',
-                              ),
-                            if ((lead.assignedToName ?? '').isNotEmpty)
-                              _Fact(
-                                icon: KildeIcons.owner,
-                                text: 'Atiende: ${lead.assignedToName}',
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            StatusChip(
+              label: leadStatusLabel(lead.status),
+              tone: switch (lead.status) {
+                'CONVERTED' => NereusTokens.emerald,
+                'LOST' || 'ARCHIVED' => NereusTokens.danger,
+                _ => NereusTokens.hydroBlue,
+              },
+              dot: true,
+            ),
+            StatusChip(label: column.label, tone: columnTone),
+            if (overdue)
+              const StatusChip(
+                label: 'Acción vencida',
+                tone: NereusTokens.danger,
+                icon: KildeIcons.overdue,
               ),
+          ],
+        ),
+        if ((lead.phone ?? '').isNotEmpty || (lead.email ?? '').isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Divider(height: 1, color: theme.dividerColor),
+          const SizedBox(height: 6),
+          if ((lead.phone ?? '').isNotEmpty)
+            _ContactRow(
+              icon: KildeIcons.phone,
+              value: lead.phone!,
+              actionIcon: KildeIcons.contacted,
+              actionLabel: 'Llamar',
+              uri: Uri(scheme: 'tel', path: lead.phone!.trim()),
+            ),
+          if ((lead.email ?? '').isNotEmpty)
+            _ContactRow(
+              icon: KildeIcons.mail,
+              value: lead.email!,
+              actionIcon: KildeIcons.mail,
+              actionLabel: 'Escribir',
+              uri: Uri(
+                scheme: 'mailto',
+                path: lead.email!.trim(),
+              ),
+            ),
+        ],
+        if ((lead.originLabel ?? '').isNotEmpty ||
+            (lead.assignedToName ?? '').isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              if ((lead.originLabel ?? '').isNotEmpty)
+                _Fact(
+                  icon: KildeIcons.link,
+                  text: 'Origen: ${lead.originLabel}',
+                ),
+              if ((lead.assignedToName ?? '').isNotEmpty)
+                _Fact(
+                  icon: KildeIcons.owner,
+                  text: 'Atiende: ${lead.assignedToName}',
+                ),
             ],
           ),
-        ),
-      ),
+        ],
+      ],
     );
   }
 }
@@ -222,8 +193,7 @@ class _Initials extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: tone.withValues(alpha: 0.16),
-        border: Border.all(color: tone.withValues(alpha: 0.5), width: 1.5),
+        color: tone.withValues(alpha: 0.14),
       ),
       child: Text(
         leadInitials(name),

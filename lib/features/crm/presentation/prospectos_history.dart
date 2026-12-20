@@ -1,35 +1,117 @@
 part of 'prospectos_screen.dart';
 
 /// Requerimiento abierto, destacado en la pestaña Detalle.
+/// La acción que sigue abierta: qué es, para cuándo y cómo se cierra. El
+/// resultado se elige aquí mismo; el diálogo solo pide el motivo.
 class _OpenRequirementCard extends StatelessWidget {
   const _OpenRequirementCard({required this.item, required this.onClose});
 
   final LeadRequirementItem item;
-  final VoidCallback? onClose;
+  final ValueChanged<String>? onClose;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Acción abierta',
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
-            if (item.text.isNotEmpty) Text(item.text),
-            if (onClose != null)
-              OutlinedButton.icon(
-                onPressed: onClose,
-                icon: const Icon(Icons.task_alt, size: 16),
-                style: _touchButton,
-                label: const Text('Cerrar acción'),
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final due = item.dueDate;
+    final overdue =
+        due != null &&
+        DateTime(due.year, due.month, due.day).isBefore(
+          DateTime.now().copyWith(
+            hour: 0,
+            minute: 0,
+            second: 0,
+            millisecond: 0,
+            microsecond: 0,
+          ),
+        );
+    final tone = overdue ? NereusTokens.danger : NereusTokens.hydroBlue;
+    final channel = contactChannelLabels[item.channel] ?? item.channelDisplay;
+    final meta = [
+      if (channel.isNotEmpty) channel,
+      if (item.assignedToName.isNotEmpty) 'Atiende: ${item.assignedToName}',
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: tone),
               ),
+              const SizedBox(width: 8),
+              Text(
+                'Acción abierta',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              if (due != null)
+                Text(
+                  overdue
+                      ? 'Venció el ${NereusFormat.dateOf(due)}'
+                      : 'Para el ${NereusFormat.dateOf(due)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: overdue
+                        ? NereusTokens.readable(context, NereusTokens.danger)
+                        : muted,
+                    fontWeight: overdue ? FontWeight.w700 : null,
+                  ),
+                ),
+            ],
+          ),
+          if (item.text.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(item.text, style: theme.textTheme.bodyLarge),
           ],
-        ),
+          if (meta.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              meta,
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+          ],
+          if (onClose != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () => onClose!('procede'),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    style: _touchButton,
+                    label: const Text('Procede'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => onClose!('no_procede'),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    style: _touchButton.merge(
+                      OutlinedButton.styleFrom(
+                        side: BorderSide.none,
+                        backgroundColor: NereusTokens.danger.withValues(
+                          alpha: 0.10,
+                        ),
+                        foregroundColor: NereusTokens.readable(
+                          context,
+                          NereusTokens.danger,
+                        ),
+                      ),
+                    ),
+                    label: const Text('No procede'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
