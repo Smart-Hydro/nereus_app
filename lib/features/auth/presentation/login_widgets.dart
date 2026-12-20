@@ -12,11 +12,12 @@ class _LoginStageCard extends StatelessWidget {
     required this.busy,
     required this.obscure,
     required this.error,
-    required this.showDemo,
+    required this.showPasswordForm,
+    required this.canTogglePassword,
     required this.onToggleObscure,
     required this.onSubmit,
     required this.onForgotPassword,
-    required this.onEnterDemo,
+    required this.onTogglePasswordForm,
     this.googleButton,
   });
 
@@ -26,11 +27,12 @@ class _LoginStageCard extends StatelessWidget {
   final bool busy;
   final bool obscure;
   final String? error;
-  final bool showDemo;
+  final bool showPasswordForm;
+  final bool canTogglePassword;
   final VoidCallback onToggleObscure;
   final VoidCallback onSubmit;
   final VoidCallback onForgotPassword;
-  final VoidCallback onEnterDemo;
+  final VoidCallback onTogglePasswordForm;
 
   /// "Entrar con Google"; nulo si no hay ID de cliente configurado.
   final Widget? googleButton;
@@ -120,54 +122,7 @@ class _LoginStageCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 18),
-                            TextFormField(
-                              controller: emailController,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.email],
-                              decoration: InputDecoration(
-                                labelText: 'Correo',
-                                hintText: 'Correo',
-                                fillColor: dark
-                                    ? NereusTokens.darkRaised
-                                    : Colors.white.withValues(alpha: 0.75),
-                              ),
-                              validator: (value) =>
-                                  (value == null || !value.contains('@'))
-                                  ? 'Ingresa un correo válido'
-                                  : null,
-                            ),
-                            const SizedBox(height: 10),
-                            TextFormField(
-                              controller: passwordController,
-                              obscureText: obscure,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => busy ? null : onSubmit(),
-                              autofillHints: const [AutofillHints.password],
-                              decoration: InputDecoration(
-                                labelText: 'Contraseña',
-                                hintText: 'Contraseña',
-                                fillColor: dark
-                                    ? NereusTokens.darkRaised
-                                    : Colors.white.withValues(alpha: 0.75),
-                                suffixIcon: IconButton(
-                                  tooltip: obscure
-                                      ? 'Mostrar contraseña'
-                                      : 'Ocultar contraseña',
-                                  onPressed: onToggleObscure,
-                                  icon: Icon(
-                                    obscure
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    size: 17,
-                                  ),
-                                ),
-                              ),
-                              validator: (value) =>
-                                  (value == null || value.isEmpty)
-                                  ? 'Ingresa tu contraseña'
-                                  : null,
-                            ),
+                            if (googleButton != null) googleButton!,
                             if (error != null) ...[
                               const SizedBox(height: 10),
                               Container(
@@ -190,72 +145,99 @@ class _LoginStageCard extends StatelessWidget {
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 14),
-                            FilledButton(
-                              onPressed: busy ? null : onSubmit,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: NereusTokens.hydroLime,
-                                foregroundColor: NereusTokens.navy,
-                                minimumSize: const Size.fromHeight(42),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    NereusTokens.radiusPill,
-                                  ),
+                            if (googleButton != null && canTogglePassword)
+                              TextButton(
+                                onPressed: busy ? null : onTogglePasswordForm,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: muted,
+                                ),
+                                child: Text(
+                                  showPasswordForm
+                                      ? 'Ocultar correo y contraseña'
+                                      : 'Entrar con correo y contraseña',
                                 ),
                               ),
-                              child: busy
-                                  ? const SizedBox(
-                                      height: 16,
-                                      width: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: NereusTokens.navy,
-                                      ),
-                                    )
-                                  : const Text('Entrar'),
-                            ),
-                            if (googleButton != null) ...[
-                              const SizedBox(height: 14),
-                              Row(
-                                children: [
-                                  const Expanded(child: Divider()),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                    ),
-                                    child: Text(
-                                      'o',
-                                      style: TextStyle(color: muted),
+                            if (showPasswordForm) ...[
+                              TextFormField(
+                                controller: emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [AutofillHints.email],
+                                decoration: InputDecoration(
+                                  labelText: 'Correo',
+                                  hintText: 'Correo',
+                                  fillColor: dark
+                                      ? NereusTokens.darkRaised
+                                      : Colors.white.withValues(alpha: 0.75),
+                                ),
+                                validator: (value) =>
+                                    (value == null || !value.contains('@'))
+                                    ? 'Ingresa un correo válido'
+                                    : null,
+                              ),
+                              const SizedBox(height: 10),
+                              TextFormField(
+                                controller: passwordController,
+                                obscureText: obscure,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) =>
+                                    busy ? null : onSubmit(),
+                                autofillHints: const [AutofillHints.password],
+                                decoration: InputDecoration(
+                                  labelText: 'Contraseña',
+                                  hintText: 'Contraseña',
+                                  fillColor: dark
+                                      ? NereusTokens.darkRaised
+                                      : Colors.white.withValues(alpha: 0.75),
+                                  suffixIcon: IconButton(
+                                    tooltip: obscure
+                                        ? 'Mostrar contraseña'
+                                        : 'Ocultar contraseña',
+                                    onPressed: onToggleObscure,
+                                    icon: Icon(
+                                      obscure
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      size: 17,
                                     ),
                                   ),
-                                  const Expanded(child: Divider()),
-                                ],
+                                ),
+                                validator: (value) =>
+                                    (value == null || value.isEmpty)
+                                    ? 'Ingresa tu contraseña'
+                                    : null,
                               ),
                               const SizedBox(height: 14),
-                              googleButton!,
-                            ],
-                            const SizedBox(height: 4),
-                            TextButton(
-                              onPressed: onForgotPassword,
-                              style: TextButton.styleFrom(
-                                foregroundColor: muted,
-                              ),
-                              child: const Text('¿Olvidaste tu contraseña?'),
-                            ),
-                            if (showDemo) ...[
-                              const SizedBox(height: 2),
-                              OutlinedButton(
-                                onPressed: busy ? null : onEnterDemo,
-                                style: OutlinedButton.styleFrom(
+                              FilledButton(
+                                onPressed: busy ? null : onSubmit,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: NereusTokens.hydroLime,
+                                  foregroundColor: NereusTokens.navy,
+                                  minimumSize: const Size.fromHeight(42),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(
                                       NereusTokens.radiusPill,
                                     ),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Entrar con datos de demostración',
+                                child: busy
+                                    ? const SizedBox(
+                                        height: 16,
+                                        width: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: NereusTokens.navy,
+                                        ),
+                                      )
+                                    : const Text('Entrar'),
+                              ),
+                              const SizedBox(height: 4),
+                              TextButton(
+                                onPressed: onForgotPassword,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: muted,
                                 ),
+                                child: const Text('¿Olvidaste tu contraseña?'),
                               ),
                             ],
                           ],
@@ -273,47 +255,10 @@ class _LoginStageCard extends StatelessWidget {
   }
 }
 
-/// Exact port of `nereus_smarthydro/src/routes/index.tsx` hero + `Escritorio`
-/// cards for wide desktop screens.
+/// Portada del login en pantallas anchas: marca, titular y una línea de contexto.
+/// La app es de uso interno de Smart Hydro: se entra con la cuenta de Google.
 class _SmartHydroDeskPitch extends StatelessWidget {
-  const _SmartHydroDeskPitch({
-    required this.busy,
-    required this.onOpenDemoModule,
-  });
-
-  final bool busy;
-  final ValueChanged<String> onOpenDemoModule;
-
-  static const _cards = [
-    (
-      title: 'Centro',
-      subtitle: 'Resumen vivo del día',
-      detail: 'Dispositivos, negocios, terreno y alertas en una sola vista.',
-      route: '/home',
-      icon: Icons.layers_outlined,
-    ),
-    (
-      title: 'Kilde',
-      subtitle: 'Prospectos · embudo · propuestas',
-      detail: 'El camino comercial completo hasta convertir en cliente.',
-      route: '/pipeline',
-      icon: Icons.handshake_outlined,
-    ),
-    (
-      title: 'Operaciones',
-      subtitle: 'Clientes 360 · levantamientos · activos',
-      detail: 'Ficha del cliente, formularios de terreno y equipos con serie.',
-      route: '/clients',
-      icon: Icons.explore_outlined,
-    ),
-    (
-      title: 'Dispositivos',
-      subtitle: 'Telemetría · series · alertas',
-      detail: 'Caudal, nivel, acumulado y umbrales por punto de captación.',
-      route: '/devices',
-      icon: Icons.sensors_outlined,
-    ),
-  ];
+  const _SmartHydroDeskPitch();
 
   @override
   Widget build(BuildContext context) {
@@ -352,78 +297,8 @@ class _SmartHydroDeskPitch extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'El escritorio une el flujo comercial, la operación de campo y las personas de la empresa. Entra a cualquier módulo con datos de demostración o conéctate con tu cuenta.',
+          'El escritorio une el flujo comercial, la operación de campo y las personas de la empresa. Entra con tu cuenta de Smart Hydro.',
           style: textTheme.bodyLarge?.copyWith(color: muted, fontSize: 15),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'ESCRITORIO',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 2,
-            color: muted,
-          ),
-        ),
-        const SizedBox(height: 10),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.75,
-          children: [
-            for (final card in _cards)
-              GlassCard(
-                onTap: busy ? null : () => onOpenDemoModule(card.route),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: NereusTokens.navy,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            card.icon,
-                            size: 18,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Text(
-                          'Abrir →',
-                          style: TextStyle(fontSize: 11.5, color: muted),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(card.title, style: textTheme.titleMedium),
-                    Text(
-                      card.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: muted),
-                    ),
-                    const SizedBox(height: 4),
-                    Expanded(
-                      child: Text(
-                        card.detail,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: muted),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
         ),
       ],
     );

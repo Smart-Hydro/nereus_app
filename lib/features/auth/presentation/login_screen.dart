@@ -31,6 +31,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
   bool _busy = false;
   bool _obscure = true;
+  bool _showPasswordForm = !googleLoginEnabled;
   String? _error;
 
   @override
@@ -38,35 +39,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _email.dispose();
     _password.dispose();
     super.dispose();
-  }
-
-  Future<void> _enterDemo([String? targetRoute]) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      ref.read(dataModeProvider.notifier).useFixture();
-      await ref.read(sessionProvider.future);
-      await ref
-          .read(sessionProvider.notifier)
-          .login(
-            'demo@smarthydro.app',
-            'demo',
-          );
-      if (mounted && targetRoute != null) {
-        context.go(targetRoute);
-      }
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error is ApiError
-            ? error.message
-            : 'No pudimos abrir la demostración.';
-      });
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _googleLogin(String idToken) async {
@@ -118,11 +90,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 960;
-    final showDemo =
-        kIsWeb ||
-        ref.watch(appConfigProvider).debug ||
-        ref.watch(dataModeProvider) == NereusDataMode.fixture ||
-        wide;
+    // Con Google configurado, el formulario queda detrás de un enlace y se puede
+    // quitar del todo con `--dart-define=NEREUS_PASSWORD_LOGIN=false`.
+    final canTogglePassword = googleLoginEnabled && passwordLoginEnabled;
+    final showPasswordForm = !googleLoginEnabled || _showPasswordForm;
 
     final loginStage = _LoginStageCard(
       formKey: _form,
@@ -131,11 +102,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       busy: _busy,
       obscure: _obscure,
       error: _error,
-      showDemo: showDemo,
+      showPasswordForm: showPasswordForm,
+      canTogglePassword: canTogglePassword,
       onToggleObscure: () => setState(() => _obscure = !_obscure),
       onSubmit: _submit,
       onForgotPassword: () => context.go('/forgot-password'),
-      onEnterDemo: _enterDemo,
+      onTogglePasswordForm: () =>
+          setState(() => _showPasswordForm = !_showPasswordForm),
       googleButton: googleLoginEnabled
           ? GoogleSignInButton(
               busy: _busy,
@@ -164,12 +137,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Expanded(
+                          const Expanded(
                             flex: 12,
-                            child: _SmartHydroDeskPitch(
-                              busy: _busy,
-                              onOpenDemoModule: _enterDemo,
-                            ),
+                            child: _SmartHydroDeskPitch(),
                           ),
                           const SizedBox(width: 44),
                           Expanded(

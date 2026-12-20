@@ -30,6 +30,27 @@ void main() {
     expect(find.text('Ingresa tu contraseña'), findsOneWidget);
   });
 
+  testWidgets('login no ofrece entrar con datos de demostración', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appConfigProvider.overrideWithValue(const AppConfig()),
+        ],
+        child: const TickerMode(
+          enabled: false,
+          child: MaterialApp(home: LoginScreen()),
+        ),
+      ),
+    );
+    expect(find.text('Entrar con datos de demostración'), findsNothing);
+    expect(find.text('Abrir →'), findsNothing);
+    expect(find.textContaining('Entra con tu cuenta de Smart Hydro'), findsOneWidget);
+  });
+
   testWidgets('login screen shows API errors', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
