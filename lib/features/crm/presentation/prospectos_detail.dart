@@ -85,7 +85,9 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
     if (!mounted || sent != true) return;
     refreshCrm(ref);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Correo enviado y anotado en el prospecto.')),
+      const SnackBar(
+        content: Text('Correo enviado y anotado en el prospecto.'),
+      ),
     );
   }
 
