@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/core/widgets/fluid_background.dart';
 import 'package:nereus_app/core/widgets/nereus_brand.dart';
 
 bool shouldUseGlass(BuildContext context) {
@@ -51,7 +52,9 @@ class GlassSurface extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: borderRadius,
-        child: padding == null ? child : Padding(padding: padding!, child: child),
+        child: padding == null
+            ? child
+            : Padding(padding: padding!, child: child),
       ),
     );
   }
@@ -129,7 +132,8 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
         child: SizedBox(
           height: 56,
           child: NavigationToolbar(
-            leading: leading ??
+            leading:
+                leading ??
                 (Navigator.of(context).canPop() ? const BackButton() : null),
             middle: DefaultTextStyle.merge(
               style: Theme.of(context).textTheme.titleLarge,
@@ -192,7 +196,8 @@ class GlassNavBar extends StatelessWidget {
                             color: i == selectedIndex ? scheme.primary : muted,
                           ),
                           child: i == selectedIndex
-                              ? (destinations[i].selectedIcon ?? destinations[i].icon)
+                              ? (destinations[i].selectedIcon ??
+                                    destinations[i].icon)
                               : destinations[i].icon,
                         ),
                         if (!compact || i == selectedIndex) ...[
@@ -231,10 +236,21 @@ class AnimatedWaterBackdrop extends StatefulWidget {
     super.key,
     required this.child,
     this.showWaterField = false,
+    this.ambient = false,
   });
 
   final Widget child;
   final bool showWaterField;
+
+  /// Fluido suave detrás de la app (solo en pantallas anchas). Es mucho más
+  /// tenue que en el login para no distraer de los datos.
+  final bool ambient;
+
+  /// En `flutter test` no se carga el shader: los goldens siguen estables. En
+  /// release el nombre del tipo va minificado, así que nunca coincide.
+  static bool get _inTest => WidgetsBinding.instance.runtimeType
+      .toString()
+      .contains('TestWidgetsFlutterBinding');
 
   @override
   State<AnimatedWaterBackdrop> createState() => _AnimatedWaterBackdropState();
@@ -258,11 +274,29 @@ class _AnimatedWaterBackdropState extends State<AnimatedWaterBackdrop>
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = dark ? NereusTokens.darkCanvas : NereusTokens.bg;
 
-    if (!widget.showWaterField) {
-      return ColoredBox(color: bg, child: widget.child);
-    }
-
     final reduce = MediaQuery.of(context).disableAnimations;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final fluid =
+        !AnimatedWaterBackdrop._inTest &&
+        !reduce &&
+        (widget.showWaterField || (widget.ambient && wide));
+
+    if (fluid) {
+      return FluidBackground(
+        intensity: widget.showWaterField ? 1 : 0.3,
+        fps: widget.showWaterField ? 30 : 20,
+        fallback: (child) => _basin(bg, dark, reduce, child),
+        child: widget.child,
+      );
+    }
+    return _basin(bg, dark, reduce, widget.child);
+  }
+
+  /// Fondo sin shader: color liso o la cuenca animada de siempre.
+  Widget _basin(Color bg, bool dark, bool reduce, Widget child) {
+    if (!widget.showWaterField) {
+      return ColoredBox(color: bg, child: child);
+    }
     if (reduce) {
       return ColoredBox(
         color: bg,
@@ -272,11 +306,10 @@ class _AnimatedWaterBackdropState extends State<AnimatedWaterBackdrop>
             dark: dark,
             showCenterCore: true,
           ),
-          child: widget.child,
+          child: child,
         ),
       );
     }
-
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -292,7 +325,7 @@ class _AnimatedWaterBackdropState extends State<AnimatedWaterBackdrop>
           ),
         );
       },
-      child: widget.child,
+      child: child,
     );
   }
 }

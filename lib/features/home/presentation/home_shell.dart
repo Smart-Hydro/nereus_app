@@ -423,7 +423,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       child: Focus(
         autofocus: true,
         child: AnimatedWaterBackdrop(
+          ambient: true,
           child: Scaffold(
+            backgroundColor: Colors.transparent,
             body: Column(
               children: [
                 const DebugOriginBanner(),
