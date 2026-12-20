@@ -10,6 +10,7 @@ import 'package:nereus_app/features/crm/presentation/client_po_dialog.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+import 'package:nereus_app/features/crm/presentation/stage_tasks_gate.dart';
 
 /// Etapa «Reunión técnico-comercial» de la oportunidad. Null si no existe.
 OpportunityStageItem? techMeetingStage(List<OpportunityStageItem> stages) =>
@@ -126,7 +127,10 @@ Future<bool> showPassToTechMeeting(
   );
   if (plan == null) return false;
   try {
-    await repo.move(id: deal.id, stageId: target.id);
+    if (!context.mounted ||
+        !await moveDealOrAsk(context, repo, id: deal.id, stageId: target.id)) {
+      return false;
+    }
     final when = plan.date;
     if (when != null) {
       await repo.createActivity(

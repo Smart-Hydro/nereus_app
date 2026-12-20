@@ -79,13 +79,19 @@ class SalesCycleBar extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('Ciclo de venta', style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final step in SalesStep.values)
-              _StepChip(step: step, state: cycle.states[step]!),
+            for (final (i, step) in SalesStep.values.indexed)
+              Expanded(
+                child: _StepDot(
+                  step: step,
+                  state: cycle.states[step]!,
+                  first: i == 0,
+                  last: i == SalesStep.values.length - 1,
+                ),
+              ),
           ],
         ),
         if (loading) ...[
@@ -123,53 +129,92 @@ class SalesCycleBar extends ConsumerWidget {
   }
 }
 
-class _StepChip extends StatelessWidget {
-  const _StepChip({required this.step, required this.state});
+/// Un paso del ciclo: círculo unido por una línea al anterior y al siguiente.
+/// Hecho = azul con check, actual = anillo con punto, pendiente = vacío.
+class _StepDot extends StatelessWidget {
+  const _StepDot({
+    required this.step,
+    required this.state,
+    required this.first,
+    required this.last,
+  });
 
   final SalesStep step;
   final SalesStepState state;
+  final bool first;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final tone = NereusTokens.readable(context, NereusTokens.hydroBlue);
-    final (icon, status) = switch (state) {
-      SalesStepState.done => (Icons.check_circle_rounded, 'hecho'),
-      SalesStepState.current => (Icons.radio_button_checked, 'actual'),
-      SalesStepState.pending => (Icons.radio_button_unchecked, 'pendiente'),
+    final line = NereusTokens.hairline(context);
+    final done = state == SalesStepState.done;
+    final current = state == SalesStepState.current;
+    final status = switch (state) {
+      SalesStepState.done => 'hecho',
+      SalesStepState.current => 'actual',
+      SalesStepState.pending => 'pendiente',
     };
-    final active = state != SalesStepState.pending;
+    Widget bar(bool visible, bool filled) => Expanded(
+      child: Container(
+        height: 2,
+        color: !visible
+            ? Colors.transparent
+            : filled
+            ? tone
+            : line,
+      ),
+    );
     return Semantics(
       label: '${step.label}: $status',
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(
-          color: state == SalesStepState.current
-              ? tone.withValues(alpha: 0.12)
-              : null,
-          borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
-          border: Border.all(
-            color: state == SalesStepState.current
-                ? tone
-                : NereusTokens.hairline(context),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              bar(!first, done || current),
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: done ? tone : null,
+                  border: Border.all(
+                    color: done || current ? tone : line,
+                    width: current ? 2.5 : 1.5,
+                  ),
+                ),
+                child: done
+                    ? const Icon(Icons.check, size: 14, color: Colors.white)
+                    : current
+                    ? Center(
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: tone,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+              bar(!last, done),
+            ],
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: active ? tone : null),
-            const SizedBox(width: 4),
-            Text(
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
               step.label,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: state == SalesStepState.current
-                    ? FontWeight.w700
-                    : FontWeight.w500,
+                fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+                color: current ? tone : null,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

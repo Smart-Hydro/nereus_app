@@ -14,6 +14,7 @@ import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/domain/lead_pending.dart';
 import 'package:nereus_app/features/crm/domain/weekly_summary.dart';
 import 'package:nereus_app/features/crm/domain/lead_date_range.dart';
+import 'package:nereus_app/features/crm/domain/lead_import.dart';
 import 'package:nereus_app/features/crm/domain/lead_performance.dart';
 import 'package:nereus_app/features/crm/domain/lead_requirement.dart';
 
@@ -344,6 +345,39 @@ class CrmRepository {
     }
   }
 
+  /// Plantilla Excel para importar prospectos.
+  Future<List<int>> leadImportTemplate() async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/api/crm/leads/import_template/',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Valida (`dryRun`) o importa el archivo. Los duplicados se omiten.
+  Future<LeadImportReport> importLeads({
+    required String name,
+    required List<int> bytes,
+    required bool dryRun,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/crm/leads/import/',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(bytes, filename: name),
+          'dry_run': dryRun ? 'true' : 'false',
+        }),
+      );
+      return LeadImportReport.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<LeadItem> createLead({
     String? jobTitleId,
     required String firstName,
@@ -648,6 +682,7 @@ class CrmRepository {
     required String stageId,
     String? lostReasonId,
     String? lostReasonText,
+    String? overrideReason,
   }) async {
     try {
       await _dio.post<dynamic>(
@@ -658,6 +693,8 @@ class CrmRepository {
             'lost_reason_id': lostReasonId,
           if (lostReasonText != null && lostReasonText.isNotEmpty)
             'lost_reason_text': lostReasonText,
+          if (overrideReason != null && overrideReason.isNotEmpty)
+            'override_reason': overrideReason,
         },
       );
     } on Object catch (error, stack) {

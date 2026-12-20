@@ -380,3 +380,62 @@ class _PulsingDotState extends State<_PulsingDot>
     );
   }
 }
+
+
+/// Aviso de lo que se guardó en el teléfono y todavía no llega al servidor.
+class PendingSyncBanner extends StatelessWidget {
+  const PendingSyncBanner({
+    super.key,
+    required this.pending,
+    required this.failed,
+    required this.syncing,
+    required this.onSync,
+  });
+
+  final int pending;
+  final int failed;
+  final bool syncing;
+  final VoidCallback onSync;
+
+  @override
+  Widget build(BuildContext context) {
+    if (pending <= 0) return const SizedBox.shrink();
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final line = dark ? NereusTokens.darkLine : NereusTokens.line;
+    final text = syncing
+        ? 'Enviando lo guardado en el teléfono…'
+        : failed > 0
+        ? '$pending pendiente${pending == 1 ? '' : 's'} de enviar · '
+              '$failed con error: se reintenta solo.'
+        : '$pending pendiente${pending == 1 ? '' : 's'} de enviar. '
+              'Está guardado en el teléfono.';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: NereusTokens.amber.withValues(alpha: 0.14),
+        border: Border(bottom: BorderSide(color: line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 16),
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_upload_outlined, size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: syncing ? null : onSync,
+              child: const Text('Enviar ahora'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

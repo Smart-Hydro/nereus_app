@@ -68,47 +68,51 @@ class LeadPrioritySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Una sola fila: cuatro niveles repartidos en el ancho disponible.
-    return Row(
-      children: [
-        for (final level in LeadPriority.all)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                avatar: Icon(
-                  priorityIcon(level),
-                  size: 14,
-                  color: value == level.code
-                      ? NereusTokens.readable(context, priorityTone(level))
-                      : null,
-                ),
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(level.label),
-                ),
-                // Seleccionado: texto con el tono legible de la prioridad
-                // (antes quedaba blanco sobre gris claro).
-                labelStyle: value == level.code
-                    ? TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: NereusTokens.readable(
-                          context,
-                          priorityTone(level),
-                        ),
-                      )
+    // Los cuatro niveles juntos y pegados a la izquierda, sin estirarse.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 2,
+        children: [
+          for (final level in LeadPriority.all)
+            ChoiceChip(
+              avatar: Icon(
+                priorityIcon(level),
+                size: 14,
+                color: value == level.code
+                    ? NereusTokens.readable(context, priorityTone(level))
                     : null,
-                selected: value == level.code,
-                selectedColor: priorityTone(level).withValues(alpha: 0.18),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                onSelected: (_) => onChanged(level.code),
-                tooltip: 'Prioridad ${level.label.toLowerCase()}',
               ),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(level.label),
+              ),
+              // Seleccionado: texto con el tono legible de la prioridad
+              // (antes quedaba blanco sobre gris claro).
+              labelStyle: value == level.code
+                  ? TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: NereusTokens.readable(
+                        context,
+                        priorityTone(level),
+                      ),
+                    )
+                  : null,
+              selected: value == level.code,
+              selectedColor: priorityTone(level).withValues(alpha: 0.18),
+              showCheckmark: false,
+              side: BorderSide.none,
+              backgroundColor: Colors.transparent,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              onSelected: (_) => onChanged(level.code),
+              tooltip: 'Prioridad ${level.label.toLowerCase()}',
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

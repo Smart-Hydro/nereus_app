@@ -22,6 +22,7 @@ import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
+import 'package:nereus_app/features/crm/presentation/lead_business_card.dart';
 import 'package:nereus_app/features/crm/presentation/calendar_panels.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_charts.dart';
 import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
@@ -45,6 +46,7 @@ import 'package:nereus_app/features/crm/domain/lead_filter.dart';
 import 'package:nereus_app/features/crm/domain/report.dart';
 import 'package:nereus_app/features/crm/domain/report_pdf.dart';
 import 'package:nereus_app/features/crm/domain/report_xlsx.dart';
+import 'package:nereus_app/features/crm/presentation/lead_import_dialog.dart';
 import 'package:nereus_app/features/crm/presentation/report_export.dart';
 import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
 import 'package:nereus_app/features/crm/presentation/lead_filter_bar.dart';
@@ -55,6 +57,7 @@ import 'package:nereus_app/features/crm/presentation/lead_form.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/google/send_email_dialog.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/devices/providers/devices_provider.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
@@ -173,6 +176,11 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
 
   Future<void> _reload() async => refreshCrm(ref);
 
+  Future<void> _import() async {
+    final imported = await showLeadImportDialog(context);
+    if (imported ?? false) refreshCrm(ref);
+  }
+
   Future<void> _openForm([LeadItem? row]) async {
     // El listado no trae notas, empresa ni planta: editar exige el detalle.
     LeadItem? initial;
@@ -248,6 +256,12 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                 icon: const Icon(Icons.help_outline_rounded),
               ),
               if (canWrite)
+                IconButton(
+                  tooltip: 'Importar prospectos desde Excel',
+                  onPressed: _import,
+                  icon: const Icon(Icons.upload_file_rounded),
+                ),
+              if (canWrite)
                 FilledButton.icon(
                   onPressed: _openForm,
                   icon: const Icon(Icons.add, size: 16),
@@ -303,6 +317,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                         onChanged: (range) => setState(() => _range = range),
                       ),
                       if (_view == _ProspectosView.indicators ||
+                          _view == _ProspectosView.list ||
                           _view == _ProspectosView.directory)
                         ExportButton(
                           enabled: _view == _ProspectosView.indicators
@@ -316,6 +331,12 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                             final report = _view == _ProspectosView.indicators
                                 ? indicatorsReport(
                                     LeadIndicators(inScope, now: now),
+                                    rangeLabel: label,
+                                    now: now,
+                                  )
+                                : _view == _ProspectosView.list
+                                ? leadsReport(
+                                    items,
                                     rangeLabel: label,
                                     now: now,
                                   )

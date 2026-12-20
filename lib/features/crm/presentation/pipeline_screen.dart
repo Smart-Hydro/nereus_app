@@ -47,6 +47,7 @@ import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 import 'package:nereus_app/features/crm/providers/pipeline_ui_state.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
+import 'package:nereus_app/features/crm/presentation/stage_tasks_gate.dart';
 
 export 'pipeline_columns.dart' show pipelineColumnLayout;
 
@@ -250,14 +251,15 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       if (lostReasonId == null || lostReasonId.isEmpty) return;
     }
     try {
-      await ref
-          .read(crmRepositoryProvider)
-          .move(
-            id: id,
-            stageId: stageId,
-            lostReasonId: lostReasonId,
-          );
-      await _reload();
+      if (!mounted) return;
+      final moved = await moveDealOrAsk(
+        context,
+        ref.read(crmRepositoryProvider),
+        id: id,
+        stageId: stageId,
+        lostReasonId: lostReasonId,
+      );
+      if (moved) await _reload();
     } on Object catch (error) {
       if (mounted) showFriendlyError(context, error);
     }

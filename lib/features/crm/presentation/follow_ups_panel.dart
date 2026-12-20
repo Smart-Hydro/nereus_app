@@ -98,6 +98,7 @@ class FollowUpsPanel extends StatelessWidget {
         [
           activityTypeLabel(item.activityType),
           ?item.categoryName,
+          if (item.stageName != null) 'Etapa ${item.stageName}',
           if (start != null) followUpWhen(start, item.endAt),
           if (who != null) 'Responsable $who',
         ].join(' · '),

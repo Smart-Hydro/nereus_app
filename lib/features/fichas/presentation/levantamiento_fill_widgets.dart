@@ -918,20 +918,78 @@ class _FileAnswerFieldState extends ConsumerState<_FileAnswerField> {
   void _emit() =>
       widget.onChanged(_files.isEmpty ? null : [for (final f in _files) f.url]);
 
+  /// En el teléfono las fotos se toman con la cámara o se eligen de la
+  /// galería, ya reducidas: así pesan poco y se envían rápido con mala señal.
+  bool get _native =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<List<({String name, Uint8List bytes})>> _pickImages(
+    ImageSource source,
+  ) async {
+    final picker = ImagePicker();
+    final shots = source == ImageSource.camera
+        ? [
+            ?await picker.pickImage(
+              source: source,
+              imageQuality: 80,
+              maxWidth: 1920,
+            ),
+          ]
+        : await picker.pickMultiImage(imageQuality: 80, maxWidth: 1920);
+    return [
+      for (final shot in shots)
+        (name: shot.name, bytes: await shot.readAsBytes()),
+    ];
+  }
+
+  Future<void> _choose() async {
+    if (!(_native && widget.image)) return _pick();
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(LucideIcons.camera),
+              title: const Text('Tomar foto'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(LucideIcons.images),
+              title: const Text('Elegir de la galería'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    final shots = await _pickImages(source);
+    if (shots.isEmpty || !mounted) return;
+    await _upload(shots);
+  }
+
   Future<void> _pick() async {
-    final surveyId = widget.surveyId;
-    if (surveyId == null) return;
+    if (widget.surveyId == null) return;
     final picked = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       withData: true,
       type: widget.image ? FileType.image : FileType.any,
     );
     if (picked == null || !mounted) return;
-    final withData = [
+    await _upload([
       for (final file in picked.files)
-        if (file.bytes != null) file,
-    ];
-    if (withData.isEmpty) return;
+        if (file.bytes != null) (name: file.name, bytes: file.bytes!),
+    ]);
+  }
+
+  Future<void> _upload(List<({String name, Uint8List bytes})> withData) async {
+    final surveyId = widget.surveyId;
+    if (surveyId == null || withData.isEmpty) return;
     // Cada archivo se identifica con un nombre que se escribe al subirlo.
     final names = await _askNames([for (final f in withData) f.name]);
     if (names == null || !mounted) return;
@@ -939,7 +997,7 @@ class _FileAnswerFieldState extends ConsumerState<_FileAnswerField> {
     try {
       for (var i = 0; i < withData.length; i++) {
         final file = withData[i];
-        final bytes = file.bytes!;
+        final bytes = file.bytes;
         final saved = await ref
             .read(levantamientoRepositoryProvider)
             .uploadAttachment(
@@ -1005,7 +1063,7 @@ class _FileAnswerFieldState extends ConsumerState<_FileAnswerField> {
           if (widget.enabled) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed: _busy ? null : _pick,
+              onPressed: _busy ? null : _choose,
               icon: _busy
                   ? const SizedBox(
                       width: 16,
@@ -1019,7 +1077,9 @@ class _FileAnswerFieldState extends ConsumerState<_FileAnswerField> {
                       size: 16,
                     ),
               label: Text(
-                widget.image ? 'Subir imágenes' : 'Adjuntar archivos',
+                widget.image
+                    ? (_native ? 'Tomar o elegir fotos' : 'Subir imágenes')
+                    : 'Adjuntar archivos',
               ),
             ),
           ],
@@ -1063,13 +1123,22 @@ class _FileChip extends ConsumerWidget {
             child: isImage
                 ? (bytes != null
                       ? Image.memory(bytes!, fit: BoxFit.cover)
+                      : isPendingFileUrl(url)
+                      ? const Center(child: Icon(LucideIcons.cloudUpload))
                       : Image.network(
                           src,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) =>
                               const Center(child: Icon(LucideIcons.image)),
                         ))
-                : const Center(child: Icon(LucideIcons.fileText, size: 28)),
+                : Center(
+                    child: Icon(
+                      isPendingFileUrl(url)
+                          ? LucideIcons.cloudUpload
+                          : LucideIcons.fileText,
+                      size: 28,
+                    ),
+                  ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 4, 2, 4),

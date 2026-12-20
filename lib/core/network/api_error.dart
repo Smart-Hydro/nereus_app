@@ -7,6 +7,8 @@ class ApiError implements Exception {
     this.statusCode,
     this.fields = const {},
     this.isNetwork = false,
+    this.code,
+    this.pendingTasks = const [],
   });
 
   static const genericMessage = 'No pudimos cargar los datos.';
@@ -17,6 +19,12 @@ class ApiError implements Exception {
   final int? statusCode;
   final Map<String, List<String>> fields;
   final bool isNetwork;
+
+  /// Código de negocio de la API (p. ej. `stage_tasks_pending`).
+  final String? code;
+
+  /// Descripciones de las tareas que bloquean el avance de etapa.
+  final List<String> pendingTasks;
 
   factory ApiError.fromAny(Object error, [StackTrace? stack]) {
     if (error is ApiError) return error;
@@ -32,6 +40,18 @@ class ApiError implements Exception {
     if (isClientError && data is Map) {
       // Cotizaciones Kilde: el API responde solo el estado del descuento o la
       // lista de consultas bloqueantes; se explican con palabras.
+      if (data['code'] == 'stage_tasks_pending') {
+        return ApiError(
+          message: '${data['detail']}',
+          statusCode: status,
+          code: 'stage_tasks_pending',
+          pendingTasks: [
+            for (final t
+                in (data['pending_tasks'] as List<dynamic>? ?? const []))
+              if (t is Map) '${t['description'] ?? ''}',
+          ],
+        );
+      }
       final discount = data['discount_approval_status'];
       if (discount is String && discount.isNotEmpty) {
         return ApiError(

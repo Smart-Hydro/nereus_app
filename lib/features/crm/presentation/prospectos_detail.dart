@@ -75,6 +75,22 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
     );
   }
 
+  Future<void> _sendEmail(LeadItem lead) async {
+    final sent = await showSendEmailDialog(
+      context,
+      leadId: lead.id,
+      leadName: lead.name,
+      email: lead.email,
+    );
+    if (!mounted || sent != true) return;
+    refreshCrm(ref);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Correo enviado y anotado en el prospecto.'),
+      ),
+    );
+  }
+
   Future<void> _changePriority(LeadItem lead, String code) async {
     setState(() => _priority = code);
     final saved = await widget.actions.setPriority(lead, code);
@@ -112,29 +128,41 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
                     _LeadHeader(lead: lead),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Prioridad',
-                      style: Theme.of(context).textTheme.labelMedium,
+                    const SizedBox(height: 14),
+                    const Divider(height: 1),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Text(
+                          'Prioridad',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: open
+                              ? LeadPrioritySelector(
+                                  value: priority,
+                                  onChanged: (code) =>
+                                      _changePriority(lead, code),
+                                )
+                              : Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: LeadPriorityChip(priority: priority),
+                                ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 14),
                     const SizedBox(height: 6),
-                    if (open)
-                      LeadPrioritySelector(
-                        value: priority,
-                        onChanged: (code) => _changePriority(lead, code),
-                      )
-                    else
-                      LeadPriorityChip(priority: priority),
-                    const SizedBox(height: 12),
                     _NextStepCard(step: leadNextStep(lead)),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 22),
                     _cycleBar(lead, open),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     if (_openRequirement case final item?) ...[
                       _OpenRequirementCard(
                         item: item,
                         onClose: widget.canWrite
-                            ? () => _closeRequirement(lead, item)
+                            ? (result) => _closeRequirement(lead, item, result)
                             : null,
                       ),
                       const SizedBox(height: 12),
@@ -148,7 +176,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                         if (open &&
                             salesCycle(lead, history: _items).current !=
                                 SalesStep.requerimiento)
-                          FilledButton.icon(
+                          TextButton.icon(
                             onPressed: () => widget.actions.register(lead),
                             icon: const Icon(
                               KildeIcons.addNote,
@@ -162,7 +190,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             !lead.hasOpportunity &&
                             salesCycle(lead, history: _items).current !=
                                 SalesStep.oportunidad)
-                          OutlinedButton.icon(
+                          TextButton.icon(
                             onPressed: () => widget.actions.createDeal(lead),
                             icon: const Icon(
                               KildeIcons.deal,
@@ -171,7 +199,14 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             style: _touchButton,
                             label: const Text('Crear oportunidad'),
                           ),
-                        OutlinedButton.icon(
+                        if (widget.canWrite && (lead.email ?? '').isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: () => _sendEmail(lead),
+                            icon: const Icon(Icons.mail_outline, size: 16),
+                            style: _touchButton,
+                            label: const Text('Enviar correo'),
+                          ),
+                        TextButton.icon(
                           onPressed: () => _copySummary(lead),
                           icon: const Icon(
                             KildeIcons.copy,
@@ -221,12 +256,14 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
 
   Future<void> _closeRequirement(
     LeadItem lead,
-    LeadRequirementItem item,
-  ) async {
+    LeadRequirementItem item, [
+    String? initialResult,
+  ]) async {
     final result = await showCloseRequirementDialog(
       context,
       leadId: lead.id,
       requirementId: item.id,
+      initialResult: initialResult,
     );
     if (result != 'procede' || !mounted) return;
     if (lead.hasOpportunity || lead.isClosed) return;
@@ -329,59 +366,42 @@ class _NextStepCard extends StatelessWidget {
     final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
     return Semantics(
       label: 'Próximo paso: ${step.title}. ${step.body}',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: dark ? 0.14 : 0.08),
-          borderRadius: BorderRadius.circular(NereusTokens.radiusMd),
-          border: Border.all(color: accent.withValues(alpha: 0.35)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                step.urgent ? Icons.warning_amber_rounded : Icons.flag_outlined,
-                size: 18,
-                color: accent,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'PRÓXIMO PASO',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.8,
-                        color: muted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      step.title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(step.body, style: const TextStyle(fontSize: 13)),
-                  ],
-                ),
-              ),
-            ],
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            step.urgent ? Icons.warning_amber_rounded : Icons.flag_outlined,
+            size: 18,
+            color: accent,
           ),
-        ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  step.title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  step.body,
+                  style: TextStyle(fontSize: 13, color: muted),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Cabecera de la ficha: etiquetas de estado y datos de contacto con icono.
+/// Cabecera de la ficha: tarjeta de presentación del prospecto.
 class _LeadHeader extends StatelessWidget {
   const _LeadHeader({required this.lead});
 
@@ -389,63 +409,10 @@ class _LeadHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = inkOf(context);
-    final column = leadColumnOf(lead);
-    final overdue = leadRequirementOverdue(lead);
-    Widget line(IconData icon, String? value) {
-      if (value == null || value.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Row(
-          children: [
-            Icon(icon, size: 15, color: muted),
-            const SizedBox(width: 8),
-            Expanded(
-              child: SelectableText(
-                value,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            StatusChip(
-              label: leadStatusLabel(lead.status),
-              tone: switch (lead.status) {
-                'CONVERTED' => NereusTokens.emerald,
-                'LOST' || 'ARCHIVED' => NereusTokens.danger,
-                _ => NereusTokens.hydroBlue,
-              },
-              dot: true,
-            ),
-            StatusChip(
-              label: column.label,
-              tone: _columnColors[column] ?? NereusTokens.hydroBlue,
-            ),
-            if (overdue)
-              const StatusChip(
-                label: 'Acción vencida',
-                tone: NereusTokens.danger,
-                icon: KildeIcons.overdue,
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        line(KildeIcons.job, lead.jobTitleName),
-        line(KildeIcons.company, lead.company),
-        line(KildeIcons.phone, lead.phone),
-        line(KildeIcons.mail, lead.email),
-        line(KildeIcons.origin, lead.originLabel),
-      ],
+    return LeadBusinessCard(
+      lead: lead,
+      columnTone: _columnColors[leadColumnOf(lead)] ?? NereusTokens.hydroBlue,
+      planta: lead.links.plantName,
     );
   }
 }
