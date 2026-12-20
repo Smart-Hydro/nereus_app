@@ -43,7 +43,37 @@ abstract class FichaRepository {
   });
 }
 
+/// Resultado de enviar lo que quedó guardado sin conexión.
+class SyncReport {
+  const SyncReport({this.sent = 0, this.failed = 0, this.pending = 0});
+
+  final int sent;
+
+  /// Elementos que el servidor rechazó: quedan en el teléfono con su motivo.
+  final int failed;
+
+  /// Elementos que siguen esperando (sin conexión o con error).
+  final int pending;
+}
+
+/// Se llama tras enviar una respuesta, para pasarla a la ficha del cliente.
+typedef AfterSubmit =
+    Future<void> Function(String? clientId, Map<String, Object?> answers);
+
 abstract class LevantamientoRepository {
+  /// Cuántas cosas esperan conexión para enviarse.
+  Future<int> pendingCount() async => 0;
+
+  /// Envía lo guardado sin conexión. Sin red no hace nada y no falla.
+  Future<SyncReport> syncPending({AfterSubmit? afterSubmit}) async =>
+      const SyncReport();
+
+  /// Baja al teléfono los levantamientos activos para llenarlos sin señal.
+  Future<void> prefetch() async {}
+
+  /// Bytes de un archivo que todavía no se envió (miniatura sin conexión).
+  Future<List<int>?> pendingFile(String url) async => null;
+
   Future<List<LevantamientoTemplate>> templates();
 
   Future<LevantamientoTemplate> createTemplate({
@@ -93,6 +123,7 @@ abstract class LevantamientoRepository {
   Future<LevantamientoRespuesta> updateResponse({
     required String id,
     required Map<String, Object?> answers,
+    String? clientId,
   });
 
   /// Sube una imagen o archivo de evidencia; devuelve su URL y su nombre.

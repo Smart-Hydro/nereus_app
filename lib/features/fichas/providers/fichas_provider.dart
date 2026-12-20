@@ -73,15 +73,23 @@ void invalidateFichaCache(WidgetRef ref) {
   ref.invalidate(fichaFieldsProvider);
 }
 
+/// Las plantillas base se revisan al abrir. Sin señal (terreno) no se espera:
+/// se sigue con lo que ya hay guardado en el teléfono.
+Future<void> _templatesReady(Ref ref) async {
+  final ready = ref.watch(waterTemplatesReadyProvider.future);
+  if (ref.read(isOfflineProvider).value ?? false) return;
+  await ready;
+}
+
 @Riverpod(retry: nereusNoRetry)
 Future<List<LevantamientoTemplate>> levantamientoTemplates(Ref ref) async {
-  await ref.watch(waterTemplatesReadyProvider.future);
+  await _templatesReady(ref);
   return ref.watch(levantamientoRepositoryProvider).templates();
 }
 
 @Riverpod(retry: nereusNoRetry)
 Future<List<Levantamiento>> levantamientos(Ref ref) async {
-  await ref.watch(waterTemplatesReadyProvider.future);
+  await _templatesReady(ref);
   return ref.watch(levantamientoRepositoryProvider).list();
 }
 
