@@ -8,6 +8,7 @@ import 'package:nereus_app/features/catalog/domain/journey_models.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/crm/presentation/stage_tasks_gate.dart';
 
 /// Etapa a la que se pasa desde Prospección: Levantamiento, o la siguiente
 /// visible si la sucursal la llama distinto. Null si no corresponde.
@@ -101,7 +102,16 @@ class _PassToSurveyFormState extends ConsumerState<_PassToSurveyForm> {
     final repo = ref.read(crmRepositoryProvider);
     final deal = widget.deal;
     try {
-      await repo.move(id: deal.id, stageId: widget.target.id);
+      final moved = await moveDealOrAsk(
+        context,
+        repo,
+        id: deal.id,
+        stageId: widget.target.id,
+      );
+      if (!moved) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
       final notes = _notes.text.trim();
       await repo.createActivity(
         opportunityId: deal.id,

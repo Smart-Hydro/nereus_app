@@ -1047,6 +1047,7 @@ class FixtureCrmRepository extends CrmRepository {
     required String stageId,
     String? lostReasonId,
     String? lostReasonText,
+    String? overrideReason,
   }) async {
     final index = _opportunities.indexWhere((item) => item.id == id);
     if (index < 0) return;
