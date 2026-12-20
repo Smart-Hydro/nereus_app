@@ -17,6 +17,7 @@ class _LoginStageCard extends StatelessWidget {
     required this.onSubmit,
     required this.onForgotPassword,
     required this.onEnterDemo,
+    this.googleButton,
   });
 
   final GlobalKey<FormState> formKey;
@@ -30,6 +31,9 @@ class _LoginStageCard extends StatelessWidget {
   final VoidCallback onSubmit;
   final VoidCallback onForgotPassword;
   final VoidCallback onEnterDemo;
+
+  /// "Entrar con Google"; nulo si no hay ID de cliente configurado.
+  final Widget? googleButton;
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +214,26 @@ class _LoginStageCard extends StatelessWidget {
                                     )
                                   : const Text('Entrar'),
                             ),
+                            if (googleButton != null) ...[
+                              const SizedBox(height: 14),
+                              Row(
+                                children: [
+                                  const Expanded(child: Divider()),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    child: Text(
+                                      'o',
+                                      style: TextStyle(color: muted),
+                                    ),
+                                  ),
+                                  const Expanded(child: Divider()),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              googleButton!,
+                            ],
                             const SizedBox(height: 4),
                             TextButton(
                               onPressed: onForgotPassword,

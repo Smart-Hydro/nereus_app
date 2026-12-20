@@ -104,6 +104,54 @@ void main() {
     expect(session.token, 'abc');
   });
 
+  test('google login envía el id_token y guarda la sesión', () async {
+    final store = _Store();
+    final session = SessionController();
+    final dio = Dio()
+      ..httpClientAdapter = _Adapter((options) async {
+        expect(options.path, '/api/accounts/users/google_login/');
+        expect((options.data as Map)['id_token'], 'tok');
+        return ResponseBody.fromString(
+          '{"token":"g1","user":{"id":1,"email":"a@smarthydro.cl"},"branches":[],"permissions":{"enabled_apps":[]}}',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      });
+    final login = await repo(
+      dio,
+      store: store,
+      session: session,
+    ).loginWithGoogle('tok');
+    expect(login.token, 'g1');
+    expect(store.token, 'g1');
+    expect(session.token, 'g1');
+  });
+
+  test('google login sin acceso muestra el mensaje de la API', () async {
+    final dio = Dio()
+      ..httpClientAdapter = _Adapter((options) async {
+        return ResponseBody.fromString(
+          '{"error":"Tu cuenta aún no tiene acceso a Nereus."}',
+          403,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      });
+    expect(
+      repo(dio).loginWithGoogle('tok'),
+      throwsA(
+        isA<ApiError>().having(
+          (e) => e.message,
+          'message',
+          contains('no tiene acceso'),
+        ),
+      ),
+    );
+  });
+
   test('maps 400 credentials to ApiError', () async {
     final dio = Dio()
       ..httpClientAdapter = _Adapter((options) async {
