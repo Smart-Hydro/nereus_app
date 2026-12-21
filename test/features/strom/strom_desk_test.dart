@@ -7,6 +7,8 @@ import 'package:nereus_app/features/strom/presentation/strom_chrome.dart';
 import 'package:nereus_app/features/strom/presentation/strom_dev_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/ui_prefs_fakes.dart';
+
 void main() {
   test('operaciones lists its eight screens', () {
     final labels = [
@@ -59,13 +61,15 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ShellDesktopSidebar(
-            selected: 0,
-            onSelect: (_) {},
-            session: null,
-            onLogout: () {},
+      scoped(
+        MaterialApp(
+          home: Scaffold(
+            body: ShellDesktopSidebar(
+              selected: 0,
+              onSelect: (_) {},
+              session: null,
+              onLogout: () {},
+            ),
           ),
         ),
       ),

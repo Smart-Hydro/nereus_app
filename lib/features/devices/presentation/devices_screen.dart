@@ -147,9 +147,11 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: GlassSurface(
-                      borderRadius:
-                          BorderRadius.circular(NereusTokens.radiusLg),
+                      borderRadius: BorderRadius.circular(
+                        NereusTokens.radiusLg,
+                      ),
                       child: NereusTable<DeviceItem>(
+                        tableKey: 'dispositivos',
                         rows: items,
                         onRowTap: (device) =>
                             context.go('/devices/${device.id}'),
@@ -208,21 +210,25 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                                 children: [
                                   Text(
                                     device.name,
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     device.projectName ?? device.deviceType,
-                                    style:
-                                        TextStyle(fontSize: 12, color: muted),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: muted,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                             StatusChip(
-                              label:
-                                  device.isOnline ? 'En línea' : 'Silencioso',
+                              label: device.isOnline
+                                  ? 'En línea'
+                                  : 'Silencioso',
                               tone: device.isOnline
                                   ? NereusTokens.emerald
                                   : NereusTokens.amber,

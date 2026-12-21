@@ -1,5 +1,8 @@
 part of 'prospectos_screen.dart';
 
+/// Clave del orden visual de columnas del kanban en las preferencias del usuario.
+const prospectosColumnsPrefKey = 'crm.prospectos.columns';
+
 List<LeadColumn> _columnOrder(List<String>? stored) {
   final names = {for (final c in LeadColumn.values) c.name: c};
   return <LeadColumn>{

@@ -51,24 +51,26 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen>
               controller: _tabs,
               children: [
                 CrudPage<EquipmentProfileItem>(
+                  tableKey: 'equipos-perfiles',
                   title: 'Equipos',
-                  subtitle:
-                      'Perfiles de TOOL / EQUIPMENT / IOT. La asignación es a un usuario, no a un cliente.',
+                  subtitle: 'Perfiles de TOOL / EQUIPMENT / IOT. La asignación es a un usuario, no a un cliente.',
                   value: profiles,
                   onRetry: () => ref.invalidate(equipmentProfilesProvider),
                   canWrite: canWrite,
                   createLabel: 'Perfil',
                   onCreate: canWrite
                       ? () => showEntitySheet<void>(
-                            context: context,
-                            title: 'Nuevo perfil',
-                            child: const _ProfileForm(),
-                          )
+                          context: context,
+                          title: 'Nuevo perfil',
+                          child: const _ProfileForm(),
+                        )
                       : null,
                   emptyMessage: 'No hay perfiles de equipo.',
                   rowTitle: (row) => row.productName ?? 'Equipo ${row.id}',
-                  rowSubtitle: (row) =>
-                      [row.serialNumber, row.status].whereType<String>().join(' · '),
+                  rowSubtitle: (row) => [
+                    row.serialNumber,
+                    row.status,
+                  ].whereType<String>().join(' · '),
                   columns: [
                     NereusColumn(
                       id: 'product',
@@ -128,6 +130,7 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen>
                   ),
                 ),
                 CrudPage<EquipmentAssignmentItem>(
+                  tableKey: 'equipos-asignaciones',
                   title: 'Asignaciones',
                   subtitle: 'Equipo asignado a un usuario de la sucursal',
                   value: assignments,
@@ -136,10 +139,10 @@ class _EquipmentScreenState extends ConsumerState<EquipmentScreen>
                   createLabel: 'Asignar',
                   onCreate: canWrite
                       ? () => showEntitySheet<void>(
-                            context: context,
-                            title: 'Asignar equipo',
-                            child: const _AssignmentForm(),
-                          )
+                          context: context,
+                          title: 'Asignar equipo',
+                          child: const _AssignmentForm(),
+                        )
                       : null,
                   emptyMessage: 'No hay asignaciones.',
                   rowTitle: (row) => row.productName ?? 'Equipo',
@@ -234,17 +237,20 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           error: (error, _) => Text(userFacingErrorMessage(error)),
           data: (items) {
             final filtered = items
-                .where((p) =>
-                    p.productType == 'IOT' ||
-                    p.productType == 'TOOL' ||
-                    p.productType == 'EQUIPMENT')
+                .where(
+                  (p) =>
+                      p.productType == 'IOT' ||
+                      p.productType == 'TOOL' ||
+                      p.productType == 'EQUIPMENT',
+                )
                 .toList();
             return SelectField<String>(
               label: 'Producto',
-              value: filtered.any((p) => p.id == _productId) ? _productId : null,
+              value: filtered.any((p) => p.id == _productId)
+                  ? _productId
+                  : null,
               items: filtered.map((p) => p.id).toList(),
-              itemLabel: (id) =>
-                  filtered.firstWhere((p) => p.id == id).name,
+              itemLabel: (id) => filtered.firstWhere((p) => p.id == id).name,
               onChanged: (value) => setState(() => _productId = value),
             );
           },

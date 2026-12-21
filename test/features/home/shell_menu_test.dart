@@ -6,6 +6,8 @@ import 'package:nereus_app/features/home/presentation/shell_bars.dart';
 import 'package:nereus_app/features/home/presentation/shell_sidebar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/ui_prefs_fakes.dart';
+
 void main() {
   test('Kilde sigue el flujo de venta, agrupado', () {
     const kilde = {
@@ -64,15 +66,17 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final prospectos = destinationIndexFor('/prospectos');
-    Widget menu(Key key) => MaterialApp(
-      theme: AppTheme.light(),
-      home: Scaffold(
-        body: ShellDesktopSidebar(
-          key: key,
-          selected: prospectos,
-          onSelect: (_) {},
-          session: null,
-          onLogout: () {},
+    Widget menu(Key key) => scoped(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: ShellDesktopSidebar(
+            key: key,
+            selected: prospectos,
+            onSelect: (_) {},
+            session: null,
+            onLogout: () {},
+          ),
         ),
       ),
     );
@@ -99,13 +103,15 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(
-          drawer: ShellMobileDrawer(selected: 0, onSelect: (_) {}),
-          bottomNavigationBar: ShellMobileBottomNav(
-            selected: 0,
-            onSelect: (_) {},
+      scoped(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            drawer: ShellMobileDrawer(selected: 0, onSelect: (_) {}),
+            bottomNavigationBar: ShellMobileBottomNav(
+              selected: 0,
+              onSelect: (_) {},
+            ),
           ),
         ),
       ),

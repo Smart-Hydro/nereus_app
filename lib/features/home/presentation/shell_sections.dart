@@ -1,23 +1,24 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nereus_app/features/preferences/ui_preferences_provider.dart';
 
 const stromSection = 'Strøm — Operaciones';
 
-const _prefsKey = 'shell.sections';
+/// Secciones abiertas o cerradas, por usuario: entradas "+Sección" o "-Sección".
+const _prefsKey = 'ui.shell.sections';
 
-typedef ShellSectionsBuilder =
-    Widget Function(
-      BuildContext context,
-      bool Function(String section) isOpen,
-      void Function(String section) toggle,
-    );
+typedef ShellSectionsBuilder = Widget Function(
+  BuildContext context,
+  bool Function(String section) isOpen,
+  void Function(String section) toggle,
+);
 
 /// Qué secciones del menú están abiertas. Recuerda lo que el usuario abre o
 /// cierra; la sección de la ruta actual se abre al llegar y "Hoy" parte abierta.
-class ShellSections extends StatefulWidget {
+class ShellSections extends ConsumerStatefulWidget {
   const ShellSections({
     super.key,
     required this.activeSection,
@@ -28,19 +29,23 @@ class ShellSections extends StatefulWidget {
   final ShellSectionsBuilder builder;
 
   @override
-  State<ShellSections> createState() => _ShellSectionsState();
+  ConsumerState<ShellSections> createState() => _ShellSectionsState();
 }
 
-class _ShellSectionsState extends State<ShellSections> {
+class _ShellSectionsState extends ConsumerState<ShellSections> {
   final _saved = <String, bool>{};
 
   /// El usuario cerró la sección en la que está.
   var _activeClosed = false;
 
+  bool _applied = false;
+
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _applyStored(ref.read(uiPreferencesProvider));
+    });
   }
 
   @override
@@ -49,10 +54,13 @@ class _ShellSectionsState extends State<ShellSections> {
     if (oldWidget.activeSection != widget.activeSection) _activeClosed = false;
   }
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final entries = prefs.getStringList(_prefsKey) ?? const [];
-    if (!mounted || entries.isEmpty) return;
+  /// Aplica lo guardado de esta cuenta una sola vez, cuando ya llegó.
+  void _applyStored(UiPrefsState prefs) {
+    if (_applied) return;
+    final entries = prefs.stringList(_prefsKey);
+    if (entries == null && !prefs.remoteLoaded) return;
+    _applied = true;
+    if (entries == null || entries.isEmpty) return;
     setState(() {
       for (final entry in entries) {
         final open = entry.startsWith('+');
@@ -73,16 +81,25 @@ class _ShellSectionsState extends State<ShellSections> {
       _saved[section] = open;
       if (section == widget.activeSection) _activeClosed = !open;
     });
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_prefsKey, [
+    _applied = true;
+    await ref.read(uiPreferencesProvider.notifier).set(_prefsKey, [
       for (final entry in _saved.entries)
         '${entry.value ? '+' : '-'}${entry.key}',
     ]);
   }
 
   @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, _isOpen, (section) => unawaited(_toggle(section)));
+  Widget build(BuildContext context) {
+    ref.listen<UiPrefsState>(
+      uiPreferencesProvider,
+      (_, next) => _applyStored(next),
+    );
+    return widget.builder(
+      context,
+      _isOpen,
+      (section) => unawaited(_toggle(section)),
+    );
+  }
 }
 
 /// Encabezado táctil de una sección contraíble.

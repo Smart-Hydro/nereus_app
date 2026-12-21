@@ -27,8 +27,11 @@ class CrudPage<T> extends StatefulWidget {
     this.emptyMessage = 'No hay registros.',
     this.canWrite = false,
     this.createLabel = 'Nuevo',
+    this.tableKey,
   });
 
+  /// Clave estable de la tabla para guardar sus columnas ocultas por usuario.
+  final String? tableKey;
   final String title;
   final String subtitle;
   final String? kicker;
@@ -123,10 +126,7 @@ class _CrudPageState<T> extends State<CrudPage<T>> {
                 final rows = q.isEmpty
                     ? items
                     : items.where((row) {
-                        return widget
-                                .rowTitle(row)
-                                .toLowerCase()
-                                .contains(q) ||
+                        return widget.rowTitle(row).toLowerCase().contains(q) ||
                             widget.rowSubtitle(row).toLowerCase().contains(q);
                       }).toList();
                 if (rows.isEmpty) {
@@ -143,11 +143,13 @@ class _CrudPageState<T> extends State<CrudPage<T>> {
                     ? Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         child: GlassSurface(
-                          borderRadius:
-                              BorderRadius.circular(NereusTokens.radiusLg),
+                          borderRadius: BorderRadius.circular(
+                            NereusTokens.radiusLg,
+                          ),
                           child: NereusTable<T>(
                             columns: widget.columns,
                             rows: rows,
+                            tableKey: widget.tableKey,
                             selected: _selected,
                             onRowTap: (row) {
                               setState(() => _selected = row);
@@ -203,7 +205,10 @@ class _CrudPageState<T> extends State<CrudPage<T>> {
                                 const SizedBox(width: 8),
                                 Text(
                                   'Abrir →',
-                                  style: TextStyle(fontSize: 11.5, color: muted),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: muted,
+                                  ),
                                 ),
                               ],
                             ),
