@@ -10,6 +10,7 @@ import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/presentation/deal_to_quote.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_survey_panel.dart';
+import 'package:nereus_app/features/crm/presentation/survey_plant_ask.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/fichas/domain/ficha_models.dart';
 import 'package:nereus_app/features/fichas/presentation/levantamiento_pdf_action.dart';
@@ -44,14 +45,20 @@ class DealSurveyPanel extends ConsumerWidget {
     int number = 1,
   }) async {
     try {
-      final id = await ref
-          .read(crmRepositoryProvider)
-          .openLevantamiento(
-            opportunityId: deal.id,
-            title: number <= 1
-                ? 'Levantamiento ${deal.title}'
-                : 'Levantamiento ${deal.title} · Punto $number',
-          );
+      final id = await openWithPlantAsk<String>(
+        context,
+        clientId: deal.clientId,
+        open: (plantId) => ref
+            .read(crmRepositoryProvider)
+            .openLevantamiento(
+              opportunityId: deal.id,
+              title: number <= 1
+                  ? 'Levantamiento ${deal.title}'
+                  : 'Levantamiento ${deal.title} · Punto $number',
+              plantId: plantId,
+            ),
+      );
+      if (id == null) return;
       ref.invalidate(levantamientosProvider);
       await onChanged();
       if (context.mounted) await _open(context, id);

@@ -15,6 +15,7 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/presentation/catalog_names_tab.dart';
 import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_sources_tab.dart';
+import 'package:nereus_app/features/crm/presentation/kilde_access_requests.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_indicators_view.dart';
 import 'package:nereus_app/features/crm/presentation/my_day_section.dart';
 import 'package:nereus_app/features/crm/presentation/rfi_actions.dart';
@@ -23,6 +24,7 @@ import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
+import 'package:nereus_app/features/crm/presentation/sales_routes_ui.dart';
 
 String _rfiHistoryLine(KildeRfiAnswer item) {
   final who = item.answeredBy;
@@ -118,6 +120,8 @@ class KildeTeamScreen extends ConsumerWidget {
             title: 'Equipo',
             subtitle: 'Embudo, atrasos y próxima acción por ejecutivo',
           ),
+          const KildeAccessRequestsSection(),
+          const SalesRoutesSection(),
           const MyDaySection(),
           Expanded(
             child: AsyncBody(

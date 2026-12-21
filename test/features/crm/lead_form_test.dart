@@ -33,6 +33,8 @@ void main() {
       'origin_type': 'REFERRAL',
       'referred_by_client': null,
       'referred_by_name': 'Luis',
+      'relation_type': 'PROSPECT',
+      'referred_by_relation': '',
     });
   });
 
@@ -50,6 +52,8 @@ void main() {
       'origin_type': 'FAIR',
       'referred_by_client': null,
       'referred_by_name': '',
+      'relation_type': 'PROSPECT',
+      'referred_by_relation': '',
     });
   });
 

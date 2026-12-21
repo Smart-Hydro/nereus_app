@@ -260,7 +260,10 @@ void main() {
     // El diálogo llega con "sin acción" preseleccionado.
     expect(find.text('Nueva acción'), findsOneWidget);
     expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      tester
+          .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
+          .selected
+          .first,
       isFalse,
     );
     await tester.tap(find.text('Cancelar'));
@@ -274,7 +277,10 @@ void main() {
 
     await _drag(tester, _andres, LeadColumn.withRequirement);
     expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      tester
+          .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
+          .selected
+          .first,
       isTrue,
     );
     await tester.tap(find.text('Guardar'));

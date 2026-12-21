@@ -12,6 +12,18 @@ const leadOriginLabels = <String, String>{
 
 const referralOrigin = 'REFERRAL';
 
+/// Qué es el contacto para la empresa (`Lead.relation_type` en el API).
+const leadRelationLabels = <String, String>{
+  'PROSPECT': 'Prospecto',
+  'CLIENT': 'Cliente',
+  'SUPPLIER': 'Proveedor',
+  'REFERRER': 'Referente',
+  'PARTNER': 'Socio',
+  'OTHER': 'Otro',
+};
+
+const defaultRelation = 'PROSPECT';
+
 /// Empresa, planta y origen de un prospecto.
 @immutable
 class LeadLinks {
@@ -24,6 +36,9 @@ class LeadLinks {
     this.referredById,
     this.referredByClientName,
     this.referredByName = '',
+    this.relationType = defaultRelation,
+    this.referredByRelation = '',
+    this.googleContactId = '',
   });
 
   factory LeadLinks.fromJson(Map<String, dynamic> json) {
@@ -36,6 +51,12 @@ class LeadLinks {
       referredById: asStringOrNull(json['referred_by_client']),
       referredByClientName: asStringOrNull(json['referred_by_client_name']),
       referredByName: asString(json['referred_by_name']),
+      relationType: asString(
+        json['relation_type'],
+        fallback: defaultRelation,
+      ),
+      referredByRelation: asString(json['referred_by_relation']),
+      googleContactId: asString(json['google_contact_id']),
     );
   }
 
@@ -48,6 +69,25 @@ class LeadLinks {
   final String? referredByClientName;
   final String referredByName;
 
+  /// Prospecto, cliente, proveedor, etc.
+  final String relationType;
+
+  /// Qué es quien refiere (no siempre es cliente).
+  final String referredByRelation;
+
+  /// Contacto de Google vinculado; vacío si no se copió ni se importó.
+  final String googleContactId;
+
+  /// Quién refirió, con su relación si se indicó («Ferretería Norte (Proveedor)»).
+  String get referredByLabel {
+    final who = (referredByClientName ?? '').isNotEmpty
+        ? referredByClientName!
+        : referredByName;
+    if (who.isEmpty) return '';
+    final relation = leadRelationLabels[referredByRelation];
+    return relation == null ? who : '$who ($relation)';
+  }
+
   /// Los `null` van explícitos: así el PATCH limpia la planta o el referidor.
   Map<String, dynamic> toBody() {
     final referral = originType == referralOrigin;
@@ -57,6 +97,8 @@ class LeadLinks {
       'origin_type': originType,
       'referred_by_client': referral ? referredById : null,
       'referred_by_name': referral ? referredByName : '',
+      'relation_type': relationType,
+      'referred_by_relation': referral ? referredByRelation : '',
     };
   }
 }

@@ -31,6 +31,11 @@
 
   <title>nereus_app</title>
   <link rel="manifest" href="manifest.json">
+  <!-- Mismo color base que el fondo del login: evita el destello blanco al recargar. -->
+  <style>
+    html, body { background: #F4F6F8; margin: 0; }
+    @media (prefers-color-scheme: dark) { html, body { background: #071318; } }
+  </style>
 </head>
 <body>
   <!--

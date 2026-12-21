@@ -71,6 +71,9 @@ part 'app_router.g.dart';
 String landingFor(String? roleCode) =>
     roleCode != null && roleCode.startsWith('KILDE_') ? '/pipeline' : '/home';
 
+/// Navegador raíz: permite abrir diálogos desde fuera del árbol de rutas.
+final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
   final refresh = ValueNotifier<int>(0);
@@ -78,6 +81,7 @@ GoRouter appRouter(Ref ref) {
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/login',
     errorBuilder: (_, __) => const NotFoundScreen(),
     refreshListenable: refresh,

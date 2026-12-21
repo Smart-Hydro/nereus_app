@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/domain/sales_routes.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
@@ -637,7 +638,11 @@ class FollowUpItem {
     this.value = 0,
     this.assignedToId,
     this.stageName,
+    this.routeEmail,
   });
+
+  /// Correo de una ruta de venta que esta tarea pide revisar y enviar.
+  final RouteEmailDraft? routeEmail;
 
   /// Etapa de la oportunidad en que se creó la tarea.
   final String? stageName;
@@ -707,6 +712,7 @@ class FollowUpItem {
       points: (json['task_points'] as num?)?.toInt() ?? 0,
       value: double.tryParse('${json['task_value'] ?? 0}') ?? 0,
       assignedToId: asStringOrNull(json['assigned_to']),
+      routeEmail: RouteEmailDraft.fromJson(json['route_email']),
     );
   }
 
@@ -744,6 +750,8 @@ class FollowUpItem {
     points: points,
     value: value,
     assignedToId: assignedToId,
+    stageName: stageName,
+    routeEmail: routeEmail,
   );
 }
 
@@ -1039,6 +1047,32 @@ class KildeIndicators {
 }
 
 @immutable
+/// Cuenta del dominio que entró con Google sin acceso y espera aprobación.
+class KildeAccessRequest {
+  const KildeAccessRequest({
+    required this.id,
+    required this.email,
+    this.fullName = '',
+    this.created,
+  });
+
+  final int id;
+  final String email;
+  final String fullName;
+  final DateTime? created;
+
+  String get label => fullName.trim().isEmpty ? email : fullName;
+
+  factory KildeAccessRequest.fromJson(Map<String, dynamic> json) {
+    return KildeAccessRequest(
+      id: asInt(json['id']),
+      email: asString(json['email']),
+      fullName: asString(json['full_name']),
+      created: DateTime.tryParse(asString(json['created'])),
+    );
+  }
+}
+
 class KildeMember {
   const KildeMember({
     required this.userId,

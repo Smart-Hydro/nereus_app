@@ -34,6 +34,7 @@ class KanbanColumns extends StatefulWidget {
     this.minWidth = _columnMinWidth,
     this.initialOffset = 0,
     this.onOffset,
+    this.columnKeys,
   });
 
   /// Posición horizontal con la que arranca y aviso al desplazarse; así el
@@ -46,6 +47,7 @@ class KanbanColumns extends StatefulWidget {
   final double minWidth;
 
   final int count;
+  final List<Key>? columnKeys;
   final Widget Function(BuildContext context, int index) builder;
 
   @override
@@ -129,8 +131,15 @@ class _KanbanColumnsState extends State<KanbanColumns> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                   itemCount: widget.count,
+                  findItemIndexCallback: widget.columnKeys == null
+                      ? null
+                      : (key) {
+                          final index = widget.columnKeys!.indexOf(key);
+                          return index < 0 ? null : index;
+                        },
                   separatorBuilder: (_, _) => const SizedBox(width: _columnGap),
                   itemBuilder: (context, index) => SizedBox(
+                    key: widget.columnKeys?[index],
                     width: width,
                     child: widget.builder(context, index),
                   ),

@@ -2,7 +2,7 @@ part of 'login_screen.dart';
 
 /// Exact frosted stage from `nereus_smarthydro/src/routes/conexion.tsx`:
 /// `rounded-[22px] border border-white/75 bg-white/45 p-6 shadow-[0_24px_60px_rgba(25,54,101,0.14)] backdrop-blur-2xl`
-/// with `.login-ring` and `.login-ring-late`, centered `ikolu3-mark.svg`,
+/// (sin los anillos decorativos), centered `ikolu3-mark.svg`,
 /// `IKOLU3`, lime `Entrar` pill button (`#D6DB12`).
 class _LoginStageCard extends StatelessWidget {
   const _LoginStageCard({
@@ -50,30 +50,6 @@ class _LoginStageCard extends StatelessWidget {
           alignment: Alignment.center,
           clipBehavior: Clip.none,
           children: [
-            IgnorePointer(
-              child: Container(
-                width: 340,
-                height: 340,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: NereusTokens.hydroBlue.withValues(alpha: 0.18),
-                  ),
-                ),
-              ),
-            ),
-            IgnorePointer(
-              child: Container(
-                width: 400,
-                height: 400,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: NereusTokens.hydroLime.withValues(alpha: 0.28),
-                  ),
-                ),
-              ),
-            ),
             Semantics(
               label: 'Formulario de ingreso',
               child: ClipRRect(

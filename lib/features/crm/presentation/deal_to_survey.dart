@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nereus_app/features/crm/presentation/survey_plant_ask.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/core/network/api_error.dart';
@@ -122,10 +123,22 @@ class _PassToSurveyFormState extends ConsumerState<_PassToSurveyForm> {
         priority: 'high',
       );
       if (_createSheet) {
-        await repo.openLevantamiento(
-          opportunityId: deal.id,
-          title: 'Levantamiento ${deal.title}',
+        if (!mounted) return;
+        final opened = await openWithPlantAsk<String>(
+          context,
+          clientId: deal.clientId,
+          open: (plantId) => repo.openLevantamiento(
+            opportunityId: deal.id,
+            title: 'Levantamiento ${deal.title}',
+            plantId: plantId,
+          ),
         );
+        // Cancelar la planta no deshace la visita ya agendada: el
+        // levantamiento se registra después desde la oportunidad.
+        if (opened == null) {
+          if (mounted) Navigator.pop(context, true);
+          return;
+        }
       }
       if (mounted) Navigator.pop(context, true);
     } on Object catch (error) {

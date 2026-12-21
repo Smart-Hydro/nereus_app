@@ -139,15 +139,40 @@ class AuthRepository {
 
   /// Entra con el `id_token` de Google (solo cuentas del dominio, usuarios
   /// que ya existen en Nereus).
-  Future<LoginComplete> loginWithGoogle(String idToken) async {
+  Future<LoginComplete> loginWithGoogle(String idToken) =>
+      _googleLogin({'id_token': idToken});
+
+  /// Entra con el código del popup de Google: en el mismo clic la persona
+  /// autoriza su Gmail, Calendar y Drive, y la API guarda ese permiso.
+  Future<LoginComplete> loginWithGoogleCode(String code) =>
+      _googleLogin({'code': code});
+
+  Future<LoginComplete> _googleLogin(Map<String, String> credential) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/api/accounts/users/google_login/',
-        data: {'id_token': idToken, 'device': 'phone'},
+        data: {...credential, 'device': 'phone'},
       );
       return await _finishLogin(response.data ?? {});
     } on Object catch (error, stack) {
       throw _asApiError(error, stack);
+    }
+  }
+
+  /// Permisos que el botón de Google pide al entrar, o `null` si la API no
+  /// puede canjear códigos (entonces el botón solo identifica a la persona).
+  Future<List<String>?> googleLoginScopes() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/accounts/users/google_login_config/',
+      );
+      final data = response.data ?? const {};
+      final scopes = data['scopes'];
+      if (data['code_flow'] != true || scopes is! List) return null;
+      return [for (final s in scopes) '$s'];
+    } on Object catch (error, stack) {
+      nereusLog('AuthRepository.googleLoginScopes', error, stack);
+      return null;
     }
   }
 

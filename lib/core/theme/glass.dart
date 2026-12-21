@@ -240,10 +240,11 @@ class AnimatedWaterBackdrop extends StatefulWidget {
   });
 
   final Widget child;
+
   final bool showWaterField;
 
-  /// Fluido suave detrás de la app (solo en pantallas anchas). Es mucho más
-  /// tenue que en el login para no distraer de los datos.
+  /// Fluido casi imperceptible detrás de la app (solo en pantallas anchas):
+  /// muy tenue y muy lento para no distraer de los datos.
   final bool ambient;
 
   /// En `flutter test` no se carga el shader: los goldens siguen estables. En
@@ -276,15 +277,20 @@ class _AnimatedWaterBackdropState extends State<AnimatedWaterBackdrop>
 
     final reduce = MediaQuery.of(context).disableAnimations;
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final login = widget.showWaterField;
     final fluid =
         !AnimatedWaterBackdrop._inTest &&
         !reduce &&
-        (widget.showWaterField || (widget.ambient && wide));
+        (login || (widget.ambient && wide));
 
     if (fluid) {
       return FluidBackground(
-        intensity: widget.showWaterField ? 1 : 0.3,
-        fps: widget.showWaterField ? 30 : 20,
+        intensity: login ? 1 : 0.18,
+        speed: login ? 1 : 0.25,
+        mouse: login ? 1 : 0.3,
+        fps: login ? 60 : 15,
+        resolution: login ? 0.6 : 0.4,
+        placeholder: bg,
         fallback: (child) => _basin(bg, dark, reduce, child),
         child: widget.child,
       );

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -41,14 +42,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _googleLogin(String idToken) async {
+  /// Permisos que pide el botón de Google (null = solo identidad).
+  List<String>? _googleScopes;
+
+  @override
+  void initState() {
+    super.initState();
+    if (googleLoginEnabled) unawaited(_loadGoogleScopes());
+  }
+
+  Future<void> _loadGoogleScopes() async {
+    final scopes = await ref.read(authRepositoryProvider).googleLoginScopes();
+    if (mounted && scopes != null) setState(() => _googleScopes = scopes);
+  }
+
+  Future<void> _googleLogin(String idToken) => _runGoogleLogin(
+    () => ref.read(sessionProvider.notifier).loginWithGoogle(idToken),
+  );
+
+  Future<void> _googleCodeLogin(String code) => _runGoogleLogin(
+    () => ref.read(sessionProvider.notifier).loginWithGoogleCode(code),
+  );
+
+  Future<void> _runGoogleLogin(Future<void> Function() login) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).loginWithGoogle(idToken);
+      await login();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -113,6 +136,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ? GoogleSignInButton(
               busy: _busy,
               onToken: _googleLogin,
+              onCode: _googleCodeLogin,
+              scopes: _googleScopes,
               onError: (message) {
                 if (mounted) setState(() => _error = message);
               },

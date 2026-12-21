@@ -47,6 +47,8 @@ class KildeClientCard extends ConsumerWidget {
             ),
             if (nps is Map)
               Text('NPS ${nps['latest_score']} (${nps['count']} respuestas)'),
+            _validation(context, data['client']),
+            _contacts(context, data['contacts']),
             _block(context, 'Oportunidades', data['opportunities'], 'title'),
             _block(
               context,
@@ -79,6 +81,60 @@ class KildeClientCard extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _validation(BuildContext context, Object? raw) {
+    if (raw is! Map) return const SizedBox.shrink();
+    final validatedAt = asString(raw['po_validated_at']);
+    final client = asString(raw['commercial_status']) != 'PROSPECT';
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, label, color) = validatedAt.isNotEmpty
+        ? (
+            Icons.verified_outlined,
+            'Cliente validado por OC · ${formatKildeStamp(validatedAt)}',
+            scheme.primary,
+          )
+        : client
+        ? (
+            Icons.hourglass_top_outlined,
+            'Cliente por validar: falta subir la orden de compra',
+            scheme.onSurfaceVariant,
+          )
+        : (
+            Icons.person_search_outlined,
+            'Prospecto: pasa a cliente al aceptar una cotización',
+            scheme.onSurfaceVariant,
+          );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(label, style: TextStyle(color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _contacts(BuildContext context, Object? raw) {
+    if (raw is! List || raw.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Personas de la empresa',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          for (final row in raw)
+            if (row is Map) Text(clientContactLine(row)),
+        ],
       ),
     );
   }
@@ -143,4 +199,30 @@ class KildeClientCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+const clientContactTypeLabels = {
+  'PRIMARY': 'Contacto principal',
+  'SECONDARY': 'Contacto',
+  'BILLING': 'Facturación',
+  'TECHNICAL': 'Técnico',
+  'ADMINISTRATIVE': 'Administrativo',
+  'DECISION_MAKER': 'Decide la compra',
+};
+
+/// «Ana Soto · Jefa de riego · Contacto principal · ana@empresa.cl».
+String clientContactLine(Map row) {
+  final name = [
+    asString(row['first_name']),
+    asString(row['last_name']),
+  ].where((part) => part.isNotEmpty).join(' ');
+  final type = asString(row['contact_type']);
+  return [
+    name,
+    asString(row['job_title_name']),
+    clientContactTypeLabels[type] ?? '',
+    if (row['decision_maker'] == true && type != 'DECISION_MAKER')
+      'Decide la compra',
+    asString(row['email']),
+  ].where((part) => part.isNotEmpty).join(' · ');
 }

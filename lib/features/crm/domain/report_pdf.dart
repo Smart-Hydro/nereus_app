@@ -107,10 +107,11 @@ Future<Uint8List> reportToPdf(Report report) async {
             ],
           ),
         ],
-        for (final sheet in wide) ...[
-          // El detalle ancho empieza en página propia.
-          pw.NewPage(),
-          ..._sectionParts(sheet, _contentWidth),
+        for (var i = 0; i < wide.length; i++) ...[
+          // El detalle ancho empieza en página propia, salvo que no haya nada
+          // antes: así no queda una primera página con solo el encabezado.
+          if (kpiSheets.isNotEmpty || compact.isNotEmpty || i > 0) pw.NewPage(),
+          ..._sectionParts(wide[i], _contentWidth),
         ],
       ],
     ),

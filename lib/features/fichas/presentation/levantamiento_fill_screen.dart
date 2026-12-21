@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:nereus_app/features/crm/presentation/survey_plant_ask.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -602,12 +603,19 @@ class _LevantamientoFillScreenState
       final all = await ref.read(levantamientoRepositoryProvider).list();
       final count = all.where((s) => s.opportunityId == opportunityId).length;
       final base = current.title.split(' · Punto ').first;
-      final id = await ref
-          .read(crmRepositoryProvider)
-          .openLevantamiento(
-            opportunityId: opportunityId,
-            title: '$base · Punto ${count + 1}',
-          );
+      if (!mounted) return;
+      final id = await openWithPlantAsk<String>(
+        context,
+        clientId: current.clientId,
+        open: (plantId) => ref
+            .read(crmRepositoryProvider)
+            .openLevantamiento(
+              opportunityId: opportunityId,
+              title: '$base · Punto ${count + 1}',
+              plantId: plantId,
+            ),
+      );
+      if (id == null) return;
       ref
         ..invalidate(levantamientosProvider)
         ..invalidate(opportunityDetailProvider(opportunityId));

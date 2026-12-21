@@ -138,6 +138,13 @@ class Session extends _$Session {
     return _applyLogin(login);
   }
 
+  Future<LoginComplete> loginWithGoogleCode(String code) async {
+    final login = await ref
+        .read(authRepositoryProvider)
+        .loginWithGoogleCode(code);
+    return _applyLogin(login);
+  }
+
   Future<LoginComplete> _applyLogin(LoginComplete login) async {
     String? branchId;
     if (login.branches.length == 1) {
