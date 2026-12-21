@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/features/preferences/ui_prefs_feedback.dart';
 import 'package:nereus_app/features/preferences/ui_preferences_provider.dart';
 
 const stromSection = 'Strøm — Operaciones';
@@ -82,10 +83,11 @@ class _ShellSectionsState extends ConsumerState<ShellSections> {
       if (section == widget.activeSection) _activeClosed = !open;
     });
     _applied = true;
-    await ref.read(uiPreferencesProvider.notifier).set(_prefsKey, [
+    final saved = await ref.read(uiPreferencesProvider.notifier).set(_prefsKey, [
       for (final entry in _saved.entries)
         '${entry.value ? '+' : '-'}${entry.key}',
     ]);
+    if (!saved && mounted) showPrefsSaveError(context);
   }
 
   @override

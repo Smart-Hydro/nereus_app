@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nereus_app/features/preferences/ui_prefs_feedback.dart';
 import 'package:nereus_app/features/preferences/ui_preferences_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nereus_app/core/access.dart';
@@ -255,13 +256,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
           );
       if (!context.mounted) return;
       setState(() {});
-      if (!saved) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo guardar el orden.'),
-          ),
-        );
-      }
+      if (!saved) showPrefsSaveError(context);
     }
 
     final canWrite = _canCreateProspect(access);

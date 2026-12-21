@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/motion.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/features/preferences/ui_prefs_feedback.dart';
+import 'package:nereus_app/features/preferences/ui_preferences_provider.dart';
 import 'package:nereus_app/features/settings/providers/settings_controller.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -16,6 +20,13 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(NereusTokens.spaceMd),
         children: [
+          if (ref.watch(uiPrefsPendingSyncProvider))
+            const Padding(
+              padding: EdgeInsets.only(bottom: NereusTokens.spaceMd),
+              child: Text(
+                'Hay cambios guardados solo en este navegador; se reintentarán al cargar la sesión.',
+              ),
+            ),
           GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -25,7 +36,12 @@ class SettingsScreen extends ConsumerWidget {
                   groupValue: settings.themeMode,
                   onChanged: (value) {
                     if (value != null) {
-                      ref.read(settingsProvider.notifier).setTheme(value);
+                      unawaited(
+                        _report(
+                          context,
+                          ref.read(settingsProvider.notifier).setTheme(value),
+                        ),
+                      );
                     }
                   },
                   child: const Column(
@@ -58,7 +74,12 @@ class SettingsScreen extends ConsumerWidget {
                   groupValue: settings.locale,
                   onChanged: (value) {
                     if (value != null) {
-                      ref.read(settingsProvider.notifier).setLocale(value);
+                      unawaited(
+                        _report(
+                          context,
+                          ref.read(settingsProvider.notifier).setLocale(value),
+                        ),
+                      );
                     }
                   },
                   child: const Column(
@@ -93,7 +114,12 @@ class SettingsScreen extends ConsumerWidget {
                   groupValue: settings.effects,
                   onChanged: (value) {
                     if (value != null) {
-                      ref.read(settingsProvider.notifier).setEffects(value);
+                      unawaited(
+                        _report(
+                          context,
+                          ref.read(settingsProvider.notifier).setEffects(value),
+                        ),
+                      );
                     }
                   },
                   child: const Column(
@@ -122,4 +148,8 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+Future<void> _report(BuildContext context, Future<bool> save) async {
+  if (!await save && context.mounted) showPrefsSaveError(context);
 }

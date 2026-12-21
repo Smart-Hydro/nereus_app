@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
 import 'package:nereus_app/features/preferences/ui_preferences_provider.dart';
+import 'package:nereus_app/features/preferences/ui_prefs_feedback.dart';
 
 class NereusColumn<T> {
   const NereusColumn({
@@ -76,9 +77,10 @@ class _NereusTableState<T> extends ConsumerState<NereusTable<T>> {
     final key = widget.tableKey;
     if (key == null) return;
     _applied = true;
-    await ref
+    final saved = await ref
         .read(uiPreferencesProvider.notifier)
         .set('table.$key.hidden', _hidden.toList());
+    if (!saved && mounted) showPrefsSaveError(context);
   }
 
   @override

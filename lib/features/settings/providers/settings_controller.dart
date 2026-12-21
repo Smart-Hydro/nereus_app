@@ -52,24 +52,25 @@ class Settings extends _$Settings {
     );
   }
 
-  Future<void> setTheme(ThemeMode mode) async {
+  /// Devuelve `false` si la API no confirmó el cambio (queda aplicado igual).
+  Future<bool> setTheme(ThemeMode mode) async {
     final value = switch (mode) {
       ThemeMode.light => 'light',
       ThemeMode.dark => 'dark',
       ThemeMode.system => 'system',
     };
-    await ref.read(uiPreferencesProvider.notifier).set(themeKey, value);
     state = state.copyWith(themeMode: mode);
+    return ref.read(uiPreferencesProvider.notifier).set(themeKey, value);
   }
 
-  Future<void> setLocale(Locale locale) async {
+  Future<bool> setLocale(Locale locale) async {
     final value = locale.languageCode == 'en' ? 'en' : 'es_CL';
-    await ref.read(uiPreferencesProvider.notifier).set(localeKey, value);
     state = state.copyWith(locale: locale);
+    return ref.read(uiPreferencesProvider.notifier).set(localeKey, value);
   }
 
-  Future<void> setEffects(EffectsMode mode) async {
-    await ref.read(uiPreferencesProvider.notifier).set(effectsKey, mode.name);
+  Future<bool> setEffects(EffectsMode mode) async {
     state = state.copyWith(effects: mode);
+    return ref.read(uiPreferencesProvider.notifier).set(effectsKey, mode.name);
   }
 }

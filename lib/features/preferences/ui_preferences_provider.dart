@@ -4,6 +4,7 @@ import 'package:nereus_app/core/config/app_config.dart';
 import 'package:nereus_app/core/debug/nereus_log.dart';
 import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
+import 'package:nereus_app/features/preferences/ui_prefs_pending_store.dart';
 import 'package:nereus_app/features/preferences/ui_preferences_repository.dart';
 
 /// Preferencias visuales del usuario con sesión. Sin sesión no hay nada guardado.
@@ -13,6 +14,7 @@ class UiPrefsState {
     this.userId,
     this.values = const {},
     this.remoteLoaded = false,
+    this.pending = const {},
   });
 
   final int? userId;
@@ -20,6 +22,12 @@ class UiPrefsState {
 
   /// `true` cuando la API respondió (o no aplica, en modo demostración).
   final bool remoteLoaded;
+
+  /// Claves cambiadas en este navegador que la API todavía no confirmó.
+  /// Solo viven en la caché local: no deben presentarse como sincronizadas.
+  final Set<String> pending;
+
+  bool get hasPendingSync => pending.isNotEmpty;
 
   String? string(String key) {
     final v = values[key];
@@ -35,10 +43,12 @@ class UiPrefsState {
   UiPrefsState copyWith({
     Map<String, Object?>? values,
     bool? remoteLoaded,
+    Set<String>? pending,
   }) => UiPrefsState(
     userId: userId,
     values: values ?? this.values,
     remoteLoaded: remoteLoaded ?? this.remoteLoaded,
+    pending: pending ?? this.pending,
   );
 }
 
@@ -51,6 +61,11 @@ String uiPrefsCacheKey(int userId) => 'ui_prefs.$userId';
 
 final uiPreferencesProvider = NotifierProvider<UiPreferences, UiPrefsState>(
   UiPreferences.new,
+);
+
+/// `true` mientras haya cambios guardados solo en este navegador.
+final uiPrefsPendingSyncProvider = Provider<bool>(
+  (ref) => ref.watch(uiPreferencesProvider.select((s) => s.hasPendingSync)),
 );
 
 class UiPreferences extends Notifier<UiPrefsState> {
@@ -75,39 +90,46 @@ class UiPreferences extends Notifier<UiPrefsState> {
 
   bool get _fixture => ref.read(dataModeProvider) == NereusDataMode.fixture;
 
+  bool _isCurrent(int userId, int generation) =>
+      _generation == generation && state.userId == userId;
+
   Future<void> _hydrate(int userId, int generation) async {
     final cache = ref.read(readCacheProvider);
     try {
       final cached = await cache.getJson(uiPrefsCacheKey(userId));
       if (!_isCurrent(userId, generation)) return;
       final values = cached?['values'];
-      if (values is Map) {
-        state = state.copyWith(
-          values: {...Map<String, Object?>.from(values), ...state.values},
-        );
-      }
+      final stored = ref.read(uiPrefsPendingStoreProvider).read(userId);
+      state = state.copyWith(
+        values: {
+          if (values is Map) ...Map<String, Object?>.from(values),
+          ...stored,
+          ...state.values,
+        },
+        pending: {...stored.keys, ...state.pending},
+      );
     } on Object catch (error, stack) {
       nereusLog('UiPreferences.cache', error, stack);
     }
     if (_fixture) {
-      state = state.copyWith(remoteLoaded: true);
+      state = state.copyWith(remoteLoaded: true, pending: const {});
       return;
     }
     try {
       final remote = await ref.read(uiPreferencesRepositoryProvider).load();
       if (!_isCurrent(userId, generation)) return;
+      // Lo que aún no está confirmado (pendiente o tocado en esta sesión)
+      // gana sobre la respuesta, que puede ser anterior al PATCH.
+      final local = {
+        for (final key in {..._touched, ...state.pending})
+          if (state.values.containsKey(key)) key: state.values[key],
+      };
       state = state.copyWith(
-        // Lo guardado en el servidor manda; lo que el usuario tocó mientras
-        // cargaba ya fue enviado y vuelve en la respuesta.
-        values: {
-          ...state.values,
-          ...remote,
-          for (final key in _touched)
-            if (state.values.containsKey(key)) key: state.values[key],
-        },
+        values: {...state.values, ...remote, ...local},
         remoteLoaded: true,
       );
       await _writeCache(userId);
+      await _flushPending(userId, generation);
     } on Object catch (error, stack) {
       nereusLog('UiPreferences.load', error, stack);
       if (_isCurrent(userId, generation)) {
@@ -116,8 +138,23 @@ class UiPreferences extends Notifier<UiPrefsState> {
     }
   }
 
-  bool _isCurrent(int userId, int generation) =>
-      _generation == generation && state.userId == userId;
+  /// Reintento acotado: un intento por clave pendiente en cada carga de sesión.
+  /// Si vuelve a fallar, la clave sigue pendiente y la UI lo indica.
+  Future<void> _flushPending(int userId, int generation) async {
+    for (final key in state.pending.toList()) {
+      if (!_isCurrent(userId, generation)) return;
+      try {
+        await ref.read(uiPreferencesRepositoryProvider).save({
+          key: state.values[key],
+        });
+        if (!_isCurrent(userId, generation)) return;
+        state = state.copyWith(pending: {...state.pending}..remove(key));
+        await _savePending(userId);
+      } on Object catch (error, stack) {
+        nereusLog('UiPreferences.retry', error, stack);
+      }
+    }
+  }
 
   /// Mezcla con lo ya guardado para no borrar valores que aún no se cargaron.
   Future<void> _writeCache(int userId) async {
@@ -132,10 +169,24 @@ class UiPreferences extends Notifier<UiPrefsState> {
     });
   }
 
-  /// Guarda una preferencia del usuario actual. Devuelve `false` si no se pudo
-  /// enviar; el valor queda aplicado en la sesión igual.
+  /// Persistente (sobrevive a recargas): valor de cada cambio no confirmado.
+  Future<void> _savePending(int userId) async {
+    final unsaved = {
+      for (final key in state.pending)
+        if (state.values.containsKey(key)) key: state.values[key],
+    };
+    try {
+      await ref.read(uiPrefsPendingStoreProvider).write(userId, unsaved);
+    } on Object catch (error, stack) {
+      nereusLog('UiPreferences.pendingWrite', error, stack);
+    }
+  }
+
+  /// Guarda una preferencia del usuario actual. Devuelve `false` si la API no
+  /// la confirmó: el valor queda aplicado, cacheado y marcado como pendiente.
   Future<bool> set(String key, Object? value) async {
     final userId = state.userId;
+    final generation = _generation;
     _touched.add(key);
     state = state.copyWith(values: {...state.values, key: value});
     if (userId == null) return false;
@@ -145,12 +196,20 @@ class UiPreferences extends Notifier<UiPrefsState> {
       nereusLog('UiPreferences.cacheWrite', error, stack);
     }
     if (_fixture) return true;
+    var saved = false;
     try {
       await ref.read(uiPreferencesRepositoryProvider).save({key: value});
-      return true;
+      saved = true;
     } on Object catch (error, stack) {
       nereusLog('UiPreferences.save', error, stack);
-      return false;
     }
+    if (!_isCurrent(userId, generation)) return saved;
+    state = state.copyWith(
+      pending: saved
+          ? ({...state.pending}..remove(key))
+          : {...state.pending, key},
+    );
+    await _savePending(userId);
+    return saved;
   }
 }
