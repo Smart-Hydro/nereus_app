@@ -44,22 +44,122 @@ class _LeadActions {
     final saved = await _askContact(
       context,
       team,
+      lead: lead,
       withRequirement: withRequirement,
-      save: (input) => _repo.registerContact(
-        leadId: lead.id,
-        channel: input.channel,
-        outcome: input.withRequirement
-            ? 'with_requirement'
-            : 'without_requirement',
-        requirementText: input.withRequirement ? input.body : null,
-        reason: input.withRequirement ? null : input.body,
-        requirementDueDate: input.dueDate,
-        requirementAssignedToId: input.assigneeId,
-        priority: input.priority,
-      ),
+      save: (input) async {
+        await _repo.registerContact(
+          leadId: lead.id,
+          channel: input.channel,
+          outcome: input.withRequirement
+              ? 'with_requirement'
+              : 'without_requirement',
+          requirementText: input.withRequirement ? input.body : null,
+          reason: input.withRequirement ? null : input.body,
+          requirementDueDate: input.dueDate,
+          requirementAssignedToId: input.assigneeId,
+          priority: input.priority,
+        );
+        // La acción ya quedó guardada: lo automático no la puede deshacer ni
+        // duplicar, así que sus fallos se informan aparte.
+        await _automate(lead, input);
+      },
     );
     if (saved) await onChanged();
     return saved;
+  }
+
+  /// Reunión, correo y nota en Keep que la persona pidió al guardar. Cada
+  /// paso es independiente y al final se informa qué salió y qué no.
+  Future<void> _automate(LeadItem lead, _ContactInput input) async {
+    final done = <String>[];
+    final failed = <String>[];
+    String? openUrl;
+    Future<void> step(String name, Future<String?> Function() run) async {
+      try {
+        final url = await run();
+        done.add(name);
+        openUrl ??= url;
+      } on Object catch (error) {
+        failed.add('$name: ${userFacingErrorMessage(error)}');
+      }
+    }
+
+    final meeting = input.meeting;
+    if (meeting != null) {
+      await step('Reunión agendada con Meet', () async {
+        final result = await _repo.scheduleMeeting(
+          leadId: lead.id,
+          title: [
+            'Reunión',
+            lead.name,
+            if ((lead.company ?? '').isNotEmpty) lead.company!,
+          ].join(' · '),
+          start: meeting.start,
+          minutes: meeting.minutes,
+          attendees: [
+            if ((lead.email ?? '').isNotEmpty) lead.email!,
+          ],
+          description: input.body,
+          calendarId: meeting.calendarId,
+        );
+        return result.meetUrl.isNotEmpty ? result.meetUrl : result.eventUrl;
+      });
+    }
+    final email = input.email;
+    if (email != null) {
+      await step('Correo enviado', () async {
+        await ref
+            .read(googleRepositoryProvider)
+            .sendLeadEmail(
+              leadId: lead.id,
+              to: lead.email!,
+              subject: email.subject,
+              body: email.body,
+            );
+        return null;
+      });
+    }
+    if (input.keep) {
+      try {
+        final keep = await ref
+            .read(leadRecordsRepositoryProvider)
+            .createNoteWithKeep(lead.id, input.body);
+        if (keep.created) {
+          done.add('Nota en Google Keep');
+          openUrl ??= keep.url.isEmpty ? null : keep.url;
+        } else {
+          done.add('Nota en Nereus');
+          failed.add(
+            'Keep: ${keep.error.isEmpty ? 'no está disponible.' : keep.error}',
+          );
+        }
+      } on Object catch (error) {
+        failed.add('Nota: ${userFacingErrorMessage(error)}');
+      }
+    }
+    if ((done.isEmpty && failed.isEmpty) || !context.mounted) return;
+    final link = openUrl;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: Duration(seconds: failed.isEmpty ? 6 : 12),
+        content: Text(
+          [
+            'Acción registrada.',
+            if (done.isNotEmpty) '${done.join(' · ')}.',
+            if (failed.isNotEmpty) 'No se pudo: ${failed.join(' | ')}',
+          ].join(' '),
+        ),
+        action: link == null
+            ? null
+            : SnackBarAction(
+                label: 'Abrir',
+                onPressed: () => launchUrl(
+                  Uri.parse(link),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+      ),
+    );
   }
 
   /// Cambia la prioridad desde la ficha (PATCH parcial del prospecto).

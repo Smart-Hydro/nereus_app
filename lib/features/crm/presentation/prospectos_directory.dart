@@ -33,9 +33,80 @@ class _Directory extends StatefulWidget {
 class _DirectoryState extends State<_Directory> {
   String? _picked;
 
+  /// Vacío = todos los tipos de relación.
+  String _relation = '';
+
+  Future<void> _importFromGoogle() async {
+    final created = await showGoogleContactsImport(context);
+    if (!mounted || created == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          created == 0
+              ? 'No se importó ningún contacto nuevo.'
+              : created == 1
+              ? 'Se importó 1 contacto como prospecto.'
+              : 'Se importaron $created contactos como prospectos.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final companies = _companiesOf(widget.leads);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final entry in {
+                        '': 'Todos',
+                        ...leadRelationLabels,
+                      }.entries)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(entry.value),
+                            selected: _relation == entry.key,
+                            onSelected: (_) => setState(() {
+                              _relation = entry.key;
+                              _picked = null;
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _importFromGoogle,
+                icon: const Icon(Icons.contacts_outlined, size: 18),
+                label: const Text('Importar de Google'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: _content(context)),
+      ],
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final leads = _relation.isEmpty
+        ? widget.leads
+        : [
+            for (final lead in widget.leads)
+              if (lead.links.relationType == _relation) lead,
+          ];
+    final companies = _companiesOf(leads);
     if (companies.isEmpty) {
       return const Center(child: Text('No hay empresas con este filtro.'));
     }
@@ -151,7 +222,27 @@ class _ContactCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(lead.name, style: Theme.of(context).textTheme.titleMedium),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    lead.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (lead.links.relationType != defaultRelation)
+                  _RelationBadge(code: lead.links.relationType),
+              ],
+            ),
+            if (lead.links.originType == referralOrigin &&
+                lead.links.referredByLabel.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Referido por ${lead.links.referredByLabel}',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+              ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 28,
@@ -173,6 +264,33 @@ class _ContactCard extends StatelessWidget {
             const SizedBox(height: 10),
             _LogEntry(lead: lead, color: tone),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tipo de relación del contacto (proveedor, cliente, socio...).
+class _RelationBadge extends StatelessWidget {
+  const _RelationBadge({required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = NereusTokens.badgeInk(context, NereusTokens.navy);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: NereusTokens.navy.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        leadRelationLabels[code] ?? code,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: color,
         ),
       ),
     );

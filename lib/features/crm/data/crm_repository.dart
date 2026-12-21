@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/google_contact.dart';
+import 'package:nereus_app/features/crm/domain/sales_routes.dart';
 import 'package:nereus_app/features/crm/domain/contact_channel.dart';
 import 'package:nereus_app/features/crm/domain/job_title.dart';
 import 'package:nereus_app/features/crm/domain/nubox_import.dart';
@@ -1032,6 +1034,55 @@ class CrmRepository {
     }
   }
 
+  /// Contactos del Google del usuario; los que ya son prospectos vienen marcados.
+  Future<GoogleContactsPage> googleContacts({
+    String query = '',
+    String pageToken = '',
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/leads/google_contacts/',
+        queryParameters: {
+          if (query.trim().isNotEmpty) 'q': query.trim(),
+          if (pageToken.isNotEmpty) 'page_token': pageToken,
+        },
+      );
+      return GoogleContactsPage.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Crea un prospecto por contacto elegido; omite los que ya existen.
+  Future<GoogleImportResult> importGoogleContacts(
+    List<GoogleContactChoice> choices,
+  ) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/crm/leads/import_google_contacts/',
+        data: {
+          'contacts': [for (final c in choices) c.toJson()],
+        },
+      );
+      final data = response.data ?? const {};
+      return GoogleImportResult(
+        created: (data['created'] as List<dynamic>? ?? const []).length,
+        skipped: (data['skipped'] as List<dynamic>? ?? const []).length,
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Copia el prospecto al Google Contactos del usuario.
+  Future<void> pushLeadToGoogle(String leadId) async {
+    try {
+      await _dio.post<dynamic>('/api/crm/leads/$leadId/push_google/');
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
   Future<String> deriveToStrom(String opportunityId) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -1077,6 +1128,236 @@ class CrmRepository {
         for (final row in members)
           if (row is Map) KildeMember.fromJson(Map<String, dynamic>.from(row)),
       ];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<SalesRoute>> salesRoutes() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/kilde/routes/',
+      );
+      final rows = response.data?['routes'];
+      if (rows is! List) return const [];
+      return [
+        for (final row in rows)
+          if (row is Map) SalesRoute.fromJson(Map<String, dynamic>.from(row)),
+      ];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Crea la ruta (sin [id]) o la reemplaza completa.
+  Future<SalesRoute> saveSalesRoute(
+    Map<String, dynamic> body, {
+    String? id,
+  }) async {
+    try {
+      final response = id == null
+          ? await _dio.post<Map<String, dynamic>>(
+              '/api/crm/kilde/routes/',
+              data: body,
+            )
+          : await _dio.put<Map<String, dynamic>>(
+              '/api/crm/kilde/routes/$id/',
+              data: body,
+            );
+      return SalesRoute.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> archiveSalesRoute(String id) async {
+    try {
+      await _dio.delete<void>('/api/crm/kilde/routes/$id/');
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<SalesRouteEnrollment>> opportunityRoutes(
+    String opportunityId,
+  ) => _enrollments('/api/crm/kilde/opportunities/$opportunityId/routes/');
+
+  Future<List<SalesRouteEnrollment>> leadRoutes(String leadId) =>
+      _enrollments('/api/crm/kilde/leads/$leadId/routes/');
+
+  Future<List<SalesRouteEnrollment>> _enrollments(String path) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(path);
+      final rows = response.data?['enrollments'];
+      if (rows is! List) return const [];
+      return [
+        for (final row in rows)
+          if (row is Map)
+            SalesRouteEnrollment.fromJson(Map<String, dynamic>.from(row)),
+      ];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> enrollInRoute(String opportunityId, String routeId) =>
+      _enroll('/api/crm/kilde/opportunities/$opportunityId/routes/', routeId);
+
+  /// Aplica la ruta al prospecto (el vendedor ya vio y confirmó el plan).
+  Future<void> enrollLeadInRoute(String leadId, String routeId) =>
+      _enroll('/api/crm/kilde/leads/$leadId/routes/', routeId);
+
+  Future<void> _enroll(String path, String routeId) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        path,
+        data: {'route_id': routeId},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Hace una acción de ruta. Reunión: `start`, `minutes`, `attendees`,
+  /// `with_meet`; Keep: `title`, `body`, `local`; el resto: `result`.
+  Future<SalesRouteRun> completeRouteRun(
+    String runId,
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/crm/kilde/route-runs/$runId/complete/',
+        data: body,
+      );
+      return SalesRouteRun.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> skipRouteRun(String runId, {String reason = ''}) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/api/crm/kilde/route-runs/$runId/skip/',
+        data: {'reason': reason},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Acciones de rutas que me tocan hoy o están atrasadas.
+  Future<List<MyRouteRun>> myRouteRuns() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/kilde/route-runs/mine/',
+      );
+      final rows = response.data?['runs'];
+      if (rows is! List) return const [];
+      return [
+        for (final row in rows)
+          if (row is Map) MyRouteRun.fromJson(Map<String, dynamic>.from(row)),
+      ];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Agenda una reunión en el Google Calendar del usuario (con Meet).
+  Future<MeetingResult> scheduleMeeting({
+    String? leadId,
+    String? opportunityId,
+    required String title,
+    required DateTime start,
+    int minutes = 30,
+    List<String> attendees = const [],
+    bool withMeet = true,
+    String description = '',
+    String calendarId = '',
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/crm/kilde/meetings/',
+        data: {
+          'lead_id': ?leadId,
+          'opportunity_id': ?opportunityId,
+          'title': title,
+          'start': start.toUtc().toIso8601String(),
+          'minutes': minutes,
+          'attendees': attendees,
+          'with_meet': withMeet,
+          'description': description,
+          if (calendarId.isNotEmpty) 'calendar_id': calendarId,
+        },
+      );
+      return MeetingResult.fromJson(response.data ?? const {});
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> stopRouteEnrollment(String enrollmentId) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/api/crm/kilde/route-enrollments/$enrollmentId/stop/',
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Envía desde la cuenta del usuario un correo de ruta ya revisado.
+  Future<void> sendRouteEmail(
+    String runId, {
+    required String to,
+    required String subject,
+    required String body,
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/api/crm/kilde/route-runs/$runId/send/',
+        data: {'to': to, 'subject': subject, 'body': body},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<KildeAccessRequest>> kildeAccessRequests() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/crm/kilde/access-requests/',
+      );
+      final rows = response.data?['requests'];
+      if (rows is! List) return const [];
+      return [
+        for (final row in rows)
+          if (row is Map)
+            KildeAccessRequest.fromJson(Map<String, dynamic>.from(row)),
+      ];
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Aprueba la solicitud con un rol Kilde (`KILDE_SALES_REP` o
+  /// `KILDE_SALES_LEAD`): la API crea el usuario y su asignación.
+  Future<void> approveAccessRequest(int id, String roleCode) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/api/crm/kilde/access-requests/$id/approve/',
+        data: {'role_code': roleCode},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> rejectAccessRequest(int id) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/api/crm/kilde/access-requests/$id/reject/',
+      );
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
@@ -1142,6 +1423,7 @@ class CrmRepository {
     String? openQuestions,
     String? resolutionMeetingOn,
     bool? resolutionMeetingDone,
+    String? plantId,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -1151,6 +1433,7 @@ class CrmRepository {
           'survey_type': 'CUSTOM',
           'status': 'ACTIVE',
           'opportunity_id': opportunityId,
+          if (plantId != null) 'plant': plantId,
           if (quoteResponseOn != null) 'quote_response_on': quoteResponseOn,
           if (openQuestions != null) 'open_questions': openQuestions,
           if (resolutionMeetingOn != null)

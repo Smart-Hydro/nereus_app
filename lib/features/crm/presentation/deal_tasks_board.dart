@@ -12,6 +12,7 @@ import 'package:nereus_app/features/crm/presentation/deal_task_form.dart';
 import 'package:nereus_app/features/crm/presentation/deal_task_types.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/deal_task_providers.dart';
+import 'package:nereus_app/features/google/send_email_dialog.dart';
 
 /// Mesa de trabajo de la oportunidad: tareas en un mini kanban
 /// (Por hacer · En curso · Hecha) con responsable, tipo, prioridad y evidencia.
@@ -230,6 +231,13 @@ class DealTasksBoard extends ConsumerWidget {
           ],
         ),
       );
+      return;
+    }
+    final draft = task.routeEmail;
+    if (draft != null && draft.awaitingReview) {
+      // Correo de una ruta: se revisa y se envía desde aquí mismo.
+      final sent = await showRouteEmailDialog(context, draft: draft);
+      if (sent ?? false) await onChanged();
       return;
     }
     final saved = await showEntitySheet<bool>(
@@ -493,6 +501,26 @@ class _TaskCard extends StatelessWidget {
                     Text(
                       '${task.filesCount}',
                       style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ],
+                ),
+              if (!done && (task.routeEmail?.awaitingReview ?? false))
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.mark_email_unread_outlined,
+                      size: 13,
+                      color: color,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      'Revisar y enviar',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: NereusTokens.readable(context, color),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),

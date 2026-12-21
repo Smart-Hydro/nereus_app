@@ -11,6 +11,7 @@ import 'package:nereus_app/core/widgets/debug_origin_banner.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/devices/providers/devices_provider.dart';
 import 'package:nereus_app/features/home/presentation/shell_bars.dart';
+import 'package:nereus_app/features/feedback/presentation/feedback_center.dart';
 import 'package:nereus_app/features/home/presentation/shell_sidebar.dart';
 
 class ShellDest {
@@ -370,6 +371,7 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
+  final _feedbackPage = GlobalKey();
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
 
@@ -423,7 +425,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       child: Focus(
         autofocus: true,
         child: AnimatedWaterBackdrop(
+          ambient: true,
           child: Scaffold(
+            backgroundColor: Colors.transparent,
             body: Column(
               children: [
                 const DebugOriginBanner(),
@@ -437,6 +441,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 ),
                 Expanded(
                   child: _ShellLayout(
+                    feedbackPage: _feedbackPage,
                     breakpoint: breakpoint,
                     selected: selected,
                     session: session,
@@ -511,7 +516,9 @@ class _BranchFadeState extends State<_BranchFade> {
 }
 
 class _ShellLayout extends StatelessWidget {
+  final GlobalKey feedbackPage;
   const _ShellLayout({
+    required this.feedbackPage,
     required this.breakpoint,
     required this.selected,
     required this.session,
@@ -537,9 +544,16 @@ class _ShellLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final page = _BranchFade(
-      index: navigationShell.currentIndex,
-      child: navigationShell,
+    final feedback = FeedbackButton(
+      page: feedbackPage,
+      screen: crumbs.join(' / '),
+    );
+    final page = RepaintBoundary(
+      key: feedbackPage,
+      child: _BranchFade(
+        index: navigationShell.currentIndex,
+        child: navigationShell,
+      ),
     );
     switch (breakpoint) {
       case NereusBreakpoint.compact:
@@ -549,6 +563,7 @@ class _ShellLayout extends StatelessWidget {
           child: Column(
             children: [
               ShellMobileHeader(
+                feedback: feedback,
                 crumbs: crumbs,
                 onSearch: onSearch,
               ),
@@ -571,6 +586,7 @@ class _ShellLayout extends StatelessWidget {
               child: Column(
                 children: [
                   ShellTopBar(
+                    feedback: feedback,
                     crumbs: crumbs,
                     searchController: searchController,
                     searchFocus: searchFocus,

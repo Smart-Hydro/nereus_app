@@ -6,6 +6,7 @@ import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/data/fixture_lead_requirements.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/sales_routes.dart';
 import 'package:nereus_app/features/crm/domain/contact_channel.dart';
 import 'package:nereus_app/features/crm/domain/job_title.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
@@ -1687,6 +1688,288 @@ class FixtureCrmRepository extends CrmRepository {
     ];
   }
 
+  final List<SalesRoute> _routes = [
+    const SalesRoute(
+      id: 'route-demo-1',
+      name: 'Primer contacto',
+      description: 'Llamada, correo de seguimiento e insistencia.',
+      steps: [
+        SalesRouteStep(stepType: 'CALL', title: 'Llamar a {nombre}'),
+        SalesRouteStep(
+          dayOffset: 2,
+          stepType: 'EMAIL',
+          title: 'Correo de seguimiento',
+          subject: 'Seguimiento · {empresa}',
+          body: 'Hola {nombre}, te escribe {ejecutivo}.',
+        ),
+        SalesRouteStep(
+          dayOffset: 5,
+          stepType: 'WHATSAPP',
+          title: 'Escribir por WhatsApp',
+          condition: 'NO_CONTACT',
+        ),
+      ],
+    ),
+    const SalesRoute(
+      id: 'route-demo-2',
+      name: 'Prospección con reunión',
+      description: 'Reunión con Meet, WhatsApp de confirmación y nota.',
+      target: 'LEAD',
+      ownerId: 1,
+      ownerName: 'Tú',
+      steps: [
+        SalesRouteStep(
+          stepType: 'MEETING',
+          title: 'Reunión de diagnóstico con {nombre}',
+          durationMinutes: 45,
+        ),
+        SalesRouteStep(
+          dayOffset: 1,
+          stepType: 'WHATSAPP',
+          title: 'Confirmar reunión',
+          body: 'Hola {nombre}, te confirmo nuestra reunión.',
+        ),
+        SalesRouteStep(
+          dayOffset: 1,
+          stepType: 'KEEP',
+          title: 'Preparar propuesta {empresa}',
+        ),
+      ],
+    ),
+  ];
+
+  @override
+  Future<List<SalesRoute>> salesRoutes() async => List.of(_routes);
+
+  @override
+  Future<SalesRoute> saveSalesRoute(
+    Map<String, dynamic> body, {
+    String? id,
+  }) async {
+    final route = SalesRoute.fromJson({
+      ...body,
+      'id': id ?? 'route-demo-${_routes.length + 1}',
+      'owner_id': body['team'] == true ? null : 1,
+    });
+    _routes.removeWhere((item) => item.id == route.id);
+    _routes.add(route);
+    return route;
+  }
+
+  @override
+  Future<void> archiveSalesRoute(String id) async =>
+      _routes.removeWhere((item) => item.id == id);
+
+  final Map<String, List<SalesRouteEnrollment>> _enrollments = {};
+
+  @override
+  Future<List<SalesRouteEnrollment>> opportunityRoutes(
+    String opportunityId,
+  ) async => List.of(_enrollments[opportunityId] ?? const []);
+
+  @override
+  Future<List<SalesRouteEnrollment>> leadRoutes(String leadId) async =>
+      List.of(_enrollments['lead-$leadId'] ?? const []);
+
+  @override
+  Future<void> enrollInRoute(String opportunityId, String routeId) async =>
+      _fixtureEnroll(opportunityId, routeId);
+
+  @override
+  Future<void> enrollLeadInRoute(String leadId, String routeId) async =>
+      _fixtureEnroll('lead-$leadId', routeId);
+
+  void _fixtureEnroll(String key, String routeId) {
+    final route = _routes.firstWhere((item) => item.id == routeId);
+    final now = DateTime.now();
+    final list = _enrollments.putIfAbsent(key, () => []);
+    list.insert(
+      0,
+      SalesRouteEnrollment(
+        id: 'enr-${list.length + 1}-$key',
+        routeName: route.name,
+        status: 'ACTIVE',
+        startedAt: now,
+        contact: const RouteContact(
+          name: 'Contacto demo',
+          email: 'contacto@demo.cl',
+          phone: '+56911112222',
+        ),
+        runs: [
+          for (final (date, step) in routePlan(route, now))
+            SalesRouteRun(
+              id: 'run-${list.length}-${route.steps.indexOf(step)}-$key',
+              stepType: step.stepType,
+              title: step.title,
+              dayOffset: step.dayOffset,
+              emailMode: step.emailMode,
+              durationMinutes: step.durationMinutes,
+              withMeet: step.withMeet,
+              body: step.body,
+              subject: step.subject,
+              recipient: 'contacto@demo.cl',
+              status: step.dayOffset == 0 ? 'TASK' : 'PENDING',
+              dueAt: date,
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _replaceRun(String runId, SalesRouteRun Function(SalesRouteRun) change) {
+    for (final list in _enrollments.values) {
+      for (final (index, item) in list.indexed) {
+        if (!item.runs.any((run) => run.id == runId)) continue;
+        final runs = [
+          for (final run in item.runs)
+            if (run.id == runId) change(run) else run,
+        ];
+        final open = runs.any(
+          (r) => r.status == 'TASK' || r.status == 'PENDING',
+        );
+        list[index] = SalesRouteEnrollment(
+          id: item.id,
+          routeName: item.routeName,
+          status: open ? item.status : 'DONE',
+          startedAt: item.startedAt,
+          contact: item.contact,
+          runs: runs,
+        );
+      }
+    }
+  }
+
+  SalesRouteRun _closedRun(
+    SalesRouteRun run, {
+    required String status,
+    String result = '',
+    String meetUrl = '',
+    String externalUrl = '',
+  }) => SalesRouteRun(
+    id: run.id,
+    stepType: run.stepType,
+    title: run.title,
+    status: status,
+    dayOffset: run.dayOffset,
+    emailMode: run.emailMode,
+    dueAt: run.dueAt,
+    subject: run.subject,
+    body: run.body,
+    recipient: run.recipient,
+    durationMinutes: run.durationMinutes,
+    withMeet: run.withMeet,
+    result: result,
+    meetUrl: meetUrl,
+    externalUrl: externalUrl,
+    completedAt: DateTime.now(),
+  );
+
+  @override
+  Future<SalesRouteRun> completeRouteRun(
+    String runId,
+    Map<String, dynamic> body,
+  ) async {
+    late SalesRouteRun done;
+    _replaceRun(runId, (run) {
+      final meeting = run.stepType == 'MEETING';
+      final keep = run.stepType == 'KEEP' && body['local'] != true;
+      return done = _closedRun(
+        run,
+        status: 'DONE',
+        result: asString(body['result']),
+        meetUrl: meeting && body['with_meet'] != false
+            ? 'https://meet.google.com/demo-abcd-efg'
+            : '',
+        externalUrl: keep ? 'https://keep.google.com/#NOTE/demo' : '',
+      );
+    });
+    return done;
+  }
+
+  @override
+  Future<void> skipRouteRun(String runId, {String reason = ''}) async =>
+      _replaceRun(
+        runId,
+        (run) => _closedRun(run, status: 'SKIPPED', result: reason),
+      );
+
+  @override
+  Future<List<MyRouteRun>> myRouteRuns() async => [
+    for (final entry in _enrollments.entries)
+      for (final enrollment in entry.value)
+        if (enrollment.isActive)
+          for (final run in enrollment.runs)
+            if (run.isOpen)
+              MyRouteRun(
+                run: run,
+                routeName: enrollment.routeName,
+                targetName: enrollment.contact.name,
+                leadId: entry.key.startsWith('lead-')
+                    ? entry.key.substring(5)
+                    : null,
+                opportunityId: entry.key.startsWith('lead-') ? null : entry.key,
+                contact: enrollment.contact,
+              ),
+  ];
+
+  @override
+  Future<MeetingResult> scheduleMeeting({
+    String? leadId,
+    String? opportunityId,
+    required String title,
+    required DateTime start,
+    int minutes = 30,
+    List<String> attendees = const [],
+    bool withMeet = true,
+    String description = '',
+    String calendarId = '',
+  }) async => MeetingResult(
+    meetUrl: withMeet ? 'https://meet.google.com/demo-abcd-efg' : '',
+    eventUrl: 'https://calendar.google.com/',
+    start: start,
+  );
+
+  @override
+  Future<void> stopRouteEnrollment(String enrollmentId) async {
+    for (final list in _enrollments.values) {
+      for (final (index, item) in list.indexed) {
+        if (item.id != enrollmentId) continue;
+        list[index] = SalesRouteEnrollment(
+          id: item.id,
+          routeName: item.routeName,
+          status: 'STOPPED',
+          stopReason: 'Detenida a mano.',
+          startedAt: item.startedAt,
+          contact: item.contact,
+          runs: [
+            for (final run in item.runs)
+              if (run.isOpen || run.status == 'PENDING')
+                _closedRun(run, status: 'CANCELLED')
+              else
+                run,
+          ],
+        );
+      }
+    }
+  }
+
+  @override
+  Future<void> sendRouteEmail(
+    String runId, {
+    required String to,
+    required String subject,
+    required String body,
+  }) async => _replaceRun(runId, (run) => _closedRun(run, status: 'SENT'));
+
+  @override
+  Future<List<KildeAccessRequest>> kildeAccessRequests() async => const [];
+
+  @override
+  Future<void> approveAccessRequest(int id, String roleCode) async {}
+
+  @override
+  Future<void> rejectAccessRequest(int id) async {}
+
   @override
   Future<List<KildeMember>> kildeTeam() async {
     return [
@@ -1801,8 +2084,27 @@ class FixtureCrmRepository extends CrmRepository {
     };
     final quotes = _quotes.where((item) => ids.contains(item.opportunityId));
     final derived = opps.any((item) => _derived.contains(item.id));
+    final accepted = quotes.any((item) => item.status == 'accepted');
+    final withPo = quotes.any((item) => (item.poNumber ?? '').isNotEmpty);
     return {
-      'client': {'id': clientId, 'name': name},
+      'client': {
+        'id': clientId,
+        'name': name,
+        'commercial_status': accepted || withPo ? 'CLIENT' : 'PROSPECT',
+        'po_validated_at': withPo ? '2026-12-01T12:00:00-03:00' : null,
+      },
+      'contacts': [
+        {
+          'id': 'contact-$clientId',
+          'first_name': 'Ana',
+          'last_name': 'Soto',
+          'email': 'ana.soto@example.com',
+          'phone': '+56911112222',
+          'contact_type': 'PRIMARY',
+          'decision_maker': true,
+          'job_title_name': 'Jefa de riego',
+        },
+      ],
       'opportunities': [
         for (final item in opps)
           {'id': item.id, 'title': item.title, 'stage_name': item.stageName},
@@ -1871,6 +2173,7 @@ class FixtureCrmRepository extends CrmRepository {
     String? openQuestions,
     String? resolutionMeetingOn,
     bool? resolutionMeetingDone,
+    String? plantId,
   }) async {
     final index = _opportunities.indexWhere((item) => item.id == opportunityId);
     // El primero conserva el id de siempre; los siguientes (otros puntos de

@@ -18,8 +18,10 @@ class KanbanColumn<T extends Object> extends StatefulWidget {
     required this.canAccept,
     required this.onAccept,
     this.trailing,
+    this.headerBuilder,
     this.icon,
     this.indicators,
+    this.inlineIndicators = false,
     this.scrollable = false,
     this.panel = false,
     this.share,
@@ -40,6 +42,7 @@ class KanbanColumn<T extends Object> extends StatefulWidget {
   final bool Function(T data) canAccept;
   final ValueChanged<T> onAccept;
   final String? trailing;
+  final Widget Function(Widget header)? headerBuilder;
   final bool scrollable;
 
   /// Ícono opcional del encabezado; sin él se muestra un punto de color.
@@ -47,6 +50,9 @@ class KanbanColumn<T extends Object> extends StatefulWidget {
 
   /// Indicadores opcionales bajo el resumen (chips de alerta, avance).
   final Widget? indicators;
+
+  /// Muestra el resumen como badge y las alertas en la misma fila.
+  final bool inlineIndicators;
 
   @override
   State<KanbanColumn<T>> createState() => _KanbanColumnState<T>();
@@ -66,6 +72,56 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
     widget.onAccept(details.data);
   }
 
+  /// Una sola línea: contador y alertas como badges con icono.
+  Widget _summaryRow(
+    BuildContext context,
+    String summary,
+    Color color,
+    Color muted,
+  ) {
+    final base = NereusTokens.badgeInk(context, color);
+    final tint = color;
+    return SizedBox(
+      width: double.infinity,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.people_alt_outlined, size: 12, color: base),
+                  const SizedBox(width: 5),
+                  Text(
+                    summary,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: base,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.indicators != null) ...[
+              const SizedBox(width: 6),
+              widget.indicators!,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = widget.title;
@@ -78,6 +134,52 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
     final trailing = widget.trailing;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
+    final header = Row(
+      children: [
+        if (icon != null)
+          Icon(icon, size: 16, color: color)
+        else
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        if (trailing != null && widget.panel)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 2,
+            ),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              trailing,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: NereusTokens.readable(context, color),
+              ),
+            ),
+          )
+        else if (trailing != null)
+          Text(
+            trailing,
+            style: TextStyle(fontSize: 11.5, color: muted),
+          ),
+      ],
+    );
     final cards = [
       if (children.isEmpty)
         Padding(
@@ -119,52 +221,7 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    if (icon != null)
-                      Icon(icon, size: 16, color: color)
-                    else
-                      Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    if (trailing != null && widget.panel)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          trailing,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: NereusTokens.readable(context, color),
-                          ),
-                        ),
-                      )
-                    else if (trailing != null)
-                      Text(
-                        trailing,
-                        style: TextStyle(fontSize: 11.5, color: muted),
-                      ),
-                  ],
-                ),
+                widget.headerBuilder?.call(header) ?? header,
                 const SizedBox(height: 2),
                 TweenAnimationBuilder<double>(
                   key: ValueKey(_bump),
@@ -176,14 +233,16 @@ class _KanbanColumnState<T extends Object> extends State<KanbanColumn<T>> {
                     alignment: Alignment.centerLeft,
                     child: child,
                   ),
-                  child: Text(
-                    summary,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: muted),
-                  ),
+                  child: widget.inlineIndicators
+                      ? _summaryRow(context, summary, color, muted)
+                      : Text(
+                          summary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: muted),
+                        ),
                 ),
-                if (widget.indicators != null) ...[
+                if (widget.indicators != null && !widget.inlineIndicators) ...[
                   const SizedBox(height: 6),
                   widget.indicators!,
                 ],

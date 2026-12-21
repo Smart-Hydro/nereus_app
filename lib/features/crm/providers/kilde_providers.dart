@@ -11,6 +11,12 @@ final kildeTeamProvider = FutureProvider<List<KildeMember>>((ref) {
   return ref.watch(crmRepositoryProvider).kildeTeam();
 }, retry: nereusNoRetry);
 
+final kildeAccessRequestsProvider = FutureProvider<List<KildeAccessRequest>>((
+  ref,
+) {
+  return ref.watch(crmRepositoryProvider).kildeAccessRequests();
+}, retry: nereusNoRetry);
+
 final todayActivitiesProvider = FutureProvider<List<FollowUpItem>>((ref) {
   return ref.watch(crmRepositoryProvider).todayActivities();
 }, retry: nereusNoRetry);

@@ -9,7 +9,10 @@ import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/crm/domain/lead_pending.dart';
 import 'package:nereus_app/features/crm/domain/lead_priority.dart';
+import 'package:nereus_app/features/crm/domain/sales_routes.dart';
 import 'package:nereus_app/features/crm/presentation/lead_priority_chip.dart';
+import 'package:nereus_app/features/crm/presentation/route_actions.dart';
+import 'package:nereus_app/features/crm/presentation/sales_routes_ui.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
 /// Requerimientos asignados a la persona que consulta, agrupados por prioridad.
@@ -21,6 +24,7 @@ class MyPendingScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(myPendingProvider);
     final items = async.value ?? const <LeadPendingItem>[];
+    final runs = ref.watch(myRouteRunsProvider).value ?? const <MyRouteRun>[];
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Column(
@@ -33,12 +37,14 @@ class MyPendingScreen extends ConsumerWidget {
             child: AsyncBody(
               isLoading: async.isLoading && !async.hasValue,
               hasError: async.hasError && !async.hasValue,
-              isEmpty: items.isEmpty,
+              isEmpty: items.isEmpty && runs.isEmpty,
               errorMessage: userFacingErrorMessage(async.error ?? 'Error'),
               isNetworkError: isNetworkFailure(async.error ?? 'Error'),
               emptyMessage: 'No tienes acciones pendientes',
-              onRetry: () => ref.invalidate(myPendingProvider),
-              child: _PendingList(items: items),
+              onRetry: () => ref
+                ..invalidate(myPendingProvider)
+                ..invalidate(myRouteRunsProvider),
+              child: _PendingList(items: items, runs: runs),
             ),
           ),
         ],
@@ -48,9 +54,10 @@ class MyPendingScreen extends ConsumerWidget {
 }
 
 class _PendingList extends StatelessWidget {
-  const _PendingList({required this.items});
+  const _PendingList({required this.items, this.runs = const []});
 
   final List<LeadPendingItem> items;
+  final List<MyRouteRun> runs;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +72,10 @@ class _PendingList extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
+        if (runs.isNotEmpty) ...[
+          _GroupTitle(label: 'Acciones de tus rutas', count: runs.length),
+          for (final item in runs) _RouteRunRow(item: item),
+        ],
         if (overdue.isNotEmpty) ...[
           _GroupTitle(label: 'Vencidos', count: overdue.length),
           for (final item in overdue) _PendingRow(item: item),
@@ -174,6 +185,89 @@ class _PendingRow extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Acción de ruta que toca hoy (o está atrasada), con su botón.
+class _RouteRunRow extends ConsumerWidget {
+  const _RouteRunRow({required this.item});
+
+  final MyRouteRun item;
+
+  Future<void> _reload(WidgetRef ref) async {
+    ref.invalidate(myRouteRunsProvider);
+    if (item.leadId case final id?) ref.invalidate(leadRoutesProvider(id));
+    if (item.opportunityId case final id?) {
+      ref.invalidate(opportunityRoutesProvider(id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final run = item.run;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final muted = dark ? NereusTokens.darkMuted : NereusTokens.inkMuted;
+    final due = run.dueAt;
+    final late = due != null && due.isBefore(DateTime.now());
+    final open = item.opportunityId != null
+        ? '/pipeline/${item.opportunityId}'
+        : '/prospectos?lead=${item.leadId}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GlassCard(
+        onTap: () => context.go(open),
+        semanticLabel: run.title,
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(routeStepIcon(run.stepType)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    run.title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    [
+                      item.targetName,
+                      item.routeName,
+                      if (due != null)
+                        '${late ? 'Desde' : 'Hoy'} ${NereusFormat.date(due)}',
+                    ].where((p) => p.isNotEmpty).join(' · '),
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Omitir',
+              onPressed: () async {
+                if (await skipRouteAction(context, ref, run)) {
+                  await _reload(ref);
+                }
+              },
+              icon: const Icon(Icons.redo, size: 18),
+            ),
+            FilledButton.tonal(
+              onPressed: () async {
+                final done = await runRouteAction(
+                  context,
+                  run: run,
+                  routeName: item.routeName,
+                  contact: item.contact,
+                );
+                if (done) await _reload(ref);
+              },
+              child: Text(routeActionLabel(run.stepType)),
+            ),
+          ],
         ),
       ),
     );

@@ -167,6 +167,11 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                       ),
                       const SizedBox(height: 12),
                     ],
+                    Text(
+                      'Acciones rápidas',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -176,7 +181,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                         if (open &&
                             salesCycle(lead, history: _items).current !=
                                 SalesStep.requerimiento)
-                          TextButton.icon(
+                          OutlinedButton.icon(
                             onPressed: () => widget.actions.register(lead),
                             icon: const Icon(
                               KildeIcons.addNote,
@@ -190,7 +195,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             !lead.hasOpportunity &&
                             salesCycle(lead, history: _items).current !=
                                 SalesStep.oportunidad)
-                          TextButton.icon(
+                          OutlinedButton.icon(
                             onPressed: () => widget.actions.createDeal(lead),
                             icon: const Icon(
                               KildeIcons.deal,
@@ -199,6 +204,26 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             style: _touchButton,
                             label: const Text('Crear oportunidad'),
                           ),
+                        if (open)
+                          OutlinedButton.icon(
+                            onPressed: () => showScheduleMeetingDialog(
+                              context,
+                              leadId: lead.id,
+                              title: [
+                                'Reunión',
+                                lead.name,
+                                if ((lead.company ?? '').isNotEmpty)
+                                  lead.company!,
+                              ].join(' · '),
+                              email: lead.email,
+                            ),
+                            icon: const Icon(
+                              Icons.video_call_outlined,
+                              size: 16,
+                            ),
+                            style: _touchButton,
+                            label: const Text('Agendar reunión'),
+                          ),
                         if (widget.canWrite && (lead.email ?? '').isNotEmpty)
                           OutlinedButton.icon(
                             onPressed: () => _sendEmail(lead),
@@ -206,7 +231,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             style: _touchButton,
                             label: const Text('Enviar correo'),
                           ),
-                        TextButton.icon(
+                        OutlinedButton.icon(
                           onPressed: () => _copySummary(lead),
                           icon: const Icon(
                             KildeIcons.copy,
@@ -216,6 +241,12 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                           label: const Text('Copiar resumen'),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 16),
+                    RoutesCard(
+                      leadId: lead.id,
+                      canWrite: open,
+                      onChanged: () async => refreshCrm(ref),
                     ),
                   ],
                 ),
