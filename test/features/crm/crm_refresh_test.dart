@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
+import 'package:nereus_app/features/crm/presentation/lead_form.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
 import 'package:nereus_app/features/devices/providers/devices_provider.dart';
 import 'package:nereus_app/features/auth/domain/session_models.dart';
@@ -135,7 +136,11 @@ class _Watchers extends ConsumerWidget {
     ref.watch(leadSourcesProvider);
     ref.watch(leadPerformanceProvider('x'));
     ref.watch(
-      calendarEventsProvider((from: '2026-01-01', to: '2026-12-31', leadId: null)),
+      calendarEventsProvider((
+        from: '2026-01-01',
+        to: '2026-12-31',
+        leadId: null,
+      )),
     );
     ref.watch(crmSummaryProvider);
     ref.watch(kildeIndicatorsProvider);
@@ -230,7 +235,26 @@ void main() {
         find.widgetWithText(TextField, 'Nombre'),
         'Zoe',
       );
-      await _tap(tester, find.text('Crear'));
+      await tester.scrollUntilVisible(
+        find.text('Crear'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(LeadForm),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      // El formulario creció: el botón queda bajo el pliegue de la hoja.
+      tester
+          .widget<FilledButton>(
+            find.ancestor(
+              of: find.text('Crear'),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed!();
+      await tester.pumpAndSettle();
     });
     expect(find.text('Zoe'), findsOneWidget);
   });

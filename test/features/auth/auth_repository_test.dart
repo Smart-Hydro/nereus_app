@@ -129,6 +129,54 @@ void main() {
     expect(session.token, 'g1');
   });
 
+  test('google login con código envía el code (identidad y permisos)', () async {
+    final store = _Store();
+    final dio = Dio()
+      ..httpClientAdapter = _Adapter((options) async {
+        expect(options.path, '/api/accounts/users/google_login/');
+        final data = options.data as Map;
+        expect(data['code'], 'c0de');
+        expect(data.containsKey('id_token'), isFalse);
+        return ResponseBody.fromString(
+          '{"token":"g2","user":{"id":1,"email":"a@smarthydro.cl"},"branches":[],"permissions":{"enabled_apps":[]},"google_connected":true}',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      });
+    final login = await repo(dio, store: store).loginWithGoogleCode('c0de');
+    expect(login.token, 'g2');
+    expect(store.token, 'g2');
+  });
+
+  test('google login config: permisos solo si la API canjea códigos', () async {
+    var body =
+        '{"code_flow":true,"scopes":["openid","https://www.googleapis.com/auth/gmail.send"]}';
+    final dio = Dio()
+      ..httpClientAdapter = _Adapter((options) async {
+        expect(options.path, '/api/accounts/users/google_login_config/');
+        return ResponseBody.fromString(
+          body,
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      });
+    expect(await repo(dio).googleLoginScopes(), contains('openid'));
+    body = '{"code_flow":false,"scopes":["openid"]}';
+    expect(await repo(dio).googleLoginScopes(), isNull);
+  });
+
+  test('google login config: sin respuesta usa solo identidad', () async {
+    final dio = Dio()
+      ..httpClientAdapter = _Adapter((options) async {
+        return ResponseBody.fromString('', 500);
+      });
+    expect(await repo(dio).googleLoginScopes(), isNull);
+  });
+
   test('google login sin acceso muestra el mensaje de la API', () async {
     final dio = Dio()
       ..httpClientAdapter = _Adapter((options) async {

@@ -135,6 +135,15 @@ class MockAdapter implements HttpClientAdapter {
   }
 }
 
+// El fondo animado mantiene activos los frames durante la navegación.
+Future<void> _until(WidgetTester tester, Finder target) async {
+  for (var attempt = 0; attempt < 100; attempt++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (target.evaluate().isNotEmpty) return;
+  }
+  expect(target, findsWidgets);
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -164,21 +173,34 @@ void main() {
         child: const NereusApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    final passwordLink = find.text('Entrar con correo y contraseña');
+    await _until(
+      tester,
+      find.byWidgetPredicate(
+        (w) => w is TextFormField ||
+            (w is Text && w.data == 'Entrar con correo y contraseña'),
+      ),
+    );
+    if (passwordLink.evaluate().isNotEmpty) {
+      await tester.tap(passwordLink);
+      await _until(tester, find.byType(TextFormField));
+    }
 
     await tester.enterText(find.byType(TextFormField).at(0), 'demo@smarthydro.app');
     await tester.enterText(find.byType(TextFormField).at(1), 'secret');
+    await tester.ensureVisible(find.text('Entrar'));
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Entrar'));
-    await tester.pumpAndSettle();
+    await _until(tester, find.text('Dispositivos'));
 
     expect(find.textContaining('Operación'), findsOneWidget);
 
     await tester.tap(find.text('Dispositivos'));
-    await tester.pumpAndSettle();
+    await _until(tester, find.text('Pozo Norte'));
     expect(find.text('Pozo Norte'), findsOneWidget);
 
     await tester.tap(find.text('Pozo Norte'));
-    await tester.pumpAndSettle();
-    expect(find.text('FLOW'), findsOneWidget);
+    await _until(tester, find.text('CAUDAL'));
+    expect(find.text('CAUDAL'), findsOneWidget);
   });
 }

@@ -68,6 +68,8 @@ flutter:
   generate: true
   assets:
     - assets/images/
+  shaders:
+    - shaders/fluid.frag
   fonts:
     - family: Inter
       fonts:

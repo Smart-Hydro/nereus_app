@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nereus_app/features/crm/presentation/survey_plant_ask.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nereus_app/core/providers.dart';
@@ -38,6 +39,7 @@ import 'package:nereus_app/features/customers/domain/client_models.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 import 'package:nereus_app/features/crm/presentation/stage_tasks_gate.dart';
+import 'package:nereus_app/features/crm/presentation/sales_routes_ui.dart';
 
 part 'opportunity_header_actions.dart';
 part 'opportunity_panels.dart';
@@ -99,6 +101,7 @@ class OpportunityScreen extends ConsumerWidget {
       ref.invalidate(opportunityQuotesProvider(opportunityId));
       ref.invalidate(opportunityActivitiesProvider(opportunityId));
       ref.invalidate(opportunityProposalsProvider(opportunityId));
+      ref.invalidate(opportunityRoutesProvider(opportunityId));
       refreshCrm(ref);
     }
 
@@ -323,6 +326,12 @@ class OpportunityScreen extends ConsumerWidget {
                           onChanged: reload,
                         );
                         final side = [
+                          OpportunityRoutesCard(
+                            opportunityId: deal.id,
+                            canWrite: canWrite,
+                            onChanged: reload,
+                          ),
+                          const SizedBox(height: 16),
                           if ((deal.surveyId ?? '').isNotEmpty ||
                               _inSurveyStage(
                                 stages.value ?? const [],
@@ -483,17 +492,24 @@ class OpportunityScreen extends ConsumerWidget {
     responseOn.dispose();
     meetingOn.dispose();
     if (ok != true) return;
+    if (!context.mounted) return;
     try {
-      final id = await ref
-          .read(crmRepositoryProvider)
-          .openLevantamiento(
-            opportunityId: deal.id,
-            title: 'Levantamiento ${deal.title}',
-            quoteResponseOn: response.isEmpty ? null : response,
-            openQuestions: doubts.isEmpty ? null : doubts,
-            resolutionMeetingOn: meeting.isEmpty ? null : meeting,
-            resolutionMeetingDone: meeting.isNotEmpty,
-          );
+      final id = await openWithPlantAsk<String>(
+        context,
+        clientId: deal.clientId,
+        open: (plantId) => ref
+            .read(crmRepositoryProvider)
+            .openLevantamiento(
+              opportunityId: deal.id,
+              title: 'Levantamiento ${deal.title}',
+              quoteResponseOn: response.isEmpty ? null : response,
+              openQuestions: doubts.isEmpty ? null : doubts,
+              resolutionMeetingOn: meeting.isEmpty ? null : meeting,
+              resolutionMeetingDone: meeting.isNotEmpty,
+              plantId: plantId,
+            ),
+      );
+      if (id == null) return;
       ref.invalidate(opportunityDetailProvider(opportunityId));
       if (!context.mounted) return;
       await showOpportunitySurvey(

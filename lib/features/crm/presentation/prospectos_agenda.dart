@@ -50,8 +50,13 @@ class _AgendaRow extends StatelessWidget {
       if ((event.assignedToName ?? '').isNotEmpty) event.assignedToName!,
     ].join(' · ');
     final leadId = event.leadId;
+    final url = event.url ?? '';
     return InkWell(
-      onTap: leadId == null ? null : () => onOpenLead(leadId),
+      onTap: leadId != null
+          ? () => onOpenLead(leadId)
+          : url.isEmpty
+          ? null
+          : () => launchUrl(Uri.parse(url)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
@@ -79,7 +84,10 @@ class _AgendaRow extends StatelessWidget {
                   Text(
                     [
                       if (time.isNotEmpty) time,
-                      _typeLabel(event.type),
+                      if (event.type == 'google')
+                        event.calendarName ?? 'Google Calendar'
+                      else
+                        _typeLabel(event.type),
                       if (event.isOverdue && !event.done) 'vencido',
                       if (who.isNotEmpty) who,
                     ].join(' · '),

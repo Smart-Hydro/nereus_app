@@ -16,10 +16,12 @@ class ShellMobileHeader extends StatelessWidget {
   const ShellMobileHeader({
     super.key,
     required this.crumbs,
+    required this.feedback,
     required this.onSearch,
   });
 
   final List<String> crumbs;
+  final Widget feedback;
   final ValueChanged<String> onSearch;
 
   Future<void> _openMobileSearch(BuildContext context) async {
@@ -87,6 +89,7 @@ class ShellMobileHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            feedback,
             IconButton(
               tooltip: 'Recorrido',
               visualDensity: VisualDensity.compact,
@@ -282,6 +285,7 @@ class ShellTopBar extends ConsumerWidget {
   const ShellTopBar({
     super.key,
     required this.crumbs,
+    required this.feedback,
     required this.searchController,
     required this.searchFocus,
     required this.onSearch,
@@ -290,6 +294,7 @@ class ShellTopBar extends ConsumerWidget {
   });
 
   final List<String> crumbs;
+  final Widget feedback;
   final TextEditingController searchController;
   final FocusNode searchFocus;
   final ValueChanged<String> onSearch;
@@ -321,9 +326,13 @@ class ShellTopBar extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         child: Row(
           children: [
-            Text(
-              '$userName · $activeBranchName',
-              style: TextStyle(fontSize: 12, color: muted),
+            Flexible(
+              child: Text(
+                '$userName · $activeBranchName',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -357,6 +366,7 @@ class ShellTopBar extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 12),
+            feedback,
             _HeaderPill(
               label: isDemo ? 'Datos de ejemplo' : 'En vivo',
               background: isDemo

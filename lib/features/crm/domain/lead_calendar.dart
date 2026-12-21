@@ -16,11 +16,14 @@ class LeadCalendarEvent {
     this.done = false,
     this.priority = 'NORMAL',
     this.isOverdue = false,
+    this.calendarName,
+    this.colorHex,
+    this.url,
   });
 
   final String id;
 
-  /// contact | requirement | activity | survey
+  /// contact | requirement | activity | survey | google (otro calendario)
   final String type;
   final String title;
   final DateTime? date;
@@ -31,6 +34,11 @@ class LeadCalendarEvent {
   final bool done;
   final String priority;
   final bool isOverdue;
+
+  /// Solo eventos `google`: calendario de origen, su color y el enlace.
+  final String? calendarName;
+  final String? colorHex;
+  final String? url;
 
   factory LeadCalendarEvent.fromJson(Map<String, dynamic> json) {
     return LeadCalendarEvent(

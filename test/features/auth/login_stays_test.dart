@@ -136,7 +136,10 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Entrar'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Centro'), findsWidgets);
+    await tester.pump(const Duration(seconds: 1));
+    // Sigue dentro de la app aunque lleguen 401 después: no vuelve al login.
+    expect(find.widgetWithText(FilledButton, 'Entrar'), findsNothing);
+    expect(find.text('Mis pendientes'), findsWidgets);
     expect(await store.readToken(), 'fresh-token');
     await tester.pumpWidget(const SizedBox.shrink());
     for (var i = 0; i < 6; i++) {

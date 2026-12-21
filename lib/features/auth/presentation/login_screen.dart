@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -31,6 +32,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
   bool _busy = false;
   bool _obscure = true;
+  bool _showPasswordForm = !googleLoginEnabled;
   String? _error;
 
   @override
@@ -40,43 +42,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _enterDemo([String? targetRoute]) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      ref.read(dataModeProvider.notifier).useFixture();
-      await ref.read(sessionProvider.future);
-      await ref
-          .read(sessionProvider.notifier)
-          .login(
-            'demo@smarthydro.app',
-            'demo',
-          );
-      if (mounted && targetRoute != null) {
-        context.go(targetRoute);
-      }
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error is ApiError
-            ? error.message
-            : 'No pudimos abrir la demostración.';
-      });
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  /// Permisos que pide el botón de Google (null = solo identidad).
+  List<String>? _googleScopes;
+
+  @override
+  void initState() {
+    super.initState();
+    if (googleLoginEnabled) unawaited(_loadGoogleScopes());
   }
 
-  Future<void> _googleLogin(String idToken) async {
+  Future<void> _loadGoogleScopes() async {
+    final scopes = await ref.read(authRepositoryProvider).googleLoginScopes();
+    if (mounted && scopes != null) setState(() => _googleScopes = scopes);
+  }
+
+  Future<void> _googleLogin(String idToken) => _runGoogleLogin(
+    () => ref.read(sessionProvider.notifier).loginWithGoogle(idToken),
+  );
+
+  Future<void> _googleCodeLogin(String code) => _runGoogleLogin(
+    () => ref.read(sessionProvider.notifier).loginWithGoogleCode(code),
+  );
+
+  Future<void> _runGoogleLogin(Future<void> Function() login) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).loginWithGoogle(idToken);
+      await login();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -118,11 +113,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 960;
-    final showDemo =
-        kIsWeb ||
-        ref.watch(appConfigProvider).debug ||
-        ref.watch(dataModeProvider) == NereusDataMode.fixture ||
-        wide;
+    // Con Google configurado, el formulario queda detrás de un enlace y se puede
+    // quitar del todo con `--dart-define=NEREUS_PASSWORD_LOGIN=false`.
+    final canTogglePassword = googleLoginEnabled && passwordLoginEnabled;
+    final showPasswordForm = !googleLoginEnabled || _showPasswordForm;
 
     final loginStage = _LoginStageCard(
       formKey: _form,
@@ -131,15 +125,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       busy: _busy,
       obscure: _obscure,
       error: _error,
-      showDemo: showDemo,
+      showPasswordForm: showPasswordForm,
+      canTogglePassword: canTogglePassword,
       onToggleObscure: () => setState(() => _obscure = !_obscure),
       onSubmit: _submit,
       onForgotPassword: () => context.go('/forgot-password'),
-      onEnterDemo: _enterDemo,
+      onTogglePasswordForm: () =>
+          setState(() => _showPasswordForm = !_showPasswordForm),
       googleButton: googleLoginEnabled
           ? GoogleSignInButton(
               busy: _busy,
               onToken: _googleLogin,
+              onCode: _googleCodeLogin,
+              scopes: _googleScopes,
               onError: (message) {
                 if (mounted) setState(() => _error = message);
               },
@@ -164,12 +162,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Expanded(
+                          const Expanded(
                             flex: 12,
-                            child: _SmartHydroDeskPitch(
-                              busy: _busy,
-                              onOpenDemoModule: _enterDemo,
-                            ),
+                            child: _SmartHydroDeskPitch(),
                           ),
                           const SizedBox(width: 44),
                           Expanded(

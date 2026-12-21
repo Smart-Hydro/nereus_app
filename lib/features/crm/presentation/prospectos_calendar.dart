@@ -24,6 +24,7 @@ class _CalendarView extends ConsumerStatefulWidget {
 
 class _CalendarViewState extends ConsumerState<_CalendarView> {
   var _scope = _CalendarScope.month;
+  var _showApp = true;
   late DateTime _selected = _today();
 
   static DateTime _today() {
@@ -68,7 +69,17 @@ class _CalendarViewState extends ConsumerState<_CalendarView> {
               leadId: null,
             )),
           );
-    final all = events.value ?? const <LeadCalendarEvent>[];
+    final appEvents = events.value ?? const <LeadCalendarEvent>[];
+    // Solo el calendario de Prospectos (API) mezcla calendarios de Google.
+    final withGoogle = local == null;
+    final google = withGoogle
+        ? _googleEvents(
+            ref,
+            LeadDateRange.isoDay(first),
+            LeadDateRange.isoDay(last),
+          )
+        : const <LeadCalendarEvent>[];
+    final all = [if (_showApp) ...appEvents, ...google];
     final grid = twoMonths
         ? _TwoMonthsGrid(
             first: DateTime(_selected.year, _selected.month),
@@ -83,6 +94,12 @@ class _CalendarViewState extends ConsumerState<_CalendarView> {
             events: all,
             onSelect: (day) => setState(() => _selected = day),
           );
+    final filters = withGoogle
+        ? GoogleCalendarBar(
+            showApp: _showApp,
+            onToggleApp: () => setState(() => _showApp = !_showApp),
+          )
+        : null;
     final header = _CalendarHeader(
       scope: _scope,
       label: _scope == _CalendarScope.week
@@ -108,13 +125,19 @@ class _CalendarViewState extends ConsumerState<_CalendarView> {
     final calendar = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [header, const SizedBox(height: 8), gridBody()],
+      children: [
+        header,
+        if (filters != null) ...[const SizedBox(height: 8), filters],
+        const SizedBox(height: 8),
+        gridBody(),
+      ],
     );
     final calendarFill = Column(
       mainAxisSize: MainAxisSize.max,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
+        if (filters != null) ...[const SizedBox(height: 8), filters],
         const SizedBox(height: 8),
         Expanded(child: gridBody()),
       ],
@@ -134,11 +157,42 @@ class _CalendarViewState extends ConsumerState<_CalendarView> {
       effort: local != null
           ? _DealsPeriod(events: all, first: first, last: last)
           : _EffortList(
-              events: all,
+              events: appEvents,
               leads: widget.leads,
               onOpenLead: widget.onOpenLead,
             ),
     );
+  }
+
+  /// Eventos de los calendarios de Google visibles, como eventos de agenda.
+  List<LeadCalendarEvent> _googleEvents(WidgetRef ref, String from, String to) {
+    final calendars = ref.watch(googleCalendarsProvider).value;
+    if (calendars == null || calendars.visibleIds.isEmpty) return const [];
+    final rows = ref
+        .watch(
+          googleCalendarEventsProvider((
+            from: from,
+            to: to,
+            ids: calendars.visibleIds.join(','),
+          )),
+        )
+        .value;
+    return [
+      for (final g in rows ?? const <GoogleCalendarEvent>[])
+        if (g.start != null)
+          LeadCalendarEvent(
+            id: 'google-${g.calendarId}-${g.id}',
+            type: 'google',
+            title: g.title,
+            date: g.allDay
+                ? DateTime(g.start!.year, g.start!.month, g.start!.day)
+                : null,
+            datetime: g.allDay ? null : g.start,
+            calendarName: g.calendarName,
+            colorHex: g.colorHex,
+            url: g.htmlLink,
+          ),
+    ];
   }
 
   static String _monthLabel(DateTime d) {
@@ -167,6 +221,7 @@ DateTime? _dayOf(LeadCalendarEvent e) {
 }
 
 Color _eventTone(LeadCalendarEvent e) {
+  if (e.type == 'google') return parseCalendarColor(e.colorHex ?? '');
   if (e.isOverdue && !e.done) return NereusTokens.danger;
   return switch (e.type) {
     'requirement' => NereusTokens.amber,

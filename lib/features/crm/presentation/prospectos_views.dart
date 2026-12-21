@@ -30,10 +30,14 @@ extension _ProspectosViewUrl on _ProspectosView {
 /// Pestañas de vista, en el orden de siempre.
 class _ViewTabs extends StatelessWidget {
   const _ViewTabs({
+    super.key,
     required this.view,
     required this.onChanged,
     required this.onSearchFiles,
+    this.filesKey,
   });
+
+  final Key? filesKey;
 
   final VoidCallback onSearchFiles;
   final _ProspectosView view;
@@ -84,6 +88,7 @@ class _ViewTabs extends StatelessWidget {
             ),
           ),
           IconButton(
+            key: filesKey,
             tooltip: 'Buscar archivos',
             visualDensity: VisualDensity.compact,
             onPressed: onSearchFiles,

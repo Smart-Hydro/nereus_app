@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nereus_app/core/providers.dart' show sharedPreferencesProvider;
 import 'package:go_router/go_router.dart';
 import 'package:nereus_app/core/access.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
@@ -18,6 +19,7 @@ import 'package:nereus_app/core/widgets/water_effects.dart';
 import 'package:nereus_app/core/widgets/water_tabs.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
+import 'package:nereus_app/core/widgets/guided_tour.dart';
 import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
@@ -26,6 +28,13 @@ import 'package:nereus_app/features/crm/presentation/lead_business_card.dart';
 import 'package:nereus_app/features/crm/presentation/calendar_panels.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_charts.dart';
 import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
+import 'package:nereus_app/features/crm/domain/lead_links.dart';
+import 'package:nereus_app/features/crm/presentation/google_contacts_dialog.dart';
+import 'package:nereus_app/features/crm/domain/contact_channel.dart';
+import 'package:nereus_app/features/google/google_calendar.dart';
+import 'package:nereus_app/features/google/google_repository.dart';
+import 'package:nereus_app/features/crm/presentation/google_calendar_bar.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:nereus_app/features/crm/presentation/date_range_button.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_group_panel.dart';
 import 'package:nereus_app/features/crm/presentation/indicator_series_charts.dart';
@@ -56,6 +65,8 @@ import 'package:nereus_app/features/crm/domain/lead_priority.dart';
 import 'package:nereus_app/features/crm/presentation/lead_form.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
+import 'package:nereus_app/features/crm/presentation/route_actions.dart';
+import 'package:nereus_app/features/crm/presentation/sales_routes_ui.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/google/send_email_dialog.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
@@ -73,6 +84,8 @@ import 'package:nereus_app/features/crm/presentation/sales_cycle_bar.dart';
 import 'package:nereus_app/features/crm/providers/lead_records_providers.dart';
 
 part 'prospectos_actions.dart';
+part 'prospectos_tour.dart';
+part 'prospectos_order.dart';
 part 'prospectos_board.dart';
 part 'prospectos_card.dart';
 part 'prospectos_card_surface.dart';
@@ -91,7 +104,6 @@ part 'prospectos_indicators.dart';
 part 'prospectos_row_actions.dart';
 part 'prospectos_table.dart';
 part 'prospectos_views.dart';
-part 'prospectos_tools.dart';
 part 'prospectos_widgets.dart';
 
 class ProspectosScreen extends ConsumerStatefulWidget {
@@ -114,6 +126,20 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
   late _ProspectosView _view = _ProspectosViewUrl.parse(widget.vista);
 
   bool get _kanban => _view == _ProspectosView.kanban;
+
+  final _tour = _ProspectosTourKeys();
+
+  Future<void> _startTour(bool canWrite) => showGuidedTour(
+    context,
+    name: 'Prospectos',
+    stops: _prospectosTour(
+      keys: _tour,
+      canWrite: canWrite,
+      show: (view) async {
+        if (mounted && _view != view) _goView(view);
+      },
+    ),
+  );
 
   /// Búsqueda y filtros solo aplican al tablero y a la lista.
   bool get _showsLeadFilters =>
@@ -214,6 +240,34 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
   @override
   Widget build(BuildContext context) {
     final access = Access(ref.watch(sessionProvider).value);
+    final uid = access.session?.user?.id;
+    final orderKey = 'crm.prospectos.columns.$uid';
+    final prefs = uid == null ? null : ref.watch(sharedPreferencesProvider);
+    final order = _columnOrder(prefs?.getStringList(orderKey));
+    Future<void> saveOrder(List<LeadColumn> next) async {
+      if (prefs == null || ref.read(sessionProvider).value?.user?.id != uid) {
+        return;
+      }
+      var saved = false;
+      try {
+        saved = await prefs.setStringList(
+          orderKey,
+          next.map((c) => c.name).toList(),
+        );
+      } on Exception {
+        saved = false;
+      }
+      if (!context.mounted) return;
+      setState(() {});
+      if (!saved) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo guardar el orden.'),
+          ),
+        );
+      }
+    }
+
     final canWrite = _canCreateProspect(access);
     final leads = ref.watch(
       leadsProvider((
@@ -250,19 +304,39 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
             title: 'Prospectos',
             subtitle: 'Quién es cada contacto y qué se ha hecho con él',
             actions: [
+              if (_kanban && prefs != null)
+                IconButton(
+                  tooltip: 'Ordenar columnas',
+                  icon: const Icon(Icons.view_column_outlined),
+                  onPressed: () async {
+                    final next = await _editOrder(context, order);
+                    if (next == null || !mounted) return;
+                    await saveOrder(next);
+                  },
+                ),
               IconButton(
-                tooltip: 'Ayuda: columnas, estados y fechas',
-                onPressed: () => _showProspectosHelp(context),
+                tooltip: 'Recorrido guiado: cómo se usa Prospectos',
+                onPressed: () => _startTour(canWrite),
                 icon: const Icon(Icons.help_outline_rounded),
               ),
               if (canWrite)
                 IconButton(
+                  key: _tour.routes,
+                  tooltip: 'Mis rutas de prospección',
+                  onPressed: () =>
+                      showRoutesManager(context, ref, target: 'LEAD'),
+                  icon: const Icon(Icons.route_outlined),
+                ),
+              if (canWrite)
+                IconButton(
+                  key: _tour.import,
                   tooltip: 'Importar prospectos desde Excel',
                   onPressed: _import,
                   icon: const Icon(Icons.upload_file_rounded),
                 ),
               if (canWrite)
                 FilledButton.icon(
+                  key: _tour.newLead,
                   onPressed: _openForm,
                   icon: const Icon(Icons.add, size: 16),
                   label: Text(context.isCompact ? 'Nuevo' : 'Nuevo prospecto'),
@@ -270,6 +344,8 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
             ],
           ),
           _ViewTabs(
+            key: _tour.tabs,
+            filesKey: _tour.files,
             view: _view,
             onChanged: _goView,
             onSearchFiles: () =>
@@ -288,6 +364,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                     children: [
                       if (_showsLeadFilters)
                         SizedBox(
+                          key: _tour.search,
                           width: context.isCompact ? double.infinity : 340,
                           height: 40,
                           child: TextField(
@@ -306,20 +383,27 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                           ),
                         ),
                       if (_showsLeadFilters)
-                        LeadFilterButton(
-                          filter: _filterState,
-                          kanban: _kanban,
-                          onChanged: (f) => setState(() => _filterState = f),
+                        KeyedSubtree(
+                          key: _tour.filters,
+                          child: LeadFilterButton(
+                            filter: _filterState,
+                            kanban: _kanban,
+                            onChanged: (f) => setState(() => _filterState = f),
+                          ),
                         ),
-                      DateRangeButton(
-                        range: _range,
-                        today: DateTime.now(),
-                        onChanged: (range) => setState(() => _range = range),
+                      KeyedSubtree(
+                        key: _tour.dates,
+                        child: DateRangeButton(
+                          range: _range,
+                          today: DateTime.now(),
+                          onChanged: (range) => setState(() => _range = range),
+                        ),
                       ),
                       if (_view == _ProspectosView.indicators ||
                           _view == _ProspectosView.list ||
                           _view == _ProspectosView.directory)
                         ExportButton(
+                          key: _tour.export,
                           enabled: _view == _ProspectosView.indicators
                               ? inScope.isNotEmpty
                               : items.isNotEmpty,
@@ -360,6 +444,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
               ),
             ),
           Expanded(
+            key: _tour.body,
             child: TideReveal(
               trigger: _view,
               child: _view == _ProspectosView.indicators
@@ -421,6 +506,9 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                     )
                   : _kanban
                   ? _LeadBoard(
+                      order: order,
+                      onReorder: prefs == null ? null : saveOrder,
+                      tour: _tour,
                       items: items,
                       canWrite: canWrite,
                       actions: actions,

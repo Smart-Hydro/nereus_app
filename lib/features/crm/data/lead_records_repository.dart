@@ -3,6 +3,21 @@ import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/lead_records.dart';
 
+/// Resultado de copiar una nota a Google Keep.
+class KeepOutcome {
+  const KeepOutcome({this.created = false, this.url = '', this.error = ''});
+
+  factory KeepOutcome.fromJson(Map<String, dynamic> json) => KeepOutcome(
+    created: json['created'] == true,
+    url: asString(json['url']),
+    error: asString(json['error']),
+  );
+
+  final bool created;
+  final String url;
+  final String error;
+}
+
 /// Cierre de requerimientos, notas, archivos y mapa de prospectos.
 class LeadRecordsRepository {
   LeadRecordsRepository({required Dio dio}) : _dio = dio;
@@ -69,6 +84,19 @@ class LeadRecordsRepository {
           data: {'body': body, 'pinned': pinned},
         ),
       );
+
+  /// Crea la nota y la copia a Google Keep. La nota queda en Nereus aunque
+  /// Keep no esté disponible; el resultado dice qué pasó con la copia.
+  Future<KeepOutcome> createNoteWithKeep(String leadId, String body) =>
+      _guard(() async {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '$_base/$leadId/notes/',
+          data: {'body': body, 'pinned': false, 'keep': true},
+        );
+        return KeepOutcome.fromJson(
+          (response.data?['keep'] as Map<String, dynamic>?) ?? const {},
+        );
+      });
 
   Future<void> updateNote(
     String leadId,

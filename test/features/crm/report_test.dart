@@ -81,4 +81,31 @@ void main() {
     expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     expect(bytes.length, greaterThan(1000));
   });
+
+  test(
+    'un informe de una sola tabla ancha no deja la primera página vacía',
+    () async {
+      final report = Report(
+        title: 'Agenda de contactos',
+        subtitle: 'Todas las fechas',
+        filename: 'agenda',
+        sheets: [
+          ReportSheet(
+            name: 'Contactos',
+            title: 'Contactos (17)',
+            headers: const ['Empresa', 'Nombre', 'Cargo', 'Correo', 'Teléfono'],
+            rows: [
+              for (var i = 0; i < 17; i++)
+                ['Empresa $i', 'Persona $i', '', 'p$i@ejemplo.cl', '98000$i'],
+            ],
+          ),
+        ],
+      );
+      final bytes = await reportToPdf(report);
+      final pages = RegExp(
+        r'/Type\s*/Page(?!s)',
+      ).allMatches(String.fromCharCodes(bytes)).length;
+      expect(pages, 1);
+    },
+  );
 }

@@ -4,6 +4,7 @@ import 'package:nereus_app/core/format/nereus_format.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
+import 'package:nereus_app/features/crm/data/lead_records_repository.dart';
 import 'package:nereus_app/features/crm/domain/lead_records.dart';
 import 'package:nereus_app/features/crm/presentation/lead_file_tile.dart';
 import 'package:nereus_app/features/crm/presentation/lead_record_action.dart';
@@ -23,6 +24,7 @@ class LeadNotesTab extends ConsumerStatefulWidget {
 class _LeadNotesTabState extends ConsumerState<LeadNotesTab> {
   final _text = TextEditingController();
   var _saving = false;
+  var _keep = false;
 
   @override
   void dispose() {
@@ -34,15 +36,32 @@ class _LeadNotesTabState extends ConsumerState<LeadNotesTab> {
     final body = _text.text.trim();
     if (body.isEmpty || _saving) return;
     setState(() => _saving = true);
-    final saved = await runLeadRecordAction(
-      context,
-      ref,
-      () => ref
-          .read(leadRecordsRepositoryProvider)
-          .createNote(widget.leadId, body),
-    );
+    final repo = ref.read(leadRecordsRepositoryProvider);
+    KeepOutcome? keep;
+    final saved = await runLeadRecordAction(context, ref, () async {
+      if (_keep) {
+        keep = await repo.createNoteWithKeep(widget.leadId, body);
+      } else {
+        await repo.createNote(widget.leadId, body);
+      }
+    });
     if (!mounted) return;
-    if (saved) _text.clear();
+    if (saved) {
+      _text.clear();
+      final result = keep;
+      if (result != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.created
+                  ? 'Nota guardada en Nereus y en Google Keep.'
+                  : 'Nota guardada en Nereus. Keep: '
+                        '${result.error.isEmpty ? 'no está disponible.' : result.error}',
+            ),
+          ),
+        );
+      }
+    }
     setState(() => _saving = false);
   }
 
@@ -61,12 +80,25 @@ class _LeadNotesTabState extends ConsumerState<LeadNotesTab> {
             decoration: const InputDecoration(labelText: 'Nueva nota'),
           ),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: _saving ? null : _create,
-              child: Text(_saving ? 'Guardando...' : 'Guardar nota'),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('También guardar en Google Keep'),
+                  value: _keep,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _keep = value ?? false),
+                ),
+              ),
+              FilledButton(
+                onPressed: _saving ? null : _create,
+                child: Text(_saving ? 'Guardando...' : 'Guardar nota'),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
         ],

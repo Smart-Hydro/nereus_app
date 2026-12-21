@@ -13,6 +13,7 @@ import 'package:nereus_app/features/crm/presentation/lead_company_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_plant_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_region_fields.dart';
 import 'package:nereus_app/features/crm/presentation/lead_source_field.dart';
+import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
 /// Alta y edición de prospecto. `initial` debe venir del detalle, no del listado.
@@ -44,11 +45,14 @@ class _LeadFormState extends ConsumerState<LeadForm> {
   late String? _clientName = _links.clientName;
   late String? _plantId = _links.plantId;
   late var _origin = _links.originType;
+  late var _relation = _links.relationType;
+  late var _referredRelation = _links.referredByRelation;
   late String _sourceId = widget.initial?.sourceId ?? '';
   late String? _referredId = _links.referredById;
   late String? _referredClientName = _links.referredByClientName;
 
   var _busy = false;
+  var _pushGoogle = false;
 
   /// Solo líder (o sin rol conocido) crea orígenes desde el formulario.
   bool get _canCreateSource {
@@ -130,11 +134,13 @@ class _LeadFormState extends ConsumerState<LeadForm> {
       referredById: _referredId,
       referredByClientName: _referredClientName,
       referredByName: referredName,
+      relationType: _relation,
+      referredByRelation: _referredRelation,
     );
     try {
       final repo = ref.read(crmRepositoryProvider);
       if (widget.initial == null) {
-        await repo.createLead(
+        final created = await repo.createLead(
           firstName: first,
           lastName: _last.text.trim(),
           company: _company,
@@ -147,6 +153,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           region: _region,
           commune: commune,
         );
+        if (_pushGoogle) await _copyToGoogle(repo, created.id);
       } else {
         await repo.updateLead(
           id: widget.initial!.id,
@@ -176,6 +183,23 @@ class _LeadFormState extends ConsumerState<LeadForm> {
             ? null
             : userFacingErrorMessage(error);
       });
+    }
+  }
+
+  /// El contacto ya quedó en Nereus: si Google falla solo se avisa.
+  Future<void> _copyToGoogle(CrmRepository repo, String leadId) async {
+    try {
+      await repo.pushLeadToGoogle(leadId);
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Contacto guardado en Nereus. Google Contactos: '
+            '${userFacingErrorMessage(error)}',
+          ),
+        ),
+      );
     }
   }
 
@@ -275,6 +299,24 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           isExpanded: true,
           // This Flutter SDK still reads `value` on DropdownButtonFormField.
           // ignore: deprecated_member_use
+          value: leadRelationLabels.containsKey(_relation)
+              ? _relation
+              : defaultRelation,
+          decoration: const InputDecoration(
+            labelText: 'Tipo de relación',
+            helperText: 'Qué es este contacto para la empresa.',
+          ),
+          items: [
+            for (final entry in leadRelationLabels.entries)
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+          ],
+          onChanged: (value) =>
+              setState(() => _relation = value ?? defaultRelation),
+        ),
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          // This Flutter SDK still reads `value` on DropdownButtonFormField.
+          // ignore: deprecated_member_use
           value: leadOriginLabels.containsKey(_origin) ? _origin : '',
           decoration: const InputDecoration(labelText: 'Tipo de origen'),
           items: [
@@ -304,8 +346,25 @@ class _LeadFormState extends ConsumerState<LeadForm> {
             controller: _referredName,
             decoration: InputDecoration(
               labelText: 'O nombre de quien refirió',
+              helperText: 'Puede ser un proveedor, socio u otra empresa.',
               errorText: _fieldError('referred_by_name'),
             ),
+          ),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            // This Flutter SDK still reads `value` on DropdownButtonFormField.
+            // ignore: deprecated_member_use
+            value: leadRelationLabels.containsKey(_referredRelation)
+                ? _referredRelation
+                : '',
+            decoration: const InputDecoration(labelText: 'Quien refirió es'),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('Sin indicar')),
+              for (final entry in leadRelationLabels.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+            onChanged: (value) =>
+                setState(() => _referredRelation = value ?? ''),
           ),
         ],
         _phoneAndEmail(context),
@@ -314,6 +373,15 @@ class _LeadFormState extends ConsumerState<LeadForm> {
           decoration: const InputDecoration(labelText: 'Notas'),
           maxLines: 2,
         ),
+        if (widget.initial == null)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.contacts_outlined),
+            title: const Text('Guardar también en Google Contactos'),
+            subtitle: const Text('Queda en la agenda de tu cuenta de Google.'),
+            value: _pushGoogle,
+            onChanged: _busy ? null : (v) => setState(() => _pushGoogle = v),
+          ),
       ],
     );
   }

@@ -10,6 +10,28 @@ final contactChannelsProvider =
       (ref) => ref.watch(crmRepositoryProvider).contactChannels(),
     );
 
+/// Pide el nombre de un canal nuevo, lo crea y lo deja elegido.
+Future<void> addContactChannel(
+  BuildContext context,
+  WidgetRef ref,
+  ValueChanged<String> onChanged,
+) async {
+  final name = await showDialog<String>(
+    context: context,
+    builder: (context) => const _NewChannelDialog(),
+  );
+  if (name == null || name.length < 2) return;
+  try {
+    final item = await ref
+        .read(crmRepositoryProvider)
+        .createContactChannel(name);
+    ref.invalidate(contactChannelsProvider);
+    onChanged(item.code);
+  } on Object catch (error) {
+    if (context.mounted) showFriendlyError(context, error);
+  }
+}
+
 /// Canal del contacto: los cuatro base más los que crea la sucursal.
 class ContactChannelField extends ConsumerWidget {
   const ContactChannelField({
@@ -21,22 +43,8 @@ class ContactChannelField extends ConsumerWidget {
   final String value;
   final ValueChanged<String> onChanged;
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => const _NewChannelDialog(),
-    );
-    if (name == null || name.length < 2) return;
-    try {
-      final item = await ref
-          .read(crmRepositoryProvider)
-          .createContactChannel(name);
-      ref.invalidate(contactChannelsProvider);
-      onChanged(item.code);
-    } on Object catch (error) {
-      if (context.mounted) showFriendlyError(context, error);
-    }
-  }
+  Future<void> _add(BuildContext context, WidgetRef ref) =>
+      addContactChannel(context, ref, onChanged);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

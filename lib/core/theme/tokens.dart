@@ -87,6 +87,27 @@ abstract final class NereusTokens {
     return Color.lerp(tone, darkInk, 0.82)!;
   }
 
+  /// Texto de un badge teñido con [tone] al 14 %: en claro se oscurece hasta
+  /// leerse (contraste mínimo 4.5) sobre su propio fondo; en oscuro se aclara.
+  static Color badgeInk(BuildContext context, Color tone) {
+    if (Theme.of(context).brightness == Brightness.dark) {
+      return readable(context, tone);
+    }
+    final background = Color.alphaBlend(tone.withValues(alpha: 0.14), surface);
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05;
+      final y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    var ink = tone;
+    for (var t = 0.0; t <= 1.0; t += 0.1) {
+      ink = Color.lerp(tone, navy, t)!;
+      if (contrast(ink, background) >= 4.5) break;
+    }
+    return ink;
+  }
+
   /// Color de estado (alerta, aviso) que conserva su tono en oscuro: solo se
   /// aclara lo justo para leerse, sin volverse casi blanco como [readable].
   static Color status(BuildContext context, Color tone) {
