@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:nereus_app/core/providers.dart';
 import 'package:nereus_app/core/theme/motion.dart';
+import 'package:nereus_app/features/preferences/ui_preferences_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'settings_controller.g.dart';
 
 class AppSettings {
   const AppSettings({
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.light,
     this.locale = const Locale('es', 'CL'),
     this.effects = EffectsMode.auto,
   });
@@ -27,56 +27,49 @@ class AppSettings {
   );
 }
 
+/// Ajustes de presentación del usuario actual. Viven en
+/// `ui_preferences_provider`, por cuenta y no por navegador. Sin preferencia
+/// explícita el tema es claro, aunque el sistema operativo esté en oscuro.
 @Riverpod(keepAlive: true)
 class Settings extends _$Settings {
-  static const themeKey = 'settings.theme';
-  static const localeKey = 'settings.locale';
-  static const effectsKey = 'settings.effects';
+  static const themeKey = 'theme';
+  static const localeKey = 'locale';
+  static const effectsKey = 'effects';
 
   @override
   AppSettings build() {
-    final prefs = ref.watch(sharedPreferencesProvider);
-    final theme = prefs.getString(themeKey);
-    final locale = prefs.getString(localeKey) ?? 'es_CL';
+    final prefs = ref.watch(uiPreferencesProvider);
+    final theme = prefs.string(themeKey);
+    final locale = prefs.string(localeKey);
     return AppSettings(
       themeMode: switch (theme) {
-        'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
+        'system' => ThemeMode.system,
+        _ => ThemeMode.light,
       },
-      locale: locale.startsWith('en')
-          ? const Locale('en')
-          : const Locale('es', 'CL'),
-      effects: EffectsMode.parse(prefs.getString(effectsKey)),
+      locale: locale == 'en' ? const Locale('en') : const Locale('es', 'CL'),
+      effects: EffectsMode.parse(prefs.string(effectsKey)),
     );
   }
 
   Future<void> setTheme(ThemeMode mode) async {
-    await ref.read(sharedPreferencesProvider).setString(
-      themeKey,
-      switch (mode) {
-        ThemeMode.light => 'light',
-        ThemeMode.dark => 'dark',
-        ThemeMode.system => 'system',
-      },
-    );
+    final value = switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await ref.read(uiPreferencesProvider.notifier).set(themeKey, value);
     state = state.copyWith(themeMode: mode);
   }
 
   Future<void> setLocale(Locale locale) async {
-    await ref
-        .read(sharedPreferencesProvider)
-        .setString(
-          localeKey,
-          locale.countryCode == null
-              ? locale.languageCode
-              : '${locale.languageCode}_${locale.countryCode}',
-        );
+    final value = locale.languageCode == 'en' ? 'en' : 'es_CL';
+    await ref.read(uiPreferencesProvider.notifier).set(localeKey, value);
     state = state.copyWith(locale: locale);
   }
 
   Future<void> setEffects(EffectsMode mode) async {
-    await ref.read(sharedPreferencesProvider).setString(effectsKey, mode.name);
+    await ref.read(uiPreferencesProvider.notifier).set(effectsKey, mode.name);
     state = state.copyWith(effects: mode);
   }
 }
