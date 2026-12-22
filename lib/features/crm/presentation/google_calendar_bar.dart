@@ -25,6 +25,7 @@ class GoogleCalendarBar extends ConsumerWidget {
     final state = ref.watch(googleCalendarsProvider);
     final value = state.value;
     final prospect = value?.prospectCalendarId ?? '';
+    final selectedText = Theme.of(context).colorScheme.onPrimary;
     return Wrap(
       spacing: 6,
       runSpacing: 4,
@@ -33,7 +34,11 @@ class GoogleCalendarBar extends ConsumerWidget {
         FilterChip(
           key: const ValueKey('calendar-filter-app'),
           avatar: const Icon(Icons.water_drop_outlined, size: 16),
-          label: const Text('Nereus'),
+          label: Text(
+            'Nereus',
+            style: TextStyle(color: showApp ? selectedText : null),
+          ),
+          checkmarkColor: selectedText,
           selected: showApp,
           onSelected: (_) => onToggleApp(),
         ),
@@ -42,7 +47,27 @@ class GoogleCalendarBar extends ConsumerWidget {
             FilterChip(
               key: ValueKey('calendar-filter-${c.id}'),
               avatar: CircleAvatar(radius: 6, backgroundColor: c.color),
-              label: Text(c.id == prospect ? '${c.name} · prospectos' : c.name),
+              label: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (MediaQuery.sizeOf(context).width - 110).clamp(
+                    80.0,
+                    240.0,
+                  ),
+                ),
+                child: Tooltip(
+                  message: c.id == prospect ? '${c.name} · prospectos' : c.name,
+                  child: Text(
+                    c.id == prospect ? '${c.name} · prospectos' : c.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: value.visibleIds.contains(c.id)
+                          ? selectedText
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+              checkmarkColor: selectedText,
               selected: value.visibleIds.contains(c.id),
               onSelected: (on) => _toggle(context, ref, value, c.id, on),
             ),
