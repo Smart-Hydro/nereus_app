@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nereus_app/core/widgets/section_block.dart';
+import 'package:nereus_app/core/theme/tokens.dart';
 
 /// Layout del Calendario de Prospectos. En escritorio (>=1100 px) calendario a
 /// la izquierda y agenda + esfuerzo a la derecha, cada cuadro con scroll propio.
@@ -58,10 +58,7 @@ class CalendarPanels extends StatelessWidget {
                       const SizedBox(height: 12),
                       Expanded(
                         key: const ValueKey('effort-panel'),
-                        child: CalendarCard(
-                          title: effortTitle,
-                          child: effort,
-                        ),
+                        child: CalendarCard(title: effortTitle, child: effort),
                       ),
                     ],
                   ),
@@ -73,7 +70,7 @@ class CalendarPanels extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           children: [
-            FlatPanel(padding: const EdgeInsets.all(12), child: calendar),
+            CalendarSurface(child: calendar),
             const SizedBox(height: 12),
             CalendarFoldSection(
               title: 'Agenda del día',
@@ -106,8 +103,7 @@ class CalendarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FlatPanel(
-      padding: const EdgeInsets.all(12),
+    return CalendarSurface(
       child: Column(
         // Ancho fijo del panel aunque la agenda esté vacía.
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,7 +134,7 @@ class CalendarFoldSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FlatPanel(
+    return CalendarSurface(
       padding: EdgeInsets.zero,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -153,6 +149,33 @@ class CalendarFoldSection extends StatelessWidget {
           children: [child],
         ),
       ),
+    );
+  }
+}
+
+/// Tarjeta de esquinas suaves: superficie blanca con borde fino.
+class CalendarSurface extends StatelessWidget {
+  const CalendarSurface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(NereusTokens.radiusLg),
+        border: Border.all(
+          color: dark ? NereusTokens.darkLine : NereusTokens.line,
+        ),
+      ),
+      child: Padding(padding: padding, child: child),
     );
   }
 }

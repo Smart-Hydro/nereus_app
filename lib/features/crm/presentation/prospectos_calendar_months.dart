@@ -100,12 +100,7 @@ class _TwoMonthsGrid extends StatelessWidget {
     );
   }
 
-  Widget _month(
-    BuildContext context,
-    DateTime month,
-    int rows,
-    double cellH,
-  ) {
+  Widget _month(BuildContext context, DateTime month, int rows, double cellH) {
     final muted = inkOf(context);
     final today = DateTime.now();
     const labels = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -117,7 +112,7 @@ class _TwoMonthsGrid extends StatelessWidget {
         SizedBox(
           height: _titleH,
           child: Text(
-            _CalendarViewState._monthLabel(month),
+            calendarMonthLabel(month),
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ),
@@ -144,15 +139,14 @@ class _TwoMonthsGrid extends StatelessWidget {
                 Expanded(
                   child: SizedBox(
                     height: cellH,
-                    child: _DayCell(
+                    child: CalendarDayCell(
                       day: day,
-                      height: cellH - 4,
                       inMonth: day.month == month.month,
-                      isToday: _sameCalendarDay(day, today),
-                      isSelected: _sameCalendarDay(day, selected),
+                      isToday: sameCalendarDay(day, today),
+                      isSelected: sameCalendarDay(day, selected),
                       events: [
                         for (final e in events)
-                          if (_dayOf(e) == day) e,
+                          if (calendarDayOf(e) == day) e,
                       ],
                       onTap: () => onSelect(day),
                     ),
@@ -164,6 +158,3 @@ class _TwoMonthsGrid extends StatelessWidget {
     );
   }
 }
-
-bool _sameCalendarDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
