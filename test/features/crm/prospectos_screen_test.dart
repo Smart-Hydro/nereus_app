@@ -14,9 +14,16 @@ import 'package:nereus_app/features/crm/domain/lead_links.dart';
 import 'package:nereus_app/features/crm/domain/sales_routes.dart';
 import 'package:nereus_app/features/google/google_calendar.dart';
 import 'package:nereus_app/features/google/google_repository.dart';
+import 'package:nereus_app/features/crm/presentation/lead_form.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
+import 'package:nereus_app/features/crm/providers/crm_refresh.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+
+Finder _inDialog(String text) => find.descendant(
+  of: find.byType(AlertDialog),
+  matching: find.text(text),
+);
 
 void main() {
   testWidgets('empty prospectos offers Nuevo prospecto', (tester) async {
@@ -283,7 +290,7 @@ void main() {
               calendars: [
                 GoogleCalendarInfo(
                   id: 'team',
-                  name: 'Nereus · Prospectos',
+                  name: 'Kilde · Prospectos',
                   colorHex: '#0b8043',
                 ),
                 GoogleCalendarInfo(id: 'me', name: 'Personal', primary: true),
@@ -297,7 +304,7 @@ void main() {
               GoogleCalendarEvent(
                 id: 'e1',
                 calendarId: 'team',
-                calendarName: 'Nereus · Prospectos',
+                calendarName: 'Kilde · Prospectos',
                 title: 'Demo con Riego Sur',
                 start: DateTime(now.year, now.month, now.day, 11),
               ),
@@ -312,7 +319,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('calendar-filter-app')), findsOneWidget);
-    expect(find.text('Nereus · Prospectos · prospectos'), findsOneWidget);
+    expect(find.text('Kilde · Prospectos · prospectos'), findsOneWidget);
     expect(find.text('Personal'), findsOneWidget);
     expect(
       find.text('Demo con Riego Sur', skipOffstage: false),
@@ -321,72 +328,258 @@ void main() {
     expect(find.text('Calendarios'), findsOneWidget);
   });
 
-  testWidgets('la Agenda importa contactos de Google con su relación', (
+  testWidgets('la Agenda muestra a todos y filtra por tipo con su conteo', (
     tester,
   ) async {
-    final repo = _GoogleRepo();
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sessionProvider.overrideWith(_AdminSession.new),
-          crmRepositoryProvider.overrideWithValue(repo),
-          leadsProvider.overrideWith(
-            (ref, range) async => const [
-              LeadItem(
-                id: 'l1',
-                firstName: 'Ana',
-                company: 'Agro Sur',
-                links: LeadLinks(relationType: 'SUPPLIER'),
-              ),
-              LeadItem(id: 'l2', firstName: 'Beto', company: 'Riego Ltda'),
-            ],
-          ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: const ProspectosScreen(),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_agendaApp(_GoogleRepo(), _agendaLeads));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agenda'));
     await tester.pumpAndSettle();
 
-    // Filtro por tipo de relación.
+    // Todos los contactos, no solo los prospectos.
     expect(find.text('Agro Sur'), findsWidgets);
     expect(find.text('Riego Ltda'), findsOneWidget);
+    expect(find.text('Contacto'), findsWidgets);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Proveedor'));
     await tester.pumpAndSettle();
     expect(find.text('Riego Ltda'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Contacto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Comercial Norte'), findsWidgets);
+    expect(find.text('Agro Sur'), findsNothing);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Todos'));
     await tester.pumpAndSettle();
+    expect(find.text('Agro Sur'), findsWidgets);
+  });
 
+  testWidgets('un contacto de la agenda pasa a prospecto de a uno o varios', (
+    tester,
+  ) async {
+    final repo = _GoogleRepo();
+    await tester.pumpWidget(_agendaApp(repo, _agendaLeads));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Contacto'));
+    await tester.pumpAndSettle();
+
+    // Solo los que aún no son prospectos ofrecen «Hacer prospecto».
+    await tester.tap(find.text('Hacer prospecto'));
+    await tester.pumpAndSettle();
+    expect(repo.relations.single.$1, ['c1']);
+    expect(repo.relations.single.$2, 'PROSPECT');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Todos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    expect(find.text('1 seleccionado'), findsOneWidget);
+    await tester.tap(find.text('Convertir en prospecto'));
+    await tester.pumpAndSettle();
+    expect(repo.relations.length, 2);
+    expect(find.text('1 seleccionado'), findsNothing);
+  });
+
+  testWidgets('trae contactos de Google a la agenda sin hacerlos prospectos', (
+    tester,
+  ) async {
+    final repo = _GoogleRepo();
+    await tester.pumpWidget(_agendaApp(repo, _agendaLeads));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Importar de Google'));
     await tester.pumpAndSettle();
-    expect(find.text('Luis Soto'), findsOneWidget);
-    expect(find.textContaining('Ya es prospecto'), findsOneWidget);
 
+    expect(find.text('Luis Soto'), findsOneWidget);
+    // Los que ya están en la agenda no estorban entre los nuevos.
+    expect(find.textContaining('Ya está en la agenda'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Ya en la agenda'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ya está en la agenda'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Nuevos'));
+    await tester.pumpAndSettle();
+
+    // Nada viene marcado; el check de prospecto aparece recién al elegir.
+    expect(_inDialog('Prospecto'), findsNothing);
+    expect(find.text('Referido por (opcional)'), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Agregar a la agenda'),
+          )
+          .onPressed,
+      isNull,
+    );
     await tester.tap(find.text('Luis Soto'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Referido por (opcional)'),
-      'Ferretería Norte',
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Es un'),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Proveedor').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Importar 1'));
+    expect(_inDialog('Prospecto'), findsOneWidget);
+    await tester.tap(find.text('Agregar 1 contacto'));
     await tester.pumpAndSettle();
 
     final sent = repo.imported.single;
     expect(sent.contact.resourceName, 'people/c1');
-    expect(sent.relationType, 'SUPPLIER');
-    expect(sent.referredByName, 'Ferretería Norte');
-    expect(find.text('Se importó 1 contacto como prospecto.'), findsOneWidget);
+    expect(sent.isProspect, isFalse);
+    expect(find.text('Se agregó 1 contacto a la agenda.'), findsOneWidget);
+  });
+
+  testWidgets('el check de prospecto lo guarda como prospecto', (tester) async {
+    final repo = _GoogleRepo();
+    await tester.pumpWidget(_agendaApp(repo, _agendaLeads));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importar de Google'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Luis Soto'));
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Prospecto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agregar 1 contacto'));
+    await tester.pumpAndSettle();
+    expect(repo.imported.single.isProspect, isTrue);
+  });
+
+  testWidgets('un contacto con la etiqueta de Kilde entra como prospecto', (
+    tester,
+  ) async {
+    final repo = _LabelledGoogleRepo();
+    await tester.pumpWidget(_agendaApp(repo, _agendaLeads));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importar de Google'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Con etiqueta Kilde'));
+    await tester.pumpAndSettle();
+    expect(find.text('Luis Soto'), findsOneWidget);
+    await tester.tap(find.text('Luis Soto'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Entra como prospecto: ya tiene la etiqueta en Google.'),
+      findsOneWidget,
+    );
+    expect(_inDialog('Contacto'), findsNothing);
+    await tester.tap(find.text('Agregar 1 contacto'));
+    await tester.pumpAndSettle();
+    expect(repo.imported.single.isProspect, isTrue);
+  });
+
+  testWidgets('permite elegir varios contactos o solo algunos', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _ManyGoogleRepo();
+    await tester.pumpWidget(_agendaApp(repo, _agendaLeads));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importar de Google'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Seleccionar todos (3)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agregar 3 contactos'), findsOneWidget);
+
+    // Se desmarca Marta y quedan los otros dos.
+    await tester.tap(_inDialog('Marta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agregar 2 contactos'), findsOneWidget);
+
+    // «Todos como prospecto» aplica a los elegidos.
+    await tester.tap(_inDialog('Sí'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agregar 2 contactos'));
+    await tester.pumpAndSettle();
+    expect(repo.imported.map((c) => c.contact.resourceName), [
+      'people/c1',
+      'people/c3',
+    ]);
+    expect(repo.imported.every((c) => c.isProspect), isTrue);
+  });
+
+  testWidgets('crea un contacto local desde la agenda', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _GoogleRepo();
+    await tester.pumpWidget(_agendaApp(repo, _agendaLeads));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nuevo contacto'));
+    await tester.pumpAndSettle();
+
+    // Nace como «Contacto»: no entra al embudo.
+    expect(find.text('Tipo de relación'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Ana');
+    final create = find.widgetWithText(FilledButton, 'Crear');
+    await tester.scrollUntilVisible(
+      create,
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(LeadForm),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    tester.widget<FilledButton>(create).onPressed!();
+    await tester.pumpAndSettle();
+    expect(repo.created.single.relationType, contactRelation);
+  });
+
+  testWidgets('guarda un contacto de la agenda en Google', (tester) async {
+    final repo = _GoogleRepo();
+    await tester.pumpWidget(_agendaApp(repo, _agendaLeads));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Guardar en Google Contactos').first);
+    await tester.pumpAndSettle();
+    expect(repo.pushed, hasLength(1));
+    expect(find.textContaining('quedó en tu Google Contactos'), findsOneWidget);
+  });
+
+  testWidgets('descarta y restaura contactos y sincroniza con Google', (
+    tester,
+  ) async {
+    final repo = _GoogleRepo();
+    await tester.pumpWidget(_agendaApp(repo, _agendaLeads));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importar de Google'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Luis Soto'), findsOneWidget);
+    expect(find.textContaining('Última sincronización'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('No es un contacto para la agenda'));
+    await tester.pumpAndSettle();
+    expect(repo.dismissed, ['people/c1']);
+    expect(find.text('Luis Soto'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Descartados'));
+    await tester.pumpAndSettle();
+    expect(find.text('Luis Soto'), findsOneWidget);
+    await tester.tap(find.text('Restaurar'));
+    await tester.pumpAndSettle();
+    expect(repo.restored, ['people/c1']);
+    expect(find.text('Luis Soto'), findsNothing);
+
+    await tester.tap(find.text('Sincronizar ahora'));
+    await tester.pumpAndSettle();
+    expect(repo.syncs, 1);
+    expect(
+      find.text(
+        '2 actualizado(s) desde Google · 1 enviado(s) a Google · '
+        '1 pasó(aron) a prospecto por la etiqueta de Google.',
+      ),
+      findsOneWidget,
+    );
   });
 }
 
@@ -495,7 +688,148 @@ class _GoogleRepo extends CrmRepository {
   _GoogleRepo() : super(dio: Dio());
 
   final imported = <GoogleContactChoice>[];
+  final dismissed = <String>[];
+  final restored = <String>[];
+  int syncs = 0;
+  final relations = <(List<String>, String)>[];
+  final created = <LeadLinks>[];
+  final pushed = <String>[];
 
+  @override
+  Future<void> pushLeadToGoogle(String leadId) async => pushed.add(leadId);
+
+  @override
+  Future<LeadItem> createLead({
+    String? jobTitleId,
+    required String firstName,
+    String? lastName,
+    String? email,
+    String? phone,
+    String? company,
+    String? notes,
+    String? sourceId,
+    int score = 0,
+    LeadLinks? links,
+    String? region,
+    String? commune,
+  }) async {
+    created.add(links ?? const LeadLinks());
+    return LeadItem(
+      id: 'new',
+      createdAt: DateTime(2026),
+      firstName: firstName,
+      score: 0,
+    );
+  }
+
+  @override
+  Future<GoogleContactsPage> googleContacts({
+    String query = '',
+    String pageToken = '',
+  }) async => GoogleContactsPage(
+    lastSyncedAt: DateTime(2026, 12, 22, 19, 30),
+    items: [
+      GoogleContact(
+        resourceName: 'people/c1',
+        firstName: 'Luis',
+        lastName: 'Soto',
+        email: 'luis@agro.cl',
+        company: 'Agro Sur',
+        dismissed:
+            dismissed.contains('people/c1') && !restored.contains('people/c1'),
+      ),
+      const GoogleContact(
+        resourceName: 'people/c2',
+        firstName: 'Marta',
+        email: 'marta@agro.cl',
+        leadId: 'l9',
+      ),
+    ],
+  );
+
+  @override
+  Future<void> dismissGoogleContacts(List<String> resourceNames) async =>
+      dismissed.addAll(resourceNames);
+
+  @override
+  Future<void> restoreGoogleContacts(List<String> resourceNames) async =>
+      restored.addAll(resourceNames);
+
+  @override
+  Future<int> setRelation(List<String> leadIds, String relationType) async {
+    relations.add((leadIds, relationType));
+    return leadIds.length;
+  }
+
+  @override
+  Future<GoogleSyncResult> syncGoogleContacts() async {
+    syncs++;
+    return GoogleSyncResult(
+      fromGoogle: 2,
+      toGoogle: 1,
+      prospectsFromGoogle: 1,
+      lastSyncedAt: DateTime(2026, 12, 22, 20, 0),
+    );
+  }
+
+  @override
+  Future<GoogleImportResult> importGoogleContacts(
+    List<GoogleContactChoice> choices,
+  ) async {
+    imported.addAll(choices);
+    return GoogleImportResult(created: choices.length);
+  }
+}
+
+class _ManyGoogleRepo extends _GoogleRepo {
+  @override
+  Future<GoogleContactsPage> googleContacts({
+    String query = '',
+    String pageToken = '',
+  }) async => const GoogleContactsPage(
+    items: [
+      GoogleContact(resourceName: 'people/c1', firstName: 'Luis'),
+      GoogleContact(resourceName: 'people/c2', firstName: 'Marta'),
+      GoogleContact(resourceName: 'people/c3', firstName: 'Nora'),
+    ],
+  );
+}
+
+const _agendaLeads = [
+  LeadItem(
+    id: 'l1',
+    firstName: 'Ana',
+    company: 'Agro Sur',
+    links: LeadLinks(relationType: 'SUPPLIER'),
+  ),
+  LeadItem(id: 'l2', firstName: 'Beto', company: 'Riego Ltda'),
+  LeadItem(
+    id: 'c1',
+    firstName: 'Carla',
+    company: 'Comercial Norte',
+    links: LeadLinks(relationType: 'CONTACT'),
+  ),
+];
+
+Widget _agendaApp(CrmRepository repo, List<LeadItem> leads) => ProviderScope(
+  overrides: [
+    sessionProvider.overrideWith(_AdminSession.new),
+    crmRepositoryProvider.overrideWithValue(repo),
+    leadsProvider.overrideWith(
+      (ref, range) async => [
+        for (final l in leads)
+          if (l.links.relationType == 'PROSPECT') l,
+      ],
+    ),
+    agendaContactsProvider.overrideWith((ref) async => leads),
+  ],
+  child: MaterialApp(
+    theme: AppTheme.light(),
+    home: const ProspectosScreen(),
+  ),
+);
+
+class _LabelledGoogleRepo extends _GoogleRepo {
   @override
   Future<GoogleContactsPage> googleContacts({
     String query = '',
@@ -506,23 +840,8 @@ class _GoogleRepo extends CrmRepository {
         resourceName: 'people/c1',
         firstName: 'Luis',
         lastName: 'Soto',
-        email: 'luis@agro.cl',
-        company: 'Agro Sur',
-      ),
-      GoogleContact(
-        resourceName: 'people/c2',
-        firstName: 'Marta',
-        email: 'marta@agro.cl',
-        leadId: 'l9',
+        inKilde: true,
       ),
     ],
   );
-
-  @override
-  Future<GoogleImportResult> importGoogleContacts(
-    List<GoogleContactChoice> choices,
-  ) async {
-    imported.addAll(choices);
-    return GoogleImportResult(created: choices.length);
-  }
 }

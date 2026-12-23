@@ -63,6 +63,7 @@ import 'package:nereus_app/features/crm/presentation/kpi_widgets.dart';
 import 'package:nereus_app/features/crm/presentation/lead_priority_chip.dart';
 import 'package:nereus_app/features/crm/domain/lead_priority.dart';
 import 'package:nereus_app/features/crm/presentation/lead_form.dart';
+import 'package:nereus_app/features/crm/presentation/lead_quick_actions.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_form.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
 import 'package:nereus_app/features/crm/presentation/route_actions.dart';
@@ -284,15 +285,16 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
     ];
     final actions = _LeadActions(context, ref, _reload);
     final needle = _query.trim().toLowerCase();
+    bool matchesNeedle(LeadItem lead) =>
+        needle.isEmpty ||
+        lead.name.toLowerCase().contains(needle) ||
+        (lead.company?.toLowerCase().contains(needle) ?? false) ||
+        (lead.email?.toLowerCase().contains(needle) ?? false) ||
+        (lead.jobTitleName?.toLowerCase().contains(needle) ?? false);
     final items = [
       for (final lead in inScope)
         if (_filterState.matches(lead, kanban: _kanban))
-          if (needle.isEmpty ||
-              lead.name.toLowerCase().contains(needle) ||
-              (lead.company?.toLowerCase().contains(needle) ?? false) ||
-              (lead.email?.toLowerCase().contains(needle) ?? false) ||
-              (lead.jobTitleName?.toLowerCase().contains(needle) ?? false))
-            lead,
+          if (matchesNeedle(lead)) lead,
     ];
 
     return Scaffold(
@@ -464,6 +466,16 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                     )
                   : _view == _ProspectosView.calendar
                   ? _CalendarView(onOpenLead: _openById, leads: allLeads)
+                  : _view == _ProspectosView.directory
+                  // La agenda trae a todos los contactos, no solo prospectos.
+                  ? _Directory(
+                      matches: (lead) =>
+                          _range.contains(lead.createdAt) &&
+                          _filterState.matches(lead, kanban: false) &&
+                          matchesNeedle(lead),
+                      onOpen: (lead) => _openDetail(lead, actions, canWrite),
+                      canWrite: canWrite,
+                    )
                   : leads.isLoading && allLeads.isEmpty
                   ? AsyncBody(
                       isLoading: true,
@@ -498,11 +510,6 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                   : allLeads.isEmpty || (!_kanban && items.isEmpty)
                   ? _EmptyProspectos(
                       onCreate: canWrite ? _openForm : null,
-                    )
-                  : _view == _ProspectosView.directory
-                  ? _Directory(
-                      leads: items,
-                      onOpen: (lead) => _openDetail(lead, actions, canWrite),
                     )
                   : _kanban
                   ? _LeadBoard(

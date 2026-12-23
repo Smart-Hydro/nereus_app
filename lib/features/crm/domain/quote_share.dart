@@ -47,7 +47,7 @@ String quoteDocument(KildeQuote quote) {
       ..writeln('Total: ${clp(quote.total)}');
   }
   buffer.writeln('');
-  buffer.writeln('Vista pública de Nereus.');
+  buffer.writeln('Vista pública de Kilde.');
   return buffer.toString();
 }
 

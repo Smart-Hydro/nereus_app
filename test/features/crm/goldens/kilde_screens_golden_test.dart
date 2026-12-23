@@ -1,6 +1,7 @@
 import 'package:golden_toolkit/golden_toolkit.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_quotes_screen.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_screens.dart';
+import 'package:nereus_app/features/org/presentation/team_directory.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_screen.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_screen.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
@@ -55,7 +56,7 @@ void main() {
     );
   });
   testGoldens('equipo', (tester) async {
-    await expectKildeGolden(tester, 'equipo', const KildeTeamScreen());
+    await expectKildeGolden(tester, 'equipo', const TeamScreen());
   });
   testGoldens('consultas', (tester) async {
     await expectKildeGolden(tester, 'consultas', const KildeRfiScreen());

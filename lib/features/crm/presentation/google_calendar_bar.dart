@@ -35,7 +35,7 @@ class GoogleCalendarBar extends ConsumerWidget {
           key: const ValueKey('calendar-filter-app'),
           avatar: const Icon(Icons.water_drop_outlined, size: 16),
           label: Text(
-            'Nereus',
+            'Kilde',
             style: TextStyle(color: showApp ? selectedText : null),
           ),
           checkmarkColor: selectedText,
@@ -191,7 +191,7 @@ class _CalendarSettingsDialogState
                       : '',
                   decoration: const InputDecoration(
                     labelText: 'Calendario de prospectos',
-                    helperText: 'Dónde se crean las reuniones desde Nereus.',
+                    helperText: 'Dónde se crean las reuniones desde Kilde.',
                   ),
                   items: [
                     const DropdownMenuItem(
@@ -220,7 +220,7 @@ class _CalendarSettingsDialogState
                               .createCalendar(),
                         ),
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Crear calendario «Nereus · Prospectos»'),
+                  label: const Text('Crear calendario «Kilde · Prospectos»'),
                 ),
               ],
               if (_error != null) ...[

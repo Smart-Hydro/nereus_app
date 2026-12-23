@@ -14,7 +14,9 @@ const referralOrigin = 'REFERRAL';
 
 /// Qué es el contacto para la empresa (`Lead.relation_type` en el API).
 const leadRelationLabels = <String, String>{
+  'CONTACT': 'Contacto',
   'PROSPECT': 'Prospecto',
+  'B2B': 'Empresa B2B',
   'CLIENT': 'Cliente',
   'SUPPLIER': 'Proveedor',
   'REFERRER': 'Referente',
@@ -22,6 +24,10 @@ const leadRelationLabels = <String, String>{
   'OTHER': 'Otro',
 };
 
+/// Los contactos de la agenda que aún no son prospectos.
+const contactRelation = 'CONTACT';
+
+/// Solo los prospectos entran al Kanban, la lista y los indicadores.
 const defaultRelation = 'PROSPECT';
 
 /// Empresa, planta y origen de un prospecto.

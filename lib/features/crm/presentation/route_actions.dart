@@ -638,7 +638,7 @@ class _RouteActionDialogState extends ConsumerState<_RouteActionDialog> {
             if (_error != null)
               Text(
                 _keepUnavailable && _isKeep
-                    ? '$_error Puedes guardarla en Nereus.'
+                    ? '$_error Puedes guardarla en Kilde.'
                     : _error!,
                 style: const TextStyle(color: NereusTokens.danger),
               ),
@@ -653,7 +653,7 @@ class _RouteActionDialogState extends ConsumerState<_RouteActionDialog> {
         if (_isKeep)
           OutlinedButton(
             onPressed: _busy ? null : () => _done(local: true),
-            child: const Text('Guardar en Nereus'),
+            child: const Text('Guardar en Kilde'),
           ),
         FilledButton(
           onPressed: _busy ? null : _done,

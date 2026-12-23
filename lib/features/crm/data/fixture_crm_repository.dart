@@ -520,6 +520,7 @@ class FixtureCrmRepository extends CrmRepository {
     String? sourceId,
     String? createdFrom,
     String? createdTo,
+    bool agenda = false,
   }) async {
     final range = LeadDateRange(
       from: DateTime.tryParse(createdFrom ?? ''),
@@ -527,6 +528,8 @@ class FixtureCrmRepository extends CrmRepository {
     );
     return _leads.map(_withDeals).where((lead) {
       if (!range.contains(lead.createdAt)) return false;
+      // Como el API: solo la agenda ve a los que no son prospectos.
+      if (!agenda && lead.links.relationType != defaultRelation) return false;
       if (status != null && status.isNotEmpty && lead.status != status) {
         return false;
       }

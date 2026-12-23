@@ -10,6 +10,7 @@ import 'package:nereus_app/features/auth/presentation/reset_password_screen.dart
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/catalog/presentation/catalog_screen.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_screens.dart';
+import 'package:nereus_app/features/org/presentation/team_directory.dart';
 import 'package:nereus_app/features/crm/presentation/cotizacion_public_screen.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_quotes_screen.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_screen.dart';
@@ -214,7 +215,16 @@ GoRouter appRouter(Ref ref) {
               ),
               GoRoute(
                 path: '/kilde/equipo',
-                builder: (_, __) => const KildeTeamScreen(),
+                redirect: (_, state) =>
+                    state.uri.replace(path: '/equipo').toString(),
+              ),
+              GoRoute(
+                path: '/ventas/equipo',
+                builder: (_, __) => const SalesTeamPanel(),
+              ),
+              GoRoute(
+                path: '/equipo',
+                builder: (_, __) => const TeamScreen(),
               ),
               GoRoute(
                 path: '/kilde/renovaciones',

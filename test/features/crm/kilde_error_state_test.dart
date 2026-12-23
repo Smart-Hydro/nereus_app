@@ -49,7 +49,7 @@ Future<void> _pump(WidgetTester tester, _FlakyRepository repo) async {
           routes: [
             GoRoute(
               path: '/',
-              builder: (_, __) => const KildeTeamScreen(),
+              builder: (_, __) => const SalesTeamPanel(),
             ),
           ],
         ),

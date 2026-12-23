@@ -79,18 +79,24 @@ class ApiError implements Exception {
           statusCode: status,
         );
       }
+      // Código estable del API (p. ej. `google_not_connected`) para que la
+      // pantalla ofrezca la salida correcta, como volver a conectar Google.
+      final rawCode = data['code'];
+      final code = rawCode is String && rawCode.isNotEmpty ? rawCode : null;
       final nonField =
           data['non_field_errors'] ?? data['detail'] ?? data['error'];
       if (nonField is List && nonField.isNotEmpty && nonField.first is! Map) {
         return ApiError(
           message: nonField.first.toString(),
           statusCode: status,
+          code: code,
         );
       }
       if (nonField is String && nonField.isNotEmpty) {
         return ApiError(
           message: nonField,
           statusCode: status,
+          code: code,
         );
       }
       final fields = <String, List<String>>{};

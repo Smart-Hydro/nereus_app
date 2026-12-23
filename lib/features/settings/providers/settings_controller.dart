@@ -7,7 +7,7 @@ part 'settings_controller.g.dart';
 
 class AppSettings {
   const AppSettings({
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.light,
     this.locale = const Locale('es', 'CL'),
     this.effects = EffectsMode.auto,
   });
@@ -42,7 +42,8 @@ class Settings extends _$Settings {
       themeMode: switch (theme) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
+        'system' => ThemeMode.system,
+        _ => ThemeMode.light,
       },
       locale: locale.startsWith('en')
           ? const Locale('en')

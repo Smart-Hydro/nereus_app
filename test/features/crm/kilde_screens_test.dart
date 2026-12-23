@@ -8,6 +8,7 @@ import 'package:nereus_app/core/theme/app_theme.dart';
 import 'package:nereus_app/features/crm/data/fixture_crm_repository.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_screens.dart';
+
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
 
 void main() {
@@ -122,7 +123,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/equipo',
-          builder: (_, _) => const KildeTeamScreen(),
+          builder: (_, _) => const SalesTeamPanel(),
         ),
         GoRoute(
           path: '/pipeline/:id',
