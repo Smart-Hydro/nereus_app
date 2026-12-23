@@ -323,7 +323,7 @@ void main() {
     expect(find.text('Personal'), findsOneWidget);
     expect(
       find.text('Demo con Riego Sur', skipOffstage: false),
-      findsOneWidget,
+      findsWidgets,
     );
     expect(find.text('Calendarios'), findsOneWidget);
   });

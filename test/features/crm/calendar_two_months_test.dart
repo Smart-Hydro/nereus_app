@@ -54,8 +54,8 @@ void main() {
     final last = queries.last;
     expect(last.from.endsWith('-01'), isTrue);
     expect(_days(last.from, last.to), inInclusiveRange(59, 62));
-    expect(find.textContaining('enero'), findsWidgets);
-    expect(find.textContaining('diciembre'), findsWidgets);
+    expect(find.textContaining('Enero'), findsWidgets);
+    expect(find.textContaining('Diciembre'), findsWidgets);
   });
 
   testWidgets('en móvil muestra un mes y pide solo ese mes', (tester) async {
@@ -70,6 +70,6 @@ void main() {
           last.to.endsWith('-29'),
       isTrue,
     );
-    expect(find.textContaining('enero'), findsNothing);
+    expect(find.textContaining('Enero'), findsNothing);
   });
 }
