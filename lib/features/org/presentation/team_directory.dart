@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/features/auth/providers/session_controller.dart';
+import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/org/data/team_repository.dart';
+import 'package:nereus_app/features/org/presentation/team_permissions.dart';
 import 'package:nereus_app/features/org/presentation/team_editor.dart';
 import 'package:nereus_app/features/org/presentation/team_requests.dart';
 
@@ -85,10 +88,14 @@ class _DirectoryState extends ConsumerState<_Directory> {
         )
         .toList();
     final invites = t.members.where((m) => m.pending && m.isActive).toList();
+    final showPermissions = canManageEditGrants(
+      ref.watch(sessionProvider).value?.currentBranch?.roleCode,
+    );
     final tabs = [
       'Directorio',
       if (t.canReviewRequests) 'Solicitudes (${t.requests.length})',
       if (t.canManage) ...['Invitaciones (${invites.length})', 'Roles'],
+      if (showPermissions) 'Permisos',
     ];
     Widget people(List<TeamMember> items, String empty) => items.isEmpty
         ? Padding(
@@ -278,6 +285,7 @@ class _DirectoryState extends ConsumerState<_Directory> {
                       ),
                   ]),
                 ],
+                if (showPermissions) page([TeamPermissions(team: t)]),
               ],
             ),
           ),

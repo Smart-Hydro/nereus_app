@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:nereus_app/features/crm/presentation/case_ownership.dart';
+import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/providers.dart' show sharedPreferencesProvider;

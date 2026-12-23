@@ -5,6 +5,7 @@ import 'package:nereus_app/core/json_util.dart';
 import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/google_contact.dart';
+import 'package:nereus_app/features/crm/domain/kilde_edit_grant.dart';
 import 'package:nereus_app/features/crm/domain/sales_routes.dart';
 import 'package:nereus_app/features/crm/domain/contact_channel.dart';
 import 'package:nereus_app/features/crm/domain/job_title.dart';
@@ -1410,6 +1411,80 @@ class CrmRepository {
     try {
       await _dio.post<Map<String, dynamic>>(
         '/api/crm/kilde/access-requests/$id/reject/',
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<List<KildeEditGrant>> editGrants() async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/api/crm/kilde/edit-grants/',
+      );
+      return asResults(response.data)
+          .map(KildeEditGrant.fromJson)
+          .where((grant) => grant.isActive)
+          .toList();
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Permiso por persona (`ALL`) o por pareja (`USER`, con [targetUserId]).
+  Future<void> createEditGrant({
+    required String granteeId,
+    required EditGrantScope scope,
+    String? targetUserId,
+    String? validUntil,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        '/api/crm/kilde/edit-grants/',
+        data: {
+          'grantee_id': granteeId,
+          'scope': scope.code,
+          if (targetUserId != null) 'target_user_id': targetUserId,
+          if (validUntil != null && validUntil.isNotEmpty)
+            'valid_until': validUntil,
+        },
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  Future<void> revokeEditGrant(String id) async {
+    try {
+      await _dio.delete<dynamic>('/api/crm/kilde/edit-grants/$id/');
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Deriva el caso desde su etapa actual. Con [reassign] el responsable pasa
+  /// a ser [granteeId]; sin él solo recibe permiso de edición.
+  Future<void> deriveCase(
+    String opportunityId, {
+    required String granteeId,
+    required bool reassign,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        '/api/crm/opportunities/$opportunityId/derive_case/',
+        data: {'grantee_id': granteeId, 'reassign': reassign},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Marca si la etapa permite derivar casos.
+  Future<void> setStageDerivation(String id, {required bool allows}) async {
+    try {
+      await _dio.patch<dynamic>(
+        '/api/crm/opportunity-stages/$id/',
+        data: {'allows_derivation': allows},
       );
     } on Object catch (error, stack) {
       _rethrow(error, stack);

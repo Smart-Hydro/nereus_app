@@ -18,6 +18,7 @@ import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/opportunity_quotes_panel.dart';
+import 'package:nereus_app/features/crm/presentation/case_ownership.dart';
 import 'package:nereus_app/features/crm/providers/sector_providers.dart';
 import 'package:nereus_app/features/crm/presentation/deal_progress_hero.dart';
 import 'package:nereus_app/features/crm/presentation/deal_survey_panel.dart';
@@ -75,7 +76,7 @@ class OpportunityScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final access = Access(ref.watch(sessionProvider).value);
-    final canWrite = access.canWrite(NereusModules.customers);
+    final canWriteModule = access.canWrite(NereusModules.customers);
     final detail = ref.watch(opportunityDetailProvider(opportunityId));
     final stages = ref.watch(opportunityStagesProvider);
     final activities = ref.watch(opportunityActivitiesProvider(opportunityId));
@@ -84,6 +85,26 @@ class OpportunityScreen extends ConsumerWidget {
     final quotes = ref.watch(opportunityQuotesProvider(opportunityId));
     final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
     final deal = detail.value;
+    final canWrite = canWriteModule && caseEditable(deal?.canEdit);
+    final session = ref.watch(sessionProvider).value;
+    final foreign =
+        deal != null &&
+        isForeignCase(
+          ownerId: deal.assignedToId,
+          ownerLabel: deal.ownerLabel ?? deal.assignedToName,
+          myUserId: session?.user?.id,
+          myName: session?.user?.fullName,
+        );
+    final currentStage = (stages.value ?? const <OpportunityStageItem>[])
+        .where((s) => s.id == deal?.stageId)
+        .firstOrNull;
+    final canDeriveCase =
+        deal != null &&
+        showDeriveCase(
+          canEdit: canWrite,
+          stageAllowsDerivation: currentStage?.allowsDerivation ?? false,
+          stageIsClosed: currentStage?.isClosed ?? false,
+        );
     final hasPo =
         acceptedQuoteWithPo(
           quotes.value ?? const <KildeQuote>[],
@@ -242,6 +263,12 @@ class OpportunityScreen extends ConsumerWidget {
               compact: context.isCompact,
               canWrite: canWrite,
               showDerive: kildeIsLead(role),
+              showDeriveCase: canDeriveCase,
+              onDeriveCase: () async {
+                if (await showDeriveCaseDialog(context, ref, deal: deal!)) {
+                  await reload();
+                }
+              },
               canDerive: canDerive,
               deal: deal,
               onFicha360: () => context.go('/clients/${deal?.clientId}'),
@@ -263,6 +290,15 @@ class OpportunityScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                 children: [
+                  if (foreign)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: CaseOwnerBanner(
+                        ownerLabel: deal.ownerLabel ?? deal.assignedToName,
+                        canEdit: canWrite,
+                        nextAction: deal.nextActionLabel,
+                      ),
+                    ),
                   if ((deal?.stromProjectId ?? '').isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
@@ -323,6 +359,9 @@ class OpportunityScreen extends ConsumerWidget {
                           items: activities.value ?? const [],
                           loading: activities.isLoading,
                           canWrite: canWrite,
+                          foreignOwner: foreign
+                              ? (deal.ownerLabel ?? deal.assignedToName ?? '')
+                              : null,
                           onChanged: reload,
                         );
                         final side = [

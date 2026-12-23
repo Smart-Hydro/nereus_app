@@ -15,6 +15,7 @@ import 'package:nereus_app/core/widgets/page_header.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
+import 'package:nereus_app/features/crm/presentation/stage_derivation_dialog.dart';
 import 'package:nereus_app/features/crm/domain/pipeline_fields.dart';
 import 'package:nereus_app/features/crm/presentation/kanban_column.dart';
 import 'package:nereus_app/features/crm/presentation/pipeline_columns.dart';
@@ -393,6 +394,13 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
                 onPressed: _help,
                 icon: const Icon(Icons.help_outline_rounded),
               ),
+              if (canManageEditGrants(role) && stageList.isNotEmpty)
+                IconButton(
+                  tooltip: 'Etapas que permiten derivar casos',
+                  onPressed: () =>
+                      showStageDerivationDialog(context, stages: stageList),
+                  icon: const Icon(Icons.swap_horiz),
+                ),
               if (canWrite)
                 FilledButton.icon(
                   onPressed: () async {

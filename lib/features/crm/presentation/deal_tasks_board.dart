@@ -10,6 +10,7 @@ import 'package:nereus_app/features/crm/domain/deal_tasks.dart';
 import 'package:nereus_app/features/crm/presentation/deal_task_detail.dart';
 import 'package:nereus_app/features/crm/presentation/deal_task_form.dart';
 import 'package:nereus_app/features/crm/presentation/deal_task_types.dart';
+import 'package:nereus_app/features/crm/presentation/case_ownership.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/deal_task_providers.dart';
 import 'package:nereus_app/features/google/send_email_dialog.dart';
@@ -24,7 +25,11 @@ class DealTasksBoard extends ConsumerWidget {
     required this.loading,
     required this.canWrite,
     required this.onChanged,
+    this.foreignOwner,
   });
+
+  /// Responsable del caso cuando no es quien consulta; activa el aviso previo.
+  final String? foreignOwner;
 
   final String opportunityId;
   final List<FollowUpItem> items;
@@ -33,12 +38,20 @@ class DealTasksBoard extends ConsumerWidget {
   final Future<void> Function() onChanged;
 
   Future<void> _create(BuildContext context, String status) async {
+    if (!await _confirmForeign(context)) return;
+    if (!context.mounted) return;
     final saved = await showEntitySheet<bool>(
       context: context,
       title: 'Nueva tarea',
       child: DealTaskForm(opportunityId: opportunityId, status: status),
     );
     if (saved ?? false) await onChanged();
+  }
+
+  Future<bool> _confirmForeign(BuildContext context) async {
+    final owner = foreignOwner;
+    if (owner == null) return true;
+    return confirmForeignAction(context, ownerLabel: owner, items: items);
   }
 
   /// Crea una tarea con solo el título: tipo Tarea, responsable quien la crea.
@@ -48,6 +61,7 @@ class DealTasksBoard extends ConsumerWidget {
     TaskColumn column,
     String text,
   ) async {
+    if (!await _confirmForeign(context)) return;
     try {
       await ref
           .read(crmRepositoryProvider)

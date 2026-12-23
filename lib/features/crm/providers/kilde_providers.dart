@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/polling/foreground_poll.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/kilde_edit_grant.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
 final kildeIndicatorsProvider = FutureProvider<KildeIndicators>((ref) {
@@ -44,4 +45,8 @@ final opportunityQuotesProvider =
 
 final lostReasonsProvider = FutureProvider<List<LostReasonItem>>((ref) {
   return ref.watch(crmRepositoryProvider).lostReasons();
+}, retry: nereusNoRetry);
+
+final kildeEditGrantsProvider = FutureProvider<List<KildeEditGrant>>((ref) {
+  return ref.watch(crmRepositoryProvider).editGrants();
 }, retry: nereusNoRetry);

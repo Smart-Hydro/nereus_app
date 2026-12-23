@@ -3,7 +3,7 @@ part of 'opportunity_screen.dart';
 const _deriveBlockedHint =
     'Se habilita con la ficha de levantamiento y una cotización aceptada con orden de compra.';
 
-enum _HeaderMenu { ficha360, consulta, ficha, derivar, eliminar }
+enum _HeaderMenu { ficha360, consulta, ficha, derivar, derivarCaso, eliminar }
 
 /// Acciones del encabezado de la oportunidad.
 ///
@@ -13,6 +13,8 @@ List<Widget> _opportunityHeaderActions({
   required bool compact,
   required bool canWrite,
   required bool showDerive,
+  required bool showDeriveCase,
+  required VoidCallback onDeriveCase,
   required bool canDerive,
   required OpportunityItem? deal,
   required VoidCallback onFicha360,
@@ -48,6 +50,12 @@ List<Widget> _opportunityHeaderActions({
           label: const Text('Derivar a Strøm'),
         ),
       ),
+    if (!compact && showDeriveCase)
+      OutlinedButton.icon(
+        onPressed: onDeriveCase,
+        icon: const Icon(Icons.swap_horiz, size: 16),
+        label: const Text('Derivar caso'),
+      ),
     if (canWrite)
       FilledButton.icon(
         onPressed: onEdit,
@@ -77,6 +85,11 @@ List<Widget> _opportunityHeaderActions({
           canDerive ? 'Derivar a Strøm' : 'Derivar a Strøm (no disponible)',
         ),
       ),
+    if (compact && showDeriveCase)
+      const PopupMenuItem(
+        value: _HeaderMenu.derivarCaso,
+        child: Text('Derivar caso'),
+      ),
     if (canWrite) const PopupMenuDivider(),
     if (canWrite)
       const PopupMenuItem(
@@ -96,6 +109,7 @@ List<Widget> _opportunityHeaderActions({
           _HeaderMenu.consulta => onConsulta(),
           _HeaderMenu.ficha => onFicha(),
           _HeaderMenu.derivar => onDerive(),
+          _HeaderMenu.derivarCaso => onDeriveCase(),
           _HeaderMenu.eliminar => onDelete(),
         },
         itemBuilder: (_) => menu,
