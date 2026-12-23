@@ -122,7 +122,10 @@ bool isForeignCase({
   String? ownerLabel,
   int? myUserId,
   String? myName,
+  bool canEdit = true,
 }) {
+  // Si el API dice que no se puede editar, es de otro aunque falte la sesión.
+  if (!canEdit) return true;
   if (ownerId != null && ownerId.isNotEmpty && myUserId != null) {
     return ownerId != '$myUserId';
   }

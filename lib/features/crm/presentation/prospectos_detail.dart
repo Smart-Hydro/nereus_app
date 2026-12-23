@@ -77,6 +77,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
       ownerLabel: lead.ownerLabel ?? lead.assignedToName,
       myUserId: user?.id,
       myName: user?.fullName,
+      canEdit: lead.canEdit,
     );
   }
 

@@ -112,6 +112,7 @@ List<OpportunityStageItem> presentStages(List<OpportunityStageItem> raw) {
         isWon: sorted[i].isWon,
         isVisible:
             sorted[i].isVisible && !hiddenStageNames.contains(sorted[i].name),
+        allowsDerivation: sorted[i].allowsDerivation,
       ),
   ];
 }

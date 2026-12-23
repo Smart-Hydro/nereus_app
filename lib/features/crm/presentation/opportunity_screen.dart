@@ -94,6 +94,7 @@ class OpportunityScreen extends ConsumerWidget {
           ownerLabel: deal.ownerLabel ?? deal.assignedToName,
           myUserId: session?.user?.id,
           myName: session?.user?.fullName,
+          canEdit: deal.canEdit,
         );
     final currentStage = (stages.value ?? const <OpportunityStageItem>[])
         .where((s) => s.id == deal?.stageId)

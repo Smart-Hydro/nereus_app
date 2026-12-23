@@ -7,6 +7,7 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/presentation/case_ownership.dart';
 
 void main() {
+  caseWithoutEditIsForeignTest();
   group('reglas', () {
     test('sin dato del API se asume editable', () {
       expect(caseEditable(null), isTrue);
@@ -117,6 +118,20 @@ void main() {
       expect(stage.allowsDerivation, isTrue);
     });
 
+    test('presentStages conserva allows_derivation', () {
+      final stages = presentStages(const [
+        OpportunityStageItem(
+          id: '1',
+          name: 'Cotización',
+          order: 1,
+          allowsDerivation: true,
+        ),
+        OpportunityStageItem(id: '2', name: 'Prospección', order: 2),
+      ]);
+      expect(stages.firstWhere((s) => s.id == '1').allowsDerivation, isTrue);
+      expect(stages.firstWhere((s) => s.id == '2').allowsDerivation, isFalse);
+    });
+
     test('permiso por caso', () {
       final grant = KildeEditGrant.fromJson(const {
         'id': 'g1',
@@ -206,5 +221,12 @@ void main() {
     await tester.tap(find.text('Crear de todos modos'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+}
+
+void caseWithoutEditIsForeignTest() {
+  test('sin permiso de edicion el caso es ajeno aunque falte la sesion', () {
+    expect(isForeignCase(canEdit: false), isTrue);
+    expect(isForeignCase(), isFalse);
   });
 }
