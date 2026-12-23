@@ -6,6 +6,7 @@ import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/features/crm/data/crm_repository.dart';
 import 'package:nereus_app/features/crm/data/fixture_lead_requirements.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
+import 'package:nereus_app/features/crm/domain/kilde_edit_grant.dart';
 import 'package:nereus_app/features/crm/domain/sales_routes.dart';
 import 'package:nereus_app/features/crm/domain/contact_channel.dart';
 import 'package:nereus_app/features/crm/domain/job_title.dart';
@@ -1972,6 +1973,73 @@ class FixtureCrmRepository extends CrmRepository {
 
   @override
   Future<void> rejectAccessRequest(int id) async {}
+
+  final List<KildeEditGrant> _grants = [];
+
+  @override
+  Future<List<KildeEditGrant>> editGrants() async => List.unmodifiable(_grants);
+
+  @override
+  Future<void> createEditGrant({
+    required String granteeId,
+    required EditGrantScope scope,
+    String? targetUserId,
+    String? validUntil,
+  }) async {
+    _grants.add(
+      KildeEditGrant(
+        id: 'g${_grants.length + 1}',
+        granteeId: granteeId,
+        granteeLabel: 'Persona $granteeId',
+        scope: scope,
+        targetUserId: targetUserId,
+        targetUserLabel: targetUserId == null ? null : 'Persona $targetUserId',
+        validUntil: validUntil,
+      ),
+    );
+  }
+
+  @override
+  Future<void> revokeEditGrant(String id) async =>
+      _grants.removeWhere((grant) => grant.id == id);
+
+  @override
+  Future<void> deriveCase(
+    String opportunityId, {
+    required String granteeId,
+    required bool reassign,
+  }) async {
+    final deal = _opportunities.where((o) => o.id == opportunityId).firstOrNull;
+    _grants.add(
+      KildeEditGrant(
+        id: 'g${_grants.length + 1}',
+        granteeId: granteeId,
+        granteeLabel: 'Persona $granteeId',
+        scope: EditGrantScope.caseScope,
+        opportunityId: opportunityId,
+        fromStageId: deal?.stageId,
+      ),
+    );
+  }
+
+  @override
+  Future<void> setStageDerivation(String id, {required bool allows}) async {
+    final index = _stages.indexWhere((s) => s.id == id);
+    if (index < 0) return;
+    final s = _stages[index];
+    _stages[index] = OpportunityStageItem(
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      order: s.order,
+      probability: s.probability,
+      color: s.color,
+      isClosed: s.isClosed,
+      isWon: s.isWon,
+      isVisible: s.isVisible,
+      allowsDerivation: allows,
+    );
+  }
 
   @override
   Future<List<KildeMember>> kildeTeam() async {

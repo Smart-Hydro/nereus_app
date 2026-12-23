@@ -67,6 +67,20 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
     }
   }
 
+  bool _canWrite(LeadItem lead) =>
+      widget.canWrite && caseEditable(lead.canEdit);
+
+  bool _isForeign(LeadItem lead) {
+    final user = ref.read(sessionProvider).value?.user;
+    return isForeignCase(
+      ownerId: lead.assignedToId,
+      ownerLabel: lead.ownerLabel ?? lead.assignedToName,
+      myUserId: user?.id,
+      myName: user?.fullName,
+      canEdit: lead.canEdit,
+    );
+  }
+
   Future<void> _copySummary(LeadItem lead) async {
     await Clipboard.setData(ClipboardData(text: _requirementSummary(lead)));
     if (!mounted) return;
@@ -102,7 +116,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
     ref.listen(crmRevisionProvider, (_, _) => _load(reset: true));
     final lead =
         ref.watch(leadDetailProvider(widget.lead.id)).value ?? widget.lead;
-    final open = widget.canWrite && !lead.isClosed;
+    final open = _canWrite(lead) && !lead.isClosed;
     final priority = _priority ?? lead.priority;
     return DefaultTabController(
       length: 6,
@@ -127,7 +141,14 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                 ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    _LeadHeader(lead: lead, canWrite: widget.canWrite),
+                    if (_isForeign(lead)) ...[
+                      CaseOwnerBanner(
+                        ownerLabel: lead.ownerLabel ?? lead.assignedToName,
+                        canEdit: _canWrite(lead),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    _LeadHeader(lead: lead, canWrite: _canWrite(lead)),
                     const SizedBox(height: 14),
                     const Divider(height: 1),
                     const SizedBox(height: 14),
@@ -161,7 +182,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                     if (_openRequirement case final item?) ...[
                       _OpenRequirementCard(
                         item: item,
-                        onClose: widget.canWrite
+                        onClose: _canWrite(lead)
                             ? (result) => _closeRequirement(lead, item, result)
                             : null,
                       ),
@@ -224,7 +245,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                             style: _touchButton,
                             label: const Text('Agendar reunión'),
                           ),
-                        if (widget.canWrite && (lead.email ?? '').isNotEmpty)
+                        if (_canWrite(lead) && (lead.email ?? '').isNotEmpty)
                           OutlinedButton.icon(
                             onPressed: () => _sendEmail(lead),
                             icon: const Icon(Icons.mail_outline, size: 16),
@@ -253,8 +274,8 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                 _LeadRequirements(leadId: lead.id),
                 _buildHistory(lead),
                 _PerformanceTab(leadId: lead.id),
-                LeadNotesTab(leadId: lead.id, canWrite: widget.canWrite),
-                LeadFilesTab(leadId: lead.id, canWrite: widget.canWrite),
+                LeadNotesTab(leadId: lead.id, canWrite: _canWrite(lead)),
+                LeadFilesTab(leadId: lead.id, canWrite: _canWrite(lead)),
               ],
             ),
           ),
@@ -333,7 +354,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
               key: ValueKey(item.id),
               leadId: lead.id,
               item: item,
-              canWrite: widget.canWrite,
+              canWrite: _canWrite(lead),
               onClose: () => _closeRequirement(lead, item),
               onReopen: () => _reopenRequirement(lead, item),
             ),

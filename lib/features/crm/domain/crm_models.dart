@@ -112,6 +112,7 @@ List<OpportunityStageItem> presentStages(List<OpportunityStageItem> raw) {
         isWon: sorted[i].isWon,
         isVisible:
             sorted[i].isVisible && !hiddenStageNames.contains(sorted[i].name),
+        allowsDerivation: sorted[i].allowsDerivation,
       ),
   ];
 }
@@ -221,12 +222,16 @@ class OpportunityStageItem {
     this.isClosed = false,
     this.isWon = false,
     this.isVisible = true,
+    this.allowsDerivation = false,
   });
 
   final String id;
   final String name;
   final String? description;
   final bool isVisible;
+
+  /// En esta etapa se puede derivar el caso a otra persona.
+  final bool allowsDerivation;
   final int order;
   final double probability;
   final String? color;
@@ -246,6 +251,7 @@ class OpportunityStageItem {
         isClosed: json['is_closed'] == true,
         isWon: json['is_won'] == true,
         isVisible: json['is_visible'] != false,
+        allowsDerivation: json['allows_derivation'] == true,
       );
 }
 
@@ -285,12 +291,22 @@ class OpportunityItem {
     this.requiresSurvey = true,
     this.createdAt,
     this.modifiedAt,
+    this.canEdit = true,
+    this.ownerLabel,
+    this.assignedToId,
   });
 
   final String id;
   final String title;
   final String? description;
   final int pointsCount;
+
+  /// El API indica si quien consulta puede editar este caso.
+  final bool canEdit;
+
+  /// Responsable del caso, tal como lo informa el API.
+  final String? ownerLabel;
+  final String? assignedToId;
 
   /// La oportunidad exige un levantamiento completo antes de cotizar.
   final bool requiresSurvey;
@@ -372,6 +388,11 @@ class OpportunityItem {
       expectedCloseDate: asStringOrNull(json['expected_close_date']),
       closedAt: asDateTime(json['closed_at']),
       assignedToName: visiblePersonName(json['assigned_to_name'], assigned),
+      canEdit: json['can_edit'] != false,
+      ownerLabel: asStringOrNull(json['owner_label']),
+      assignedToId: assigned is Map
+          ? asStringOrNull(assigned['id'])
+          : asStringOrNull(assigned),
       nextActionAt: json['next_action'] is Map
           ? asStringOrNull((json['next_action'] as Map)['at'])
           : null,
@@ -419,6 +440,9 @@ class LeadItem {
     this.sourceName,
     this.sourceDetail,
     this.assignedToName,
+    this.canEdit = true,
+    this.ownerLabel,
+    this.assignedToId,
     this.notes,
     this.convertedClientId,
     this.requirementOutcome,
@@ -458,6 +482,11 @@ class LeadItem {
   final String? sourceName;
   final String? sourceDetail;
   final String? assignedToName;
+
+  /// Permiso de edición y responsable, según el API.
+  final bool canEdit;
+  final String? ownerLabel;
+  final String? assignedToId;
   final String? notes;
   final String? convertedClientId;
   final String? requirementOutcome;
@@ -513,6 +542,9 @@ class LeadItem {
     sourceName: sourceName,
     sourceDetail: sourceDetail,
     assignedToName: assignedToName,
+    canEdit: canEdit,
+    ownerLabel: ownerLabel,
+    assignedToId: assignedToId,
     notes: notes,
     convertedClientId: convertedClientId,
     requirementOutcome: requirementOutcome,
@@ -577,6 +609,11 @@ class LeadItem {
           (source is Map ? asStringOrNull(source['name']) : null),
       sourceDetail: asStringOrNull(json['source_detail']),
       assignedToName: visiblePersonName(json['assigned_to_name'], assigned),
+      canEdit: json['can_edit'] != false,
+      ownerLabel: asStringOrNull(json['owner_label']),
+      assignedToId: assigned is Map
+          ? asStringOrNull(assigned['id'])
+          : asStringOrNull(assigned),
       notes: asStringOrNull(json['notes']),
       convertedClientId: converted is Map
           ? asStringOrNull(converted['id'])

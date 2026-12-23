@@ -111,3 +111,69 @@ bool quoteShowsExpired({
 
 /// R-07: la OC se registra sobre la cotización aceptada.
 bool canRegisterClientPo(String status) => status == 'accepted';
+
+/// Todos ven todos los casos; solo se edita lo propio o lo permitido.
+/// `can_edit` lo decide el API. Sin dato (versión anterior) se asume que sí.
+bool caseEditable(bool? canEdit) => canEdit ?? true;
+
+/// El caso tiene otro responsable. Sin ids se compara por nombre.
+bool isForeignCase({
+  String? ownerId,
+  String? ownerLabel,
+  int? myUserId,
+  String? myName,
+  bool canEdit = true,
+}) {
+  // Si el API dice que no se puede editar, es de otro aunque falte la sesión.
+  if (!canEdit) return true;
+  if (ownerId != null && ownerId.isNotEmpty && myUserId != null) {
+    return ownerId != '$myUserId';
+  }
+  final owner = (ownerLabel ?? '').trim().toLowerCase();
+  final me = (myName ?? '').trim().toLowerCase();
+  if (owner.isEmpty || me.isEmpty) return false;
+  return owner != me;
+}
+
+/// Aviso en la ficha de un caso con otro responsable.
+String foreignCaseLabel(String? ownerLabel, {required bool canEdit}) {
+  final name = (ownerLabel ?? '').trim();
+  final base = name.isEmpty ? 'Caso de otra persona' : 'Caso de $name';
+  return canEdit ? base : '$base · solo lectura';
+}
+
+/// Acciones abiertas del caso: las que todavía no están terminadas.
+List<FollowUpItem> openCaseActions(Iterable<FollowUpItem> items) => [
+  for (final item in items)
+    if (!item.isCompleted && item.taskStatus != 'done') item,
+];
+
+/// Solo Líder, OWNER y ADMIN_LOCAL otorgan permisos de edición.
+bool canManageEditGrants(String? roleCode) => kildeSeesTeam(roleCode);
+
+/// "Derivar caso" solo en etapas que lo permiten y sobre casos que se pueden
+/// editar y siguen abiertos.
+bool showDeriveCase({
+  required bool canEdit,
+  required bool stageAllowsDerivation,
+  required bool stageIsClosed,
+}) => canEdit && stageAllowsDerivation && !stageIsClosed;
+
+/// Texto del permiso para la lista de Equipo.
+String editGrantSummary({
+  required String scope,
+  String? targetLabel,
+  String? stageName,
+}) => switch (scope) {
+  'ALL' => 'Puede editar los casos de cualquiera',
+  'USER' => 'Puede editar los casos de ${targetLabel ?? 'otra persona'}',
+  _ =>
+    stageName == null
+        ? 'Toma el caso hasta el cierre'
+        : 'Toma el caso desde $stageName hasta el cierre',
+};
+
+/// Mensaje cuando el API responde `case_not_editable`.
+const caseNotEditableCode = 'case_not_editable';
+const caseNotEditableFallback =
+    'Este caso es de otra persona. Pide permiso o una derivación.';
