@@ -204,7 +204,7 @@ class _LeadFormState extends ConsumerState<LeadForm> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Contacto guardado en Nereus. Google Contactos: '
+            'Contacto guardado en Kilde. Google Contactos: '
             '${userFacingErrorMessage(error)}',
           ),
         ),

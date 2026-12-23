@@ -67,7 +67,7 @@ class _EncuestaPublicScreenState extends ConsumerState<EncuestaPublicScreen> {
                   Text(
                     widget.demo
                         ? 'Vista de la demostración. El enlace se puede compartir.'
-                        : 'Formulario público. No necesitas entrar a Nereus.',
+                        : 'Formulario público. No necesitas entrar a Kilde.',
                     style: text.bodyMedium,
                   ),
                   const SizedBox(height: 16),

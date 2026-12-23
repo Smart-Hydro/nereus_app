@@ -290,7 +290,7 @@ void main() {
               calendars: [
                 GoogleCalendarInfo(
                   id: 'team',
-                  name: 'Nereus · Prospectos',
+                  name: 'Kilde · Prospectos',
                   colorHex: '#0b8043',
                 ),
                 GoogleCalendarInfo(id: 'me', name: 'Personal', primary: true),
@@ -304,7 +304,7 @@ void main() {
               GoogleCalendarEvent(
                 id: 'e1',
                 calendarId: 'team',
-                calendarName: 'Nereus · Prospectos',
+                calendarName: 'Kilde · Prospectos',
                 title: 'Demo con Riego Sur',
                 start: DateTime(now.year, now.month, now.day, 11),
               ),
@@ -319,7 +319,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('calendar-filter-app')), findsOneWidget);
-    expect(find.text('Nereus · Prospectos · prospectos'), findsOneWidget);
+    expect(find.text('Kilde · Prospectos · prospectos'), findsOneWidget);
     expect(find.text('Personal'), findsOneWidget);
     expect(
       find.text('Demo con Riego Sur', skipOffstage: false),

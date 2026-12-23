@@ -135,7 +135,7 @@ class _LeadActions {
           done.add('Nota en Google Keep');
           openUrl ??= keep.url.isEmpty ? null : keep.url;
         } else {
-          done.add('Nota en Nereus');
+          done.add('Nota en Kilde');
           failed.add(
             'Keep: ${keep.error.isEmpty ? 'no está disponible.' : keep.error}',
           );

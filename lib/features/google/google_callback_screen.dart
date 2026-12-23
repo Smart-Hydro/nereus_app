@@ -78,7 +78,7 @@ class _State extends ConsumerState<GoogleCallbackScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Ya puedes enviar correos a tus prospectos desde Nereus.',
+                    'Ya puedes enviar correos a tus prospectos desde Kilde.',
                     textAlign: TextAlign.center,
                   ),
                 ],

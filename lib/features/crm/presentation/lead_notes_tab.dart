@@ -54,8 +54,8 @@ class _LeadNotesTabState extends ConsumerState<LeadNotesTab> {
           SnackBar(
             content: Text(
               result.created
-                  ? 'Nota guardada en Nereus y en Google Keep.'
-                  : 'Nota guardada en Nereus. Keep: '
+                  ? 'Nota guardada en Kilde y en Google Keep.'
+                  : 'Nota guardada en Kilde. Keep: '
                         '${result.error.isEmpty ? 'no está disponible.' : result.error}',
             ),
           ),

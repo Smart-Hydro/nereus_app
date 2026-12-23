@@ -136,7 +136,7 @@ class _AccessRequestTileState extends ConsumerState<_AccessRequestTile> {
       context,
       title: 'Rechazar solicitud',
       message:
-          '${request.email} no podrá entrar a Nereus ni volver a pedir acceso. '
+          '${request.email} no podrá entrar a Kilde ni volver a pedir acceso. '
           'Si cambias de opinión, tendrás que crearle el usuario a mano.',
       confirmLabel: 'Rechazar',
       destructive: true,
