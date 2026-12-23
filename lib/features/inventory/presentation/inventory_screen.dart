@@ -14,6 +14,7 @@ class InventoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stock = ref.watch(stockRowsProvider);
     return CrudPage<StockRow>(
+      tableKey: 'inventario',
       title: 'Inventario',
       subtitle: 'Stock de bodega. Los productos IOT/TOOL/EQUIPMENT no tienen movimientos de almacén.',
       value: stock,
@@ -24,7 +25,11 @@ class InventoryScreen extends ConsumerWidget {
           '${row.productType ?? '—'} · ${row.quantity?.toString() ?? '—'}',
       columns: [
         NereusColumn(id: 'name', label: 'Producto', cell: (r) => r.name),
-        NereusColumn(id: 'type', label: 'Tipo', cell: (r) => r.productType ?? '—'),
+        NereusColumn(
+          id: 'type',
+          label: 'Tipo',
+          cell: (r) => r.productType ?? '—',
+        ),
         NereusColumn(
           id: 'qty',
           label: 'Cantidad',

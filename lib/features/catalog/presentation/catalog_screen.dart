@@ -28,6 +28,7 @@ class CatalogScreen extends ConsumerWidget {
     }
 
     return CrudPage<ProductItem>(
+      tableKey: 'catalogo-productos',
       title: 'Catálogo',
       subtitle: 'Modelos de producto, incluido el equipo IoT MQTT',
       value: products,
@@ -112,10 +113,10 @@ class _ProductDetail extends StatelessWidget {
           product.isIot
               ? 'La configuración (escalas, offset, token MQTT) se hace por unidad en Equipos / Operación, no en el modelo.'
               : product.productType == 'IOT' ||
-                      product.productType == 'TOOL' ||
-                      product.productType == 'EQUIPMENT'
-                  ? 'Este tipo no usa stock de bodega.'
-                  : 'Stock de bodega se gestiona en Inventario.',
+                    product.productType == 'TOOL' ||
+                    product.productType == 'EQUIPMENT'
+              ? 'Este tipo no usa stock de bodega.'
+              : 'Stock de bodega se gestiona en Inventario.',
           style: text.bodyMedium,
         ),
         if (canWrite) ...[

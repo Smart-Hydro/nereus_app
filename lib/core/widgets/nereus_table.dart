@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/theme/glass.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/features/preferences/ui_preferences_provider.dart';
+import 'package:nereus_app/features/preferences/ui_prefs_feedback.dart';
 
 class NereusColumn<T> {
   const NereusColumn({
@@ -19,7 +24,10 @@ class NereusColumn<T> {
 }
 
 /// Crisp shadcn/ui DataTable matching `nereus_smarthydro/src/components/desk.tsx`.
-class NereusTable<T> extends StatefulWidget {
+///
+/// Con [tableKey], las columnas ocultas se guardan por usuario
+/// (`table.<tableKey>.hidden`). Sin clave, la visibilidad dura lo que la pantalla.
+class NereusTable<T> extends ConsumerStatefulWidget {
   const NereusTable({
     super.key,
     required this.columns,
@@ -27,6 +35,7 @@ class NereusTable<T> extends StatefulWidget {
     required this.onRowTap,
     this.selected,
     this.pageSize = 25,
+    this.tableKey,
   });
 
   final List<NereusColumn<T>> columns;
@@ -34,16 +43,45 @@ class NereusTable<T> extends StatefulWidget {
   final ValueChanged<T> onRowTap;
   final T? selected;
   final int pageSize;
+  final String? tableKey;
 
   @override
-  State<NereusTable<T>> createState() => _NereusTableState<T>();
+  ConsumerState<NereusTable<T>> createState() => _NereusTableState<T>();
 }
 
-class _NereusTableState<T> extends State<NereusTable<T>> {
+class _NereusTableState<T> extends ConsumerState<NereusTable<T>> {
   String? _sortId;
   bool _asc = true;
   int _page = 0;
   final Set<String> _hidden = {};
+
+  // Se aplica una sola vez, cuando llega lo guardado (caché o servidor).
+  bool _applied = false;
+
+  void _applyStored(UiPrefsState prefs) {
+    final key = widget.tableKey;
+    if (_applied || key == null) return;
+    final stored = prefs.stringList('table.$key.hidden');
+    if (stored == null && !prefs.remoteLoaded) return;
+    _applied = true;
+    final ids = {for (final c in widget.columns) c.id};
+    // Nunca se ocultan todas: queda al menos una columna visible.
+    _hidden.addAll(
+      (stored ?? const <String>[])
+          .where(ids.contains)
+          .take(widget.columns.length - 1),
+    );
+  }
+
+  Future<void> _persistHidden() async {
+    final key = widget.tableKey;
+    if (key == null) return;
+    _applied = true;
+    final saved = await ref
+        .read(uiPreferencesProvider.notifier)
+        .set('table.$key.hidden', _hidden.toList());
+    if (!saved && mounted) showPrefsSaveError(context);
+  }
 
   @override
   void didUpdateWidget(covariant NereusTable<T> oldWidget) {
@@ -55,6 +93,7 @@ class _NereusTableState<T> extends State<NereusTable<T>> {
 
   @override
   Widget build(BuildContext context) {
+    _applyStored(ref.watch(uiPreferencesProvider));
     final visible = [
       for (final column in widget.columns)
         if (!_hidden.contains(column.id)) column,
@@ -116,6 +155,7 @@ class _NereusTableState<T> extends State<NereusTable<T>> {
                       _hidden.add(id);
                     }
                   });
+                  unawaited(_persistHidden());
                 },
               ),
             ],

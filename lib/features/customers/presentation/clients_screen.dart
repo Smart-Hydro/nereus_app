@@ -30,6 +30,7 @@ class ClientsScreen extends ConsumerWidget {
     }
 
     return CrudPage<ClientItem>(
+      tableKey: 'clientes',
       title: 'Clientes',
       subtitle: 'Razón social, giro, ubicación y documento de esta sucursal',
       value: clients,

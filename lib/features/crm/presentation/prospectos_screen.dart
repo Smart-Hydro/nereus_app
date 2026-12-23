@@ -6,7 +6,8 @@ import 'package:nereus_app/features/crm/presentation/case_ownership.dart';
 import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nereus_app/core/providers.dart' show sharedPreferencesProvider;
+import 'package:nereus_app/features/preferences/ui_prefs_feedback.dart';
+import 'package:nereus_app/features/preferences/ui_preferences_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nereus_app/core/access.dart';
 import 'package:nereus_app/core/format/nereus_format.dart';
@@ -244,31 +245,21 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
   Widget build(BuildContext context) {
     final access = Access(ref.watch(sessionProvider).value);
     final uid = access.session?.user?.id;
-    final orderKey = 'crm.prospectos.columns.$uid';
-    final prefs = uid == null ? null : ref.watch(sharedPreferencesProvider);
-    final order = _columnOrder(prefs?.getStringList(orderKey));
+    // Orden visual de columnas por usuario. No cambia etapas ni estados.
+    final order = _columnOrder(
+      ref.watch(uiPreferencesProvider).stringList(prospectosColumnsPrefKey),
+    );
     Future<void> saveOrder(List<LeadColumn> next) async {
-      if (prefs == null || ref.read(sessionProvider).value?.user?.id != uid) {
-        return;
-      }
-      var saved = false;
-      try {
-        saved = await prefs.setStringList(
-          orderKey,
-          next.map((c) => c.name).toList(),
-        );
-      } on Exception {
-        saved = false;
-      }
+      if (uid == null) return;
+      final saved = await ref
+          .read(uiPreferencesProvider.notifier)
+          .set(
+            prospectosColumnsPrefKey,
+            next.map((c) => c.name).toList(),
+          );
       if (!context.mounted) return;
       setState(() {});
-      if (!saved) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo guardar el orden.'),
-          ),
-        );
-      }
+      if (!saved) showPrefsSaveError(context);
     }
 
     final canWrite = _canCreateProspect(access);
@@ -308,7 +299,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
             title: 'Prospectos',
             subtitle: 'Quién es cada contacto y qué se ha hecho con él',
             actions: [
-              if (_kanban && prefs != null)
+              if (_kanban && uid != null)
                 IconButton(
                   tooltip: 'Ordenar columnas',
                   icon: const Icon(Icons.view_column_outlined),
@@ -516,7 +507,7 @@ class _ProspectosScreenState extends ConsumerState<ProspectosScreen> {
                   : _kanban
                   ? _LeadBoard(
                       order: order,
-                      onReorder: prefs == null ? null : saveOrder,
+                      onReorder: uid == null ? null : saveOrder,
                       tour: _tour,
                       items: items,
                       canWrite: canWrite,

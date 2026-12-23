@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nereus_app/core/providers.dart' show sharedPreferencesProvider;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nereus_app/core/theme/app_theme.dart';
 import 'package:nereus_app/core/widgets/guided_tour.dart';
 import 'package:nereus_app/features/auth/domain/session_models.dart';
@@ -15,6 +13,8 @@ import 'package:nereus_app/features/crm/presentation/prospectos_map.dart';
 import 'package:nereus_app/features/crm/presentation/prospectos_screen.dart';
 import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 import 'package:nereus_app/features/crm/providers/kilde_providers.dart';
+
+import '../../support/ui_prefs_fakes.dart';
 
 class _Session extends Session {
   @override
@@ -27,16 +27,17 @@ class _Session extends Session {
   );
 }
 
+final _store = <String, Object?>{};
+
 Future<void> _pump(WidgetTester tester, {bool reset = true}) async {
   tester.view.physicalSize = const Size(1440, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  if (reset) SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  if (reset) _store.clear();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
+        ...uiPrefsOverrides(_store),
         sessionProvider.overrideWith(_Session.new),
         crmRepositoryProvider.overrideWithValue(FixtureCrmRepository()),
         kildeTeamProvider.overrideWith((ref) async => const []),
@@ -71,7 +72,6 @@ void main() {
     await _pump(tester);
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
-    final prefs = await SharedPreferences.getInstance();
     for (final reset in [false, true]) {
       await tester.tap(find.byTooltip('Ordenar columnas'));
       await tester.pumpAndSettle();
@@ -86,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
       await tester.pumpAndSettle();
-      final order = prefs.getStringList('crm.prospectos.columns.42')!;
+      final order = _store['crm.prospectos.columns']! as List<String>;
       expect(order.first, reset ? 'notContacted' : 'withoutRequirement');
       expect(order.toSet(), hasLength(6));
     }
@@ -144,8 +144,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
     await tester.pumpAndSettle();
-    final prefs = await SharedPreferences.getInstance();
-    final order = prefs.getStringList('crm.prospectos.columns.42')!;
+    final order = _store['crm.prospectos.columns']! as List<String>;
     expect(order.first, 'withoutRequirement');
     expect(order.toSet(), hasLength(6));
   });

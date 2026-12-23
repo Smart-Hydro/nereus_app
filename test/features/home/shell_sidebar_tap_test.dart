@@ -5,6 +5,8 @@ import 'package:nereus_app/features/home/presentation/home_shell.dart';
 import 'package:nereus_app/features/home/presentation/shell_sidebar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/ui_prefs_fakes.dart';
+
 void main() {
   testWidgets('cada ítem Kilde del menú lateral abre su ruta', (tester) async {
     tester.view.physicalSize = const Size(1400, 2400);
@@ -13,18 +15,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     String? opened;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(
-          body: Row(
-            children: [
-              ShellDesktopSidebar(
-                selected: 0,
-                onSelect: (index) => opened = shellDestinations[index].path,
-                session: null,
-                onLogout: () {},
-              ),
-            ],
+      scoped(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Row(
+              children: [
+                ShellDesktopSidebar(
+                  selected: 0,
+                  onSelect: (index) => opened = shellDestinations[index].path,
+                  session: null,
+                  onLogout: () {},
+                ),
+              ],
+            ),
           ),
         ),
       ),

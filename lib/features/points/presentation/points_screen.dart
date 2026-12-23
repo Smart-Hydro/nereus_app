@@ -30,9 +30,9 @@ class PointsScreen extends ConsumerWidget {
     }
 
     return CrudPage<MeasurementPointItem>(
+      tableKey: 'puntos-medicion',
       title: 'Puntos',
-      subtitle:
-          'Puntos de medición APR (MEASUREMENT_MATERIAL + cliente). Los pozos IoT son dispositivos en Operación.',
+      subtitle: 'Puntos de medición APR (MEASUREMENT_MATERIAL + cliente). Los pozos IoT son dispositivos en Operación.',
       value: points,
       onRetry: () => ref.invalidate(measurementPointsProvider),
       canWrite: canWrite,
@@ -40,9 +40,10 @@ class PointsScreen extends ConsumerWidget {
       onCreate: canWrite ? openForm : null,
       emptyMessage: 'No hay puntos de medición APR.',
       rowTitle: (row) => row.label,
-      rowSubtitle: (row) =>
-          [if (row.clientName != null) row.clientName!, if (row.productName != null) row.productName!]
-              .join(' · '),
+      rowSubtitle: (row) => [
+        if (row.clientName != null) row.clientName!,
+        if (row.productName != null) row.productName!,
+      ].join(' · '),
       columns: [
         NereusColumn(id: 'label', label: 'Punto', cell: (r) => r.label),
         NereusColumn(id: 'code', label: 'Código', cell: (r) => r.code ?? '—'),
