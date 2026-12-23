@@ -24,6 +24,7 @@ void main() {
         'Mis pendientes',
         'Prospectos',
         'Pipeline',
+        'Equipo de ventas',
         'Levantamientos',
         'Cotizaciones',
         'Cliente',

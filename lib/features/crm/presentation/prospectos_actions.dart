@@ -22,6 +22,13 @@ class _LeadActions {
     }
   }
 
+  Future<void> call(LeadItem lead) => callLead(context, lead);
+  Future<void> whatsapp(LeadItem lead) => whatsappLead(context, lead);
+  Future<void> email(LeadItem lead) => emailLead(context, ref, lead);
+  Future<void> meet(LeadItem lead) => meetLead(context, ref, lead);
+  Future<void> saveToGoogle(LeadItem lead) =>
+      saveLeadToGoogle(context, ref, lead);
+
   Future<void> move(LeadItem lead, LeadColumn target) async {
     switch (target) {
       case LeadColumn.notContacted:

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nereus_app/core/theme/tokens.dart';
+import 'package:nereus_app/features/catalog/providers/journey_providers.dart';
+import 'package:nereus_app/core/network/api_error.dart';
 import 'package:nereus_app/core/widgets/confirm_dialog.dart';
 import 'package:nereus_app/features/auth/providers/session_controller.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
@@ -14,8 +16,7 @@ const _kildeRoleLabels = {
 };
 
 /// Solicitudes de acceso pendientes (cuentas @smarthydro.cl que entraron con
-/// Google sin usuario). Solo la ve quien gestiona el equipo y solo si hay
-/// solicitudes.
+/// Google sin usuario). Solo la ve quien gestiona el equipo.
 class KildeAccessRequestsSection extends ConsumerWidget {
   const KildeAccessRequestsSection({super.key});
 
@@ -23,25 +24,58 @@ class KildeAccessRequestsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(sessionProvider).value?.currentBranch?.roleCode;
     if (role != null && !kildeSeesTeam(role)) return const SizedBox.shrink();
-    final rows =
-        ref.watch(kildeAccessRequestsProvider).value ??
-        const <KildeAccessRequest>[];
-    if (rows.isEmpty) return const SizedBox.shrink();
+    final state = ref.watch(kildeAccessRequestsProvider);
+    final rows = state.value ?? const <KildeAccessRequest>[];
+    if (state.hasValue && !state.hasError && rows.isEmpty) {
+      return ListTile(
+        leading: const Icon(
+          Icons.check_circle_outline,
+          color: Color(0xff139878),
+        ),
+        title: const Text('No hay solicitudes de acceso pendientes.'),
+        trailing: IconButton(
+          tooltip: 'Actualizar solicitudes',
+          onPressed: () => ref.invalidate(kildeAccessRequestsProvider),
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      );
+    }
     final ink = NereusTokens.text(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Solicitudes de acceso (${rows.length})',
-            style: TextStyle(
-              color: ink,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            children: [
+              Icon(Icons.person_add_alt_1_outlined, color: ink),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  state.hasValue
+                      ? 'Solicitudes de acceso (${rows.length})'
+                      : 'Solicitudes de acceso',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Actualizar solicitudes',
+                onPressed: () => ref.invalidate(kildeAccessRequestsProvider),
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
+          if (state.isLoading && !state.hasValue)
+            const LinearProgressIndicator()
+          else if (state.hasError)
+            Text(
+              'No se pudieron cargar las solicitudes: ${userFacingErrorMessage(state.error!)}',
+            ),
           for (final row in rows) ...[
             _AccessRequestTile(request: row),
             const SizedBox(height: 8),
@@ -70,6 +104,7 @@ class _AccessRequestTileState extends ConsumerState<_AccessRequestTile> {
       await action();
       ref.invalidate(kildeAccessRequestsProvider);
       ref.invalidate(kildeTeamProvider);
+      ref.invalidate(branchMembersProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,

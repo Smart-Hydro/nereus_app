@@ -127,7 +127,7 @@ class _LeadDetailState extends ConsumerState<_LeadDetail> {
                 ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    _LeadHeader(lead: lead),
+                    _LeadHeader(lead: lead, canWrite: widget.canWrite),
                     const SizedBox(height: 14),
                     const Divider(height: 1),
                     const SizedBox(height: 14),
@@ -434,16 +434,25 @@ class _NextStepCard extends StatelessWidget {
 
 /// Cabecera de la ficha: tarjeta de presentación del prospecto.
 class _LeadHeader extends StatelessWidget {
-  const _LeadHeader({required this.lead});
+  const _LeadHeader({required this.lead, required this.canWrite});
 
   final LeadItem lead;
+  final bool canWrite;
 
   @override
   Widget build(BuildContext context) {
-    return LeadBusinessCard(
-      lead: lead,
-      columnTone: _columnColors[leadColumnOf(lead)] ?? NereusTokens.hydroBlue,
-      planta: lead.links.plantName,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LeadBusinessCard(
+          lead: lead,
+          columnTone:
+              _columnColors[leadColumnOf(lead)] ?? NereusTokens.hydroBlue,
+          planta: lead.links.plantName,
+        ),
+        const SizedBox(height: 4),
+        LeadQuickActions(lead: lead, canWrite: canWrite),
+      ],
     );
   }
 }

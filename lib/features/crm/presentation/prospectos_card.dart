@@ -80,6 +80,30 @@ class _BoardCard extends StatelessWidget {
             value: () => actions.convert(lead),
             child: const Text('Convertir en cliente'),
           ),
+        if ((lead.phone ?? '').trim().isNotEmpty) ...[
+          PopupMenuItem(
+            value: () => actions.call(lead),
+            child: const Text('Llamar'),
+          ),
+          PopupMenuItem(
+            value: () => actions.whatsapp(lead),
+            child: const Text('WhatsApp'),
+          ),
+        ],
+        if ((lead.email ?? '').trim().isNotEmpty)
+          PopupMenuItem(
+            value: () => actions.email(lead),
+            child: const Text('Escribir un correo'),
+          ),
+        PopupMenuItem(
+          value: () => actions.meet(lead),
+          child: const Text('Agendar reunión con Meet'),
+        ),
+        if (canSaveToGoogle(lead))
+          PopupMenuItem(
+            value: () => actions.saveToGoogle(lead),
+            child: const Text('Guardar en Google Contactos'),
+          ),
         PopupMenuItem(value: onEdit, child: const Text('Editar')),
         if (clientId != null)
           PopupMenuItem(

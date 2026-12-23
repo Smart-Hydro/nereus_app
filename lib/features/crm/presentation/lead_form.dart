@@ -18,9 +18,16 @@ import 'package:nereus_app/features/crm/providers/crm_providers.dart';
 
 /// Alta y edición de prospecto. `initial` debe venir del detalle, no del listado.
 class LeadForm extends ConsumerStatefulWidget {
-  const LeadForm({super.key, this.initial});
+  const LeadForm({
+    super.key,
+    this.initial,
+    this.newRelation = defaultRelation,
+  });
 
   final LeadItem? initial;
+
+  /// Tipo con el que nace un registro nuevo (la agenda crea «Contacto»).
+  final String newRelation;
 
   @override
   ConsumerState<LeadForm> createState() => _LeadFormState();
@@ -45,7 +52,9 @@ class _LeadFormState extends ConsumerState<LeadForm> {
   late String? _clientName = _links.clientName;
   late String? _plantId = _links.plantId;
   late var _origin = _links.originType;
-  late var _relation = _links.relationType;
+  late var _relation = widget.initial == null
+      ? widget.newRelation
+      : _links.relationType;
   late var _referredRelation = _links.referredByRelation;
   late String _sourceId = widget.initial?.sourceId ?? '';
   late String? _referredId = _links.referredById;

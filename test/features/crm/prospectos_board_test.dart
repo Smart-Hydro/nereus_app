@@ -593,6 +593,7 @@ class _LeadsRepo extends FixtureCrmRepository {
     String? status,
     String? search,
     String? sourceId,
+    bool agenda = false,
   }) async => [
     LeadItem(
       id: 'l1',

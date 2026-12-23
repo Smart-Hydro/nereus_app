@@ -76,6 +76,14 @@ const shellDestinations = [
     section: 'Venta',
   ),
   ShellDest(
+    path: '/ventas/equipo',
+    label: 'Equipo de ventas',
+    icon: Icons.groups_2_outlined,
+    selectedIcon: Icons.groups_2,
+    section: 'Venta',
+    leadOnly: true,
+  ),
+  ShellDest(
     path: '/levantamientos',
     label: 'Levantamientos',
     icon: Icons.fact_check_outlined,
@@ -125,12 +133,11 @@ const shellDestinations = [
     section: 'Seguimiento',
   ),
   ShellDest(
-    path: '/kilde/equipo',
+    path: '/equipo',
     label: 'Equipo',
     icon: Icons.groups_outlined,
     selectedIcon: Icons.groups,
     section: 'Configuración',
-    leadOnly: true,
   ),
   ShellDest(
     path: '/fichas',

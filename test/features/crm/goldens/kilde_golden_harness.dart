@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:nereus_app/features/org/data/team_repository.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,9 +47,32 @@ Future<void> expectKildeGolden(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (name == 'equipo')
+          teamProvider.overrideWith(
+            (_) async => TeamData.fromJson({
+              'branch_id': 1,
+              'can_manage': true,
+              'members': [
+                {
+                  'id': 1,
+                  'user_name': 'Ana Pérez',
+                  'user_email': 'ana@example.com',
+                  'role_name': 'Operaciones',
+                  'is_active': true,
+                },
+                {
+                  'id': 2,
+                  'user_name': 'José Soto',
+                  'user_email': 'jose@example.com',
+                  'role_name': 'Ventas',
+                  'is_active': true,
+                },
+              ],
+            }),
+          ),
         readCacheProvider.overrideWithValue(ReadCache.memory()),
         crmRepositoryProvider.overrideWithValue(FixtureCrmRepository()),
-        sessionProvider.overrideWith(_LeaderSession.new),
+        sessionProvider.overrideWith(() => _LeaderSession(name == 'equipo')),
         // Las agendas del día dependen de la fecha real: se fijan aquí.
         todayActivitiesProvider.overrideWith(
           (ref) async => [
@@ -88,11 +113,18 @@ Future<void> expectKildeGolden(
 }
 
 class _LeaderSession extends Session {
+  _LeaderSession(this.team);
+  final bool team;
   @override
-  FutureOr<AuthSession> build() => const AuthSession(
+  FutureOr<AuthSession> build() => AuthSession(
     token: 't',
     branchId: '1',
     enabledApps: ['customers', 'sales'],
-    branches: [BranchAssignment(branchId: 1, roleCode: 'ADM')],
+    branches: [
+      BranchAssignment(
+        branchId: 1,
+        roleCode: team ? 'KILDE_SALES_LEAD' : 'ADM',
+      ),
+    ],
   );
 }

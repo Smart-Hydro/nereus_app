@@ -203,6 +203,7 @@ class CrmRepository {
     String? sourceId,
     String? createdFrom,
     String? createdTo,
+    bool agenda = false,
   }) async {
     try {
       // Todas las páginas: el tablero no puede dejar prospectos fuera.
@@ -214,6 +215,8 @@ class CrmRepository {
             'page': page,
             'page_size': 100,
             'ordering': '-created',
+            // La agenda trae a todos los contactos; lo demás, solo prospectos.
+            if (agenda) 'scope': 'agenda',
             if (status != null && status.isNotEmpty) 'status': status,
             if (search != null && search.isNotEmpty) 'search': search,
             if (sourceId != null && sourceId.isNotEmpty) 'source': sourceId,
@@ -1069,6 +1072,56 @@ class CrmRepository {
         created: (data['created'] as List<dynamic>? ?? const []).length,
         skipped: (data['skipped'] as List<dynamic>? ?? const []).length,
       );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Cambia el tipo de varios contactos (p. ej. pasarlos a prospecto).
+  /// Si están vinculados a Google, la etiqueta «Kilde - prospectos» sigue.
+  Future<int> setRelation(List<String> leadIds, String relationType) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/crm/leads/set_relation/',
+        data: {'lead_ids': leadIds, 'relation_type': relationType},
+      );
+      return asInt(response.data?['updated']);
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Marca contactos de Google como «no son prospectos».
+  Future<void> dismissGoogleContacts(List<String> resourceNames) async {
+    try {
+      await _dio.post<dynamic>(
+        '/api/crm/leads/dismiss_google_contacts/',
+        data: {'resource_names': resourceNames},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Devuelve a «nuevos» contactos que se habían descartado.
+  Future<void> restoreGoogleContacts(List<String> resourceNames) async {
+    try {
+      await _dio.post<dynamic>(
+        '/api/crm/leads/restore_google_contacts/',
+        data: {'resource_names': resourceNames},
+      );
+    } on Object catch (error, stack) {
+      _rethrow(error, stack);
+    }
+  }
+
+  /// Sincroniza en ambos sentidos los prospectos vinculados a Google.
+  Future<GoogleSyncResult> syncGoogleContacts() async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/crm/leads/sync_google_contacts/',
+      );
+      return GoogleSyncResult.fromJson(response.data ?? const {});
     } on Object catch (error, stack) {
       _rethrow(error, stack);
     }
