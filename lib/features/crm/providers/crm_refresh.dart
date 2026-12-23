@@ -15,6 +15,13 @@ final leadDetailProvider = FutureProvider.autoDispose.family<LeadItem, String>((
   return ref.watch(crmRepositoryProvider).lead(id);
 }, retry: nereusNoRetry);
 
+/// Toda la agenda: contactos, prospectos y demás tipos.
+final agendaContactsProvider = FutureProvider.autoDispose<List<LeadItem>>((
+  ref,
+) {
+  return ref.watch(crmRepositoryProvider).leads(agenda: true);
+}, retry: nereusNoRetry);
+
 /// Sube con cada cambio; lo escucha lo que guarda datos fuera de un provider
 /// (el historial paginado de la ficha).
 final crmRevisionProvider = NotifierProvider<CrmRevision, int>(CrmRevision.new);
@@ -32,6 +39,7 @@ class CrmRevision extends Notifier<int> {
 void refreshCrm(WidgetRef ref) {
   // Lista, kanban, indicadores y ficha.
   ref.invalidate(leadsProvider);
+  ref.invalidate(agendaContactsProvider);
   ref.invalidate(leadDetailProvider);
   ref.invalidate(leadSourcesProvider);
   // Historial, rendimiento, agenda y calendario.

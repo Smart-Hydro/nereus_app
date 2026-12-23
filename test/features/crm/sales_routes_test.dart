@@ -392,7 +392,7 @@ void main() {
     expect(find.text('Abrir Meet'), findsOneWidget);
   });
 
-  testWidgets('la nota en Keep se puede guardar solo en Nereus', (
+  testWidgets('la nota en Keep se puede guardar solo en Kilde', (
     tester,
   ) async {
     final repo = _Repo();
@@ -418,7 +418,7 @@ void main() {
     await tester.tap(find.text('abrir'));
     await tester.pumpAndSettle();
     expect(find.text('Crear en Keep'), findsOneWidget);
-    await tester.tap(find.text('Guardar en Nereus'));
+    await tester.tap(find.text('Guardar en Kilde'));
     await tester.pumpAndSettle();
     expect(repo.completed[keep.id]?['local'], isTrue);
   });

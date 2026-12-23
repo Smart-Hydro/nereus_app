@@ -6,10 +6,9 @@ import 'package:nereus_app/core/widgets/async_body.dart';
 import 'package:nereus_app/features/crm/domain/chile_regions.dart';
 import 'package:nereus_app/features/crm/domain/crm_models.dart';
 import 'package:nereus_app/features/crm/domain/lead_board.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Tarjeta de presentación del prospecto: quién es, dónde está y cómo
-/// contactarlo, con los botones de llamar, escribir y copiar a mano.
+/// contactarlo, con el botón de copiar; llamar y escribir están en la fila de acciones rápidas de la ficha.
 class LeadBusinessCard extends StatelessWidget {
   const LeadBusinessCard({
     required this.lead,
@@ -138,20 +137,11 @@ class LeadBusinessCard extends StatelessWidget {
             _ContactRow(
               icon: KildeIcons.phone,
               value: lead.phone!,
-              actionIcon: KildeIcons.contacted,
-              actionLabel: 'Llamar',
-              uri: Uri(scheme: 'tel', path: lead.phone!.trim()),
             ),
           if ((lead.email ?? '').isNotEmpty)
             _ContactRow(
               icon: KildeIcons.mail,
               value: lead.email!,
-              actionIcon: KildeIcons.mail,
-              actionLabel: 'Escribir',
-              uri: Uri(
-                scheme: 'mailto',
-                path: lead.email!.trim(),
-              ),
             ),
         ],
         if ((lead.originLabel ?? '').isNotEmpty ||
@@ -227,21 +217,15 @@ class _Fact extends StatelessWidget {
   }
 }
 
-/// Un dato de contacto con sus botones de acción rápida.
+/// Un dato de contacto con su botón de copiar; las acciones rápidas van aparte.
 class _ContactRow extends StatelessWidget {
   const _ContactRow({
     required this.icon,
     required this.value,
-    required this.actionIcon,
-    required this.actionLabel,
-    required this.uri,
   });
 
   final IconData icon;
   final String value;
-  final IconData actionIcon;
-  final String actionLabel;
-  final Uri uri;
 
   Future<void> _copy(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: value));
@@ -249,15 +233,6 @@ class _ContactRow extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Copiado: $value')),
     );
-  }
-
-  Future<void> _open(BuildContext context) async {
-    final opened = await launchUrl(uri);
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo abrir «$actionLabel».')),
-      );
-    }
   }
 
   @override
@@ -269,12 +244,6 @@ class _ContactRow extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: SelectableText(value, style: theme.textTheme.bodyMedium),
-        ),
-        IconButton(
-          tooltip: actionLabel,
-          visualDensity: VisualDensity.compact,
-          icon: Icon(actionIcon, size: 18),
-          onPressed: () => _open(context),
         ),
         IconButton(
           tooltip: 'Copiar',

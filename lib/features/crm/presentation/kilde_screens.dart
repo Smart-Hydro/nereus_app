@@ -15,7 +15,6 @@ import 'package:nereus_app/features/crm/domain/kilde_rules.dart';
 import 'package:nereus_app/features/crm/presentation/catalog_names_tab.dart';
 import 'package:nereus_app/features/crm/presentation/contact_channel_field.dart';
 import 'package:nereus_app/features/crm/presentation/lead_sources_tab.dart';
-import 'package:nereus_app/features/crm/presentation/kilde_access_requests.dart';
 import 'package:nereus_app/features/crm/presentation/kilde_indicators_view.dart';
 import 'package:nereus_app/features/crm/presentation/my_day_section.dart';
 import 'package:nereus_app/features/crm/presentation/rfi_actions.dart';
@@ -105,8 +104,8 @@ class KildeIndicatorsScreen extends ConsumerWidget {
   }
 }
 
-class KildeTeamScreen extends ConsumerWidget {
-  const KildeTeamScreen({super.key});
+class SalesTeamPanel extends ConsumerWidget {
+  const SalesTeamPanel({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -116,13 +115,14 @@ class KildeTeamScreen extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       body: Column(
         children: [
-          const PageHeader(
-            title: 'Equipo',
-            subtitle: 'Embudo, atrasos y próxima acción por ejecutivo',
-          ),
-          const KildeAccessRequestsSection(),
           const SalesRoutesSection(),
-          const MyDaySection(),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: MyDaySection(),
+            ),
+          ),
           Expanded(
             child: AsyncBody(
               isLoading: snap.isLoading,

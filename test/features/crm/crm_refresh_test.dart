@@ -36,6 +36,7 @@ class _Repo extends FixtureCrmRepository {
     String? status,
     String? search,
     String? sourceId,
+    bool agenda = false,
   }) {
     _hit('lista');
     return super.leads(createdFrom: createdFrom, createdTo: createdTo);

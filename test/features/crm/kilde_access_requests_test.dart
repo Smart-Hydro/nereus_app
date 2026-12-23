@@ -95,9 +95,12 @@ void main() {
     expect(repo.rejected, [7]);
   });
 
-  testWidgets('sin solicitudes no muestra nada', (tester) async {
+  testWidgets('sin solicitudes muestra estado vacío', (tester) async {
     final repo = _Repo()..pending.clear();
     await _pump(tester, repo);
-    expect(find.textContaining('Solicitudes de acceso'), findsNothing);
+    expect(
+      find.text('No hay solicitudes de acceso pendientes.'),
+      findsOneWidget,
+    );
   });
 }

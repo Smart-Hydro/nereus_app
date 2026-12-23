@@ -52,8 +52,8 @@ void main() {
     );
     expect(find.text('980000005'), findsOneWidget);
     expect(find.text('andres@ejemplo.cl'), findsOneWidget);
-    expect(find.byTooltip('Llamar'), findsOneWidget);
-    expect(find.byTooltip('Escribir'), findsOneWidget);
+    // Llamar y escribir viven en la fila de acciones rápidas de la ficha.
+    expect(find.byTooltip('Llamar'), findsNothing);
     expect(find.byTooltip('Copiar'), findsNWidgets(2));
   });
 
@@ -62,8 +62,6 @@ void main() {
   ) async {
     await pump(tester, const LeadItem(id: 'l2', firstName: 'Ana'));
     expect(find.text('Ana'), findsOneWidget);
-    expect(find.byTooltip('Llamar'), findsNothing);
-    expect(find.byTooltip('Escribir'), findsNothing);
     expect(find.byTooltip('Copiar'), findsNothing);
   });
 }

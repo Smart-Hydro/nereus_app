@@ -42,7 +42,7 @@ class _GoogleAccountCardState extends ConsumerState<GoogleAccountCard> {
       context,
       title: 'Desconectar Google',
       message:
-          'Nereus dejará de enviar correos y crear eventos con '
+          'Kilde dejará de enviar correos y crear eventos con '
           '${email ?? 'tu cuenta'}. Puedes volver a conectarla cuando quieras.',
       confirmLabel: 'Desconectar',
       destructive: true,
@@ -97,7 +97,7 @@ class _GoogleAccountCardState extends ConsumerState<GoogleAccountCard> {
     } else if (status != null && status.canConnect) {
       subtitle =
           'Conéctala para enviar correos desde tu Gmail y agendar en tu '
-          'calendario sin salir de Nereus.';
+          'calendario sin salir de Kilde.';
       action = FilledButton.icon(
         onPressed: _busy ? null : _connect,
         icon: const Icon(Icons.link, size: 18),

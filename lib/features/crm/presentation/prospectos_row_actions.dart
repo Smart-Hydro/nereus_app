@@ -25,6 +25,30 @@ class _RowMenu extends StatelessWidget {
             value: () => actions.register(lead, withRequirement: false),
             child: const Text('Contacto sin acción'),
           ),
+        if ((lead.phone ?? '').trim().isNotEmpty) ...[
+          PopupMenuItem(
+            value: () => actions.call(lead),
+            child: const Text('Llamar'),
+          ),
+          PopupMenuItem(
+            value: () => actions.whatsapp(lead),
+            child: const Text('WhatsApp'),
+          ),
+        ],
+        if ((lead.email ?? '').trim().isNotEmpty)
+          PopupMenuItem(
+            value: () => actions.email(lead),
+            child: const Text('Escribir un correo'),
+          ),
+        PopupMenuItem(
+          value: () => actions.meet(lead),
+          child: const Text('Agendar reunión con Meet'),
+        ),
+        if (canSaveToGoogle(lead))
+          PopupMenuItem(
+            value: () => actions.saveToGoogle(lead),
+            child: const Text('Guardar en Google Contactos'),
+          ),
         if (lead.canConvert)
           PopupMenuItem(
             value: () => actions.convert(lead),

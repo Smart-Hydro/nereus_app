@@ -98,7 +98,7 @@ class _CotizacionPublicScreenState
   String _errorMessage(AsyncValue<KildeQuote> quote, {required bool live}) {
     if (!quote.hasError) return 'No encontramos esta cotización.';
     if (live) {
-      return 'En vivo esta cotización se abre con tu sesión de Nereus. '
+      return 'En vivo esta cotización se abre con tu sesión de Kilde. '
           'El enlace de la demostración no pide cuenta.';
     }
     return userFacingErrorMessage(quote.error ?? 'Error');
@@ -807,8 +807,8 @@ class _Footer extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Text(
         live
-            ? 'Documento emitido con Nereus · Smart Hydro'
-            : 'Vista pública de demostración · Nereus · Smart Hydro',
+            ? 'Documento emitido con Kilde · Smart Hydro'
+            : 'Vista pública de demostración · Kilde · Smart Hydro',
         textAlign: TextAlign.center,
         style: TextStyle(color: muted, fontSize: 12),
       ),

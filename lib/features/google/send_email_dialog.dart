@@ -179,7 +179,7 @@ class _SendEmailDialogState extends ConsumerState<_SendEmailDialog> {
               if (blocked) ...[
                 const SizedBox(height: 10),
                 const Text(
-                  'Tu cuenta de Google todavía no está habilitada en Nereus. '
+                  'Tu cuenta de Google todavía no está habilitada en Kilde. '
                   'Pídele al administrador que configure la conexión con '
                   'Google.',
                   style: TextStyle(color: NereusTokens.amber),
