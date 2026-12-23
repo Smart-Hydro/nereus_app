@@ -14,106 +14,23 @@ class _Agenda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = inkOf(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Agenda · ${NereusFormat.dateOf(day)}',
-          style: Theme.of(context).textTheme.titleSmall,
+          calendarDayLabel(day),
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         if (events.isEmpty)
-          Text('Sin eventos este día.', style: TextStyle(color: muted))
+          const CalendarEmpty(message: 'Sin eventos este día.')
         else
-          for (final e in events) _AgendaRow(event: e, onOpenLead: onOpenLead),
+          for (final e in events)
+            CalendarEventTile(event: e, onOpenLead: onOpenLead),
       ],
     );
   }
-}
-
-class _AgendaRow extends StatelessWidget {
-  const _AgendaRow({required this.event, required this.onOpenLead});
-
-  final LeadCalendarEvent event;
-  final ValueChanged<String> onOpenLead;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = inkOf(context);
-    final tone = _eventTone(event);
-    final time = event.datetime == null
-        ? ''
-        : NereusFormat.time(event.datetime);
-    final who = [
-      if ((event.leadName ?? '').isNotEmpty) event.leadName!,
-      if ((event.assignedToName ?? '').isNotEmpty) event.assignedToName!,
-    ].join(' · ');
-    final leadId = event.leadId;
-    final url = event.url ?? '';
-    return InkWell(
-      onTap: leadId != null
-          ? () => onOpenLead(leadId)
-          : url.isEmpty
-          ? null
-          : () => launchUrl(Uri.parse(url)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 3,
-              height: 34,
-              margin: const EdgeInsets.only(top: 2, right: 10),
-              color: tone,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    event.title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      decoration: event.done
-                          ? TextDecoration.lineThrough
-                          : null,
-                    ),
-                  ),
-                  Text(
-                    [
-                      if (time.isNotEmpty) time,
-                      if (event.type == 'google')
-                        event.calendarName ?? 'Google Calendar'
-                      else
-                        _typeLabel(event.type),
-                      if (event.isOverdue && !event.done) 'vencido',
-                      if (who.isNotEmpty) who,
-                    ].join(' · '),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: event.isOverdue && !event.done
-                          ? NereusTokens.readable(context, NereusTokens.danger)
-                          : muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static String _typeLabel(String type) => switch (type) {
-    'contact' => 'contacto',
-    'requirement' => 'acción',
-    'survey' => 'levantamiento',
-    'close' => 'cierre estimado',
-    _ => 'actividad',
-  };
 }
 
 /// Requerimientos programados del prospecto dentro de su ficha (30 días antes
@@ -152,7 +69,7 @@ class _LeadRequirements extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           for (final e in requirements)
-            _AgendaRow(event: e, onOpenLead: (_) {}),
+            CalendarEventTile(event: e, onOpenLead: (_) {}),
         ],
       ),
     );
